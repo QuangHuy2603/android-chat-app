@@ -1,0 +1,19 @@
+<resources>
+    <string name="auth_login_title">Đăng nhập</string>
+    <string name="auth_register_title">Tạo tài khoản</string>
+    <string name="auth_display_name">Tên hiển thị</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_password">Mật khẩu</string>
+    <string name="auth_login_action">Đăng nhập</string>
+    <string name="auth_register_action">Tạo tài khoản</string>
+    <string name="auth_switch_to_login">Đã có tài khoản? Đăng nhập</string>
+    <string name="auth_switch_to_register">Chưa có tài khoản? Tạo tài khoản</string>
+    <string name="auth_error_logout_remote">Đã đăng xuất trên thiết bị này, nhưng máy chủ chưa xác nhận thu hồi phiên.</string>
+    <string name="auth_logout_action">Đăng xuất</string>
+    <string name="auth_error_invalid_email">Vui lòng nhập địa chỉ email hợp lệ</string>
+    <string name="auth_error_password_length">Mật khẩu phải từ 8 đến 128 ký tự</string>
+    <string name="auth_error_display_name_required">Tên hiển thị không được để trống</string>
+    <string name="auth_error_display_name_too_long">Tên hiển thị không được vượt quá 80 ký tự</string>
+    <string name="auth_error_session_expired">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</string>
+    <string name="auth_error_network">Không thể kết nối đến máy chủ xác thực</string>
+</resources>

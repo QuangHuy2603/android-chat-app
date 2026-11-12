@@ -27,6 +27,7 @@ import vn.edu.hcmute.androidchat.backend.common.AppJson
 import vn.edu.hcmute.androidchat.backend.common.DatabaseManager
 import vn.edu.hcmute.androidchat.backend.common.HealthResponse
 import vn.edu.hcmute.androidchat.backend.common.configureJwtAuth
+import vn.edu.hcmute.androidchat.backend.auth.registerAuthRoutes
 import vn.edu.hcmute.androidchat.backend.groups.registerGroupRoutes
 import vn.edu.hcmute.androidchat.backend.media.configureMediaFoundation
 import java.time.Instant
@@ -77,7 +78,7 @@ fun Application.module(config: AppConfig = AppConfig.fromEnv()) {
         masking = false
     }
 
-    configureJwtAuth(config)
+    configureJwtAuth(config, dbManager::isSessionActive)
     configureMediaFoundation(config)
 
     routing {
@@ -96,5 +97,6 @@ fun Application.module(config: AppConfig = AppConfig.fromEnv()) {
         registerChatRoutes()
         registerChatWebSocketRoutes()
         registerGroupRoutes()
+        registerAuthRoutes(config, dbManager)
     }
 }

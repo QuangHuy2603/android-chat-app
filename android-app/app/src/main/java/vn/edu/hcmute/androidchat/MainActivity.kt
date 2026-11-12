@@ -16,6 +16,9 @@ import vn.edu.hcmute.androidchat.feature.chat.viewmodel.ChatListViewModel
 import vn.edu.hcmute.androidchat.feature.chat.viewmodel.ChatRoomViewModel
 import vn.edu.hcmute.androidchat.feature.groups.ui.CreateGroupScreen
 import vn.edu.hcmute.androidchat.feature.groups.viewmodel.CreateGroupViewModel
+import vn.edu.hcmute.androidchat.feature.auth.ui.AuthScreen
+import vn.edu.hcmute.androidchat.feature.auth.viewmodel.AuthViewModel
+import vn.edu.hcmute.androidchat.feature.auth.viewmodel.AuthViewModelFactory
 import vn.edu.hcmute.androidchat.ui.theme.AndroidChatTheme
 
 private enum class SkeletonRoute {
@@ -28,15 +31,19 @@ class MainActivity : ComponentActivity() {
     private val chatListViewModel: ChatListViewModel by viewModels()
     private val chatRoomViewModel: ChatRoomViewModel by viewModels()
     private val createGroupViewModel: CreateGroupViewModel by viewModels()
+    private val authViewModel: AuthViewModel by viewModels { AuthViewModelFactory(application) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             AndroidChatTheme {
+                val authState by authViewModel.uiState.collectAsState()
                 var currentRoute by rememberSaveable { mutableStateOf(SkeletonRoute.CHAT_LIST) }
 
-                when (currentRoute) {
+                if (!authState.isAuthenticated) {
+                    AuthScreen(state = authState, onSubmit = authViewModel::authenticate)
+                } else when (currentRoute) {
                     SkeletonRoute.CHAT_LIST -> {
                         val listState by chatListViewModel.uiState.collectAsState()
                         ChatListScreen(
@@ -49,7 +56,8 @@ class MainActivity : ComponentActivity() {
                                 )
                                 currentRoute = SkeletonRoute.CHAT_ROOM
                             },
-                            onCreateGroupClick = { currentRoute = SkeletonRoute.CREATE_GROUP }
+                            onCreateGroupClick = { currentRoute = SkeletonRoute.CREATE_GROUP },
+                            onLogoutClick = authViewModel::logout
                         )
                     }
 
@@ -61,7 +69,7 @@ class MainActivity : ComponentActivity() {
                             onDraftChange = chatRoomViewModel::onDraftChanged,
                             onSendClick = {
                                 chatRoomViewModel.queueOutgoingTextMessage(
-                                    currentUserId = 0L,
+                                    currentUserId = authState.session?.userId ?: 0L,
                                     createdAtLabel = "--:--",
                                     isTransportConnected = false
                                 )

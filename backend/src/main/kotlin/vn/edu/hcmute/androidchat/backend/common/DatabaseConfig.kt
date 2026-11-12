@@ -3,6 +3,7 @@ package vn.edu.hcmute.androidchat.backend.common
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import org.slf4j.LoggerFactory
+import java.util.UUID
 
 /**
  * Manages optional PostgreSQL HikariCP connection pool for the backend skeleton.
@@ -42,6 +43,24 @@ class DatabaseManager(private val config: AppConfig) : AutoCloseable {
             logger.warn("PostgreSQL health check failed: {}", ex.javaClass.simpleName)
             "DOWN"
         }
+    }
+
+    /** Borrows a pooled connection for repository operations, or null when DB is not configured. */
+    fun openConnection() = dataSource?.connection
+
+    /** Fails closed when the backing session is missing, expired, revoked, or the database is unavailable. */
+    fun isSessionActive(sessionId: UUID): Boolean = try {
+        openConnection()?.use { connection ->
+            connection.prepareStatement(
+                "SELECT 1 FROM user_sessions WHERE id = ? AND revoked_at IS NULL AND expires_at > NOW()"
+            ).use { statement ->
+                statement.setObject(1, sessionId)
+                statement.executeQuery().use { rows -> rows.next() }
+            }
+        } ?: false
+    } catch (ex: Exception) {
+        logger.warn("Session validation failed: {}", ex.javaClass.simpleName)
+        false
     }
 
     override fun close() {

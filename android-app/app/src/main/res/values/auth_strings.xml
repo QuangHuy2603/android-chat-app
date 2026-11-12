@@ -1,0 +1,19 @@
+<resources>
+    <string name="auth_login_title">Sign in</string>
+    <string name="auth_register_title">Create account</string>
+    <string name="auth_display_name">Display name</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_login_action">Sign in</string>
+    <string name="auth_register_action">Create account</string>
+    <string name="auth_switch_to_login">Already have an account? Sign in</string>
+    <string name="auth_switch_to_register">New here? Create an account</string>
+    <string name="auth_error_logout_remote">Signed out on this device, but the server could not confirm session revocation.</string>
+    <string name="auth_logout_action">Sign out</string>
+    <string name="auth_error_invalid_email">Please enter a valid email address</string>
+    <string name="auth_error_password_length">Password must be 8 to 128 characters</string>
+    <string name="auth_error_display_name_required">Display name cannot be blank</string>
+    <string name="auth_error_display_name_too_long">Display name must be 80 characters or fewer</string>
+    <string name="auth_error_session_expired">Session expired. Please sign in again.</string>
+    <string name="auth_error_network">Could not connect to the authentication server</string>
+</resources>

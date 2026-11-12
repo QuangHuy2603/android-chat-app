@@ -166,8 +166,15 @@
 }
 ```
 
-### 3.3. Nhóm API tham khảo của AUTH & MEDIA (chờ owner chốt chi tiết ở D02)
-- **AUTH (Đinh Công Huy):** `POST /auth/register`, `POST /auth/login`, `POST /auth/otp/request`, `POST /auth/otp/verify`, `POST /auth/refresh`, `POST /auth/logout`, `GET/PATCH /users/me`, `GET /users/search`, `GET /users/by-phone`, `/friend-requests`, `/users/{id}/block`.
+### 3.3. Nhóm API của AUTH & MEDIA
+- **AUTH (Đinh Công Huy), đã triển khai nền tảng email/password:**
+  - `POST /auth/register`: `{ "email", "password", "displayName" }` → `AuthSessionDto`.
+  - `POST /auth/login`: `{ "email", "password" }` → `AuthSessionDto`.
+  - `POST /auth/refresh`: `{ "refreshToken" }` → token pair mới; refresh token được luân chuyển.
+  - `POST /auth/logout`: `{ "refreshToken" }` → `{ "success": boolean }`; thu hồi refresh token.
+  - `GET /users/me`: yêu cầu Bearer JWT → thông tin user hiện tại.
+  - Access JWT hết hạn sau 15 phút; refresh token hết hạn sau 30 ngày. Mật khẩu lưu dạng PBKDF2-HMAC-SHA256 salted hash; refresh token chỉ lưu SHA-256 hash. Khi PostgreSQL được cấu hình, JWT mang `sid` được kiểm tra với session còn hoạt động; logout thu hồi cả refresh token và hiệu lực access token ngay lập tức.
+  - OTP, `PATCH /users/me`, tìm kiếm/tra số điện thoại, lời mời kết bạn và chặn người dùng vẫn là API dự kiến, chưa được triển khai.
 - **MEDIA (Nguyễn Quang Huy):** `POST /media/upload`, `GET /media/{id}`, `GET /media/{id}/download`, `POST /devices/push-token`.
 
 ---
