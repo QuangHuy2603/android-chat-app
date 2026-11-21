@@ -81,13 +81,22 @@ data class UpdateProfileRequest(
 data class UpdatePhoneDiscoveryRequest(val discoverable: Boolean? = null)
 
 @Serializable
+data class PhoneVerificationRequest(val phone: String)
+
+@Serializable
+data class PhoneVerificationCodeRequest(val phone: String, val code: String)
+
+@Serializable
+data class PhoneVerificationRequestResponse(val verificationSent: Boolean, val developmentCode: String? = null)
+
+@Serializable
 data class PhoneDiscoverySettings(
     val phoneVerified: Boolean,
     val discoverable: Boolean
 )
 
 @Serializable
-data class CreateFriendRequestRequest(val targetUserId: Long? = null)
+data class CreateFriendRequestRequest(val targetUserId: Long? = null,val source:DiscoverySource?=null,val discoveryToken:String?=null)
 
 @Serializable
 enum class FriendRequestStatus {
@@ -126,7 +135,9 @@ data class PublicUser(
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val normalizedPhone: String? = null,
     val avatarUrl: String? = null,
-    val bio: String? = null
+    val bio: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val discoveryToken:String?=null
 )
 
 @Serializable

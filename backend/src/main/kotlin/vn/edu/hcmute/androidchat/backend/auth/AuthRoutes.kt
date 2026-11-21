@@ -36,15 +36,20 @@ import java.sql.SQLException
 import java.util.UUID
 
 @Serializable
+private data class VerifyPasswordRequest(val password:String)
+@Serializable
+private data class VerifyPasswordResponse(val verified:Boolean)
+
+@Serializable
 private data class LogoutResponse(val revoked: Boolean)
 
 @Serializable
 private data class MessageResponse(val message: String)
 
-internal fun Application.registerAuthAndUserRoutes(authService: AuthService) {
+internal fun Application.registerAuthAndUserRoutes(authService: AuthService, phoneVerificationService: PhoneVerificationService) {
     routing {
         registerAuthRoutes(authService)
-        registerUserRoutes(authService)
+        registerUserRoutes(authService, phoneVerificationService)
     }
 }
 
@@ -65,6 +70,12 @@ private fun Routing.registerAuthRoutes(authService: AuthService) {
     }
 
     authenticate(AUTH_JWT_NAME) {
+        post("/auth/verify-password") {
+            val identity=call.authenticatedIdentityOrRespond() ?: return@post
+            val request=call.receiveBodyOrRespondError<VerifyPasswordRequest>() ?: return@post
+            call.response.header(HttpHeaders.CacheControl,"no-store")
+            call.respondAuthResult(HttpStatusCode.OK) { VerifyPasswordResponse(authService.verifyPassword(identity.userId,request.password)) }
+        }
         post("/auth/logout") {
             val request = call.receiveBodyOrRespondError<LogoutRequest>() ?: return@post
             val identity = call.authenticatedIdentityOrRespond() ?: return@post
@@ -75,7 +86,7 @@ private fun Routing.registerAuthRoutes(authService: AuthService) {
     }
 }
 
-private fun Routing.registerUserRoutes(authService: AuthService) {
+private fun Routing.registerUserRoutes(authService: AuthService, phoneVerificationService: PhoneVerificationService) {
     get("/users/avatars/{fileName}") {
         val fileName = call.parameters["fileName"].orEmpty()
         if (!AVATAR_FILE_PATTERN.matches(fileName)) {
@@ -100,6 +111,90 @@ private fun Routing.registerUserRoutes(authService: AuthService) {
     }
 
     authenticate(AUTH_JWT_NAME) {
+        get("/users/me/privacy") {
+            val who=call.authenticatedIdentityOrRespond() ?: return@get
+            call.response.header(HttpHeaders.CacheControl,"no-store")
+            call.respondAuthResult(HttpStatusCode.OK) { authService.privacy.settings(who.userId) }
+        }
+        patch("/users/me/privacy") {
+            val who=call.authenticatedIdentityOrRespond() ?: return@patch
+            val body=call.receiveBodyOrRespondError<PrivacyPatch>() ?: return@patch
+            call.respondAuthResult(HttpStatusCode.OK) { authService.privacy.patch(who.userId,body) }
+        }
+        get("/users/me/avatar-history") {
+            val who=call.authenticatedIdentityOrRespond() ?: return@get
+            call.response.header(HttpHeaders.CacheControl,"no-store")
+            call.respondAuthResult(HttpStatusCode.OK) { authService.avatarHistory(who.userId) }
+        }
+        patch("/users/me/personal-information/{field}") {
+            val who=call.authenticatedIdentityOrRespond() ?: return@patch
+            val body=call.receiveBodyOrRespondError<PersonalField>() ?: return@patch
+            call.respondAuthResult(HttpStatusCode.OK) { authService.patchPersonalField(who.userId,call.parameters["field"].orEmpty(),body) }
+        }
+        get("/users/me/blocks/{channel}") {
+            call.response.header(HttpHeaders.CacheControl,"no-store")
+            val who=call.authenticatedIdentityOrRespond() ?: return@get
+            call.respondAuthResult(HttpStatusCode.OK) {
+                val channel=runCatching {BlockChannel.valueOf(call.parameters["channel"].orEmpty().uppercase())}.getOrElse {throw AuthValidationException("Invalid block channel")}
+                authService.privacy.blocks(who.userId,channel)
+            }
+        }
+        post("/users/{targetUserId}/block/{channel}") {
+            val who=call.authenticatedIdentityOrRespond() ?: return@post
+            val target=call.targetUserIdOrRespond() ?: return@post
+            call.respondAuthNoContent {
+                val channel=runCatching {BlockChannel.valueOf(call.parameters["channel"].orEmpty().uppercase())}.getOrElse {throw AuthValidationException("Invalid block channel")}
+                authService.privacy.changeBlock(who.userId,target,channel,true)
+            }
+        }
+        delete("/users/{targetUserId}/block/{channel}") {
+            val who=call.authenticatedIdentityOrRespond() ?: return@delete
+            val target=call.targetUserIdOrRespond() ?: return@delete
+            call.respondAuthNoContent {
+                val channel=runCatching {BlockChannel.valueOf(call.parameters["channel"].orEmpty().uppercase())}.getOrElse {throw AuthValidationException("Invalid block channel")}
+                authService.privacy.changeBlock(who.userId,target,channel,false)
+            }
+        }
+        post("/users/resolve-profile") {
+            call.response.header(HttpHeaders.CacheControl,"no-store")
+            val who=call.authenticatedIdentityOrRespond() ?: return@post
+            val body=call.receiveBodyOrRespondError<ResolveProfileRequest>() ?: return@post
+            call.respondAuthResult(HttpStatusCode.OK) {authService.privacy.resolve(who.userId,body.payload)}
+        }
+        post("/users/me/contact-card") {
+            val who=call.authenticatedIdentityOrRespond() ?: return@post
+            call.respondAuthResult(HttpStatusCode.OK) {authService.privacy.card(who.userId)}
+        }
+        get("/users/{targetUserId}/common-group-proof") {
+            val who=call.authenticatedIdentityOrRespond() ?: return@get
+            val target=call.targetUserIdOrRespond() ?: return@get
+            call.respondAuthResult(HttpStatusCode.OK) {authService.privacy.commonGroupProof(who.userId,target)}
+        }
+        get("/users/{userId}/profile") {
+            val identity = call.authenticatedIdentityOrRespond() ?: return@get
+            val owner = call.parameters["userId"]?.toLongOrNull()
+            if (owner == null || owner <= 0) { call.respondError(HttpStatusCode.BadRequest,"VALIDATION_ERROR","Invalid user ID"); return@get }
+            call.response.header(HttpHeaders.CacheControl,"no-store")
+            call.respondAuthResult(HttpStatusCode.OK) { authService.otherUserProfile(owner,identity.userId) }
+        }
+        get("/users/me/personal-information") {
+            val identity = call.authenticatedIdentityOrRespond() ?: return@get
+            call.response.header(HttpHeaders.CacheControl, "no-store")
+            call.respondAuthResult(HttpStatusCode.OK) { authService.personalInformation(identity.userId,identity.userId) }
+        }
+        patch("/users/me/personal-information") {
+            val identity = call.authenticatedIdentityOrRespond() ?: return@patch
+            val request = call.receiveBodyOrRespondError<PersonalInformation>() ?: return@patch
+            call.response.header(HttpHeaders.CacheControl, "no-store")
+            call.respondAuthResult(HttpStatusCode.OK) { authService.savePersonalInformation(identity.userId,request) }
+        }
+        get("/users/{userId}/personal-information") {
+            val identity = call.authenticatedIdentityOrRespond() ?: return@get
+            val owner = call.parameters["userId"]?.toLongOrNull()
+            if (owner == null) { call.respondError(HttpStatusCode.BadRequest,"VALIDATION_ERROR","Invalid user ID"); return@get }
+            call.response.header(HttpHeaders.CacheControl, "no-store")
+            call.respondAuthResult(HttpStatusCode.OK) { authService.personalInformation(owner,identity.userId) }
+        }
         get("/users/me") {
             val identity = call.authenticatedIdentityOrRespond() ?: return@get
             call.respondAuthResult(HttpStatusCode.OK) {
@@ -132,11 +227,14 @@ private fun Routing.registerUserRoutes(authService: AuthService) {
             call.respondAuthResult(HttpStatusCode.OK) {
                 val dir = avatarStorageDirectory()
                 Files.createDirectories(dir)
-                Files.write(dir.resolve(fileName), bytes)
-                authService.updateProfile(
-                    identity.userId,
-                    UpdateProfileRequest(avatarUrl = "/users/avatars/$fileName")
-                ).toPublicUser(includeEmail = true, includePhone = true)
+                try {
+                    Files.write(dir.resolve(fileName), bytes)
+                    authService.updateProfile(identity.userId, UpdateProfileRequest(avatarUrl = "/users/avatars/$fileName"))
+                        .toPublicUser(includeEmail = true, includePhone = true)
+                } catch (failure: Exception) {
+                    Files.deleteIfExists(dir.resolve(fileName))
+                    throw failure
+                }
             }
         }
 
@@ -158,7 +256,7 @@ private fun Routing.registerUserRoutes(authService: AuthService) {
                 return@get
             }
             call.respondAuthResult(HttpStatusCode.OK) {
-                authService.findByPhone(phone, identity.userId).toPublicUser()
+                authService.findByPhone(phone, identity.userId).let { it.toPublicUser().copy(discoveryToken=authService.privacy.issueDiscovery(identity.userId,it.id,DiscoverySource.PHONE)) }
             }
         }
 
@@ -166,6 +264,20 @@ private fun Routing.registerUserRoutes(authService: AuthService) {
             val identity = call.authenticatedIdentityOrRespond() ?: return@get
             call.respondAuthResult(HttpStatusCode.OK) {
                 authService.phoneDiscoverySettings(identity.userId)
+            }
+        }
+
+        post("/users/me/phone-verification") {
+            val request = call.receiveBodyOrRespondError<PhoneVerificationRequest>() ?: return@post
+            val identity = call.authenticatedIdentityOrRespond() ?: return@post
+            call.respondAuthResult(HttpStatusCode.OK) { phoneVerificationService.request(identity.userId, request.phone) }
+        }
+
+        post("/users/me/phone-verification/verify") {
+            val request = call.receiveBodyOrRespondError<PhoneVerificationCodeRequest>() ?: return@post
+            val identity = call.authenticatedIdentityOrRespond() ?: return@post
+            call.respondAuthResult(HttpStatusCode.OK) {
+                phoneVerificationService.verify(identity.userId, request.phone, request.code)
             }
         }
 
@@ -215,6 +327,12 @@ private fun Routing.registerUserRoutes(authService: AuthService) {
             call.respondAuthNoContent {
                 authService.cancelFriendRequest(requestId, identity.userId)
             }
+        }
+
+        delete("/friends/{targetUserId}") {
+            val identity = call.authenticatedIdentityOrRespond() ?: return@delete
+            val target = call.targetUserIdOrRespond() ?: return@delete
+            call.respondAuthNoContent { authService.removeFriend(identity.userId, target) }
         }
 
         get("/friends") {
@@ -294,6 +412,14 @@ private suspend inline fun <reified T : Any> ApplicationCall.respondAuthResult(
         respondError(HttpStatusCode.BadRequest, "VALIDATION_ERROR", exception.message ?: "Request is invalid")
     } catch (exception: AuthConflictException) {
         respondError(HttpStatusCode.Conflict, "CONFLICT", exception.message ?: "Request conflicts with existing data")
+    } catch (_: AuthRateLimitException) {
+        respondError(HttpStatusCode.TooManyRequests, "RATE_LIMITED", "Too many requests; try again later")
+    } catch (_: PhoneVerificationRateLimitException) {
+        respondError(HttpStatusCode.TooManyRequests, "RATE_LIMITED", "Too many verification requests; try again later")
+    } catch (_: InvalidPhoneVerificationCodeException) {
+        respondError(HttpStatusCode.BadRequest, "INVALID_VERIFICATION_CODE", "Verification code is invalid or expired")
+    } catch (_: PhoneVerificationUnavailableException) {
+        respondError(HttpStatusCode.ServiceUnavailable, "PHONE_VERIFICATION_UNAVAILABLE", "Phone verification provider is not configured")
     } catch (_: UserBlockedException) {
         respondError(HttpStatusCode.Forbidden, "BLOCKED", "Interaction is blocked between these users")
     } catch (exception: InvalidCredentialsException) {
@@ -341,7 +467,7 @@ private suspend fun ApplicationCall.respondError(status: HttpStatusCode, code: S
 private const val MAX_AVATAR_BYTES = 5 * 1024 * 1024
 private val AVATAR_FILE_PATTERN = Regex("""^avatar-\d+-\d+\.(jpg|png|webp)$""")
 
-private fun avatarStorageDirectory(): Path {
+internal fun avatarStorageDirectory(): Path {
     val configured = System.getenv("AVATAR_STORAGE_DIR")?.takeIf { it.isNotBlank() }
     return Path.of(configured ?: "storage/avatars")
 }
