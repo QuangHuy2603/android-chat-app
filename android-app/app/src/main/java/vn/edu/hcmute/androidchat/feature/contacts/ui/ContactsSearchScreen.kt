@@ -1,5 +1,13 @@
 package vn.edu.hcmute.androidchat.feature.contacts.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import vn.edu.hcmute.androidchat.feature.contacts.model.orderedFriends
+import vn.edu.hcmute.androidchat.feature.auth.ui.UserAvatar
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,6 +40,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,6 +54,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -57,90 +70,81 @@ import vn.edu.hcmute.androidchat.feature.contacts.viewmodel.ContactsUiState
 import vn.edu.hcmute.androidchat.feature.contacts.viewmodel.ContactsViewModel
 import vn.edu.hcmute.androidchat.feature.contacts.sync.ContactPhoneNumberReader
 
+enum class ContactsSection { FRIENDS, REQUESTS, PRIVACY }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContactsSearchScreen(
     viewModel: ContactsViewModel,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onFriendClick: (User) -> Unit = {},
+    onVoiceCall: (User) -> Unit = {},
+    onVideoCall: (User) -> Unit = {},
+    initialSection: ContactsSection = ContactsSection.FRIENDS,
+    avatarBaseUrl: String = "",
+    openingChat: Boolean = false,
+    chatOpenError: String? = null,
+    showBack: Boolean = true
 ) {
     val state by viewModel.uiState.collectAsState()
-    var showPhoneSyncConsent by rememberSaveable { mutableStateOf(false) }
-    var pendingPhoneSyncConsent by rememberSaveable { mutableStateOf(false) }
-    var isReadingPhoneNumbers by remember { mutableStateOf(false) }
-    var phoneReadError by rememberSaveable { mutableStateOf<String?>(null) }
-    val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
-
+    val section = initialSection
+    var revealedFriend by remember { mutableStateOf<Long?>(null) }
+    var pendingBlock by remember { mutableStateOf<User?>(null) }
+    var pendingUnfriend by remember { mutableStateOf<User?>(null) }
     LaunchedEffect(viewModel) {
         viewModel.loadConnections()
     }
-
-    val readAndSyncPhoneNumbers = {
-        phoneReadError = null
-        isReadingPhoneNumbers = true
-        coroutineScope.launch {
-            try {
-                val numbers = ContactPhoneNumberReader.readPhoneNumbers(context)
-                viewModel.syncPhoneContacts(numbers)
-            } catch (exception: CancellationException) {
-                viewModel.revokePhoneContactsSyncConsent()
-                throw exception
-            } catch (_: SecurityException) {
-                viewModel.revokePhoneContactsSyncConsent()
-                phoneReadError = "permission_denied"
-            } catch (_: Exception) {
-                viewModel.revokePhoneContactsSyncConsent()
-                phoneReadError = "read_failed"
-            } finally {
-                isReadingPhoneNumbers = false
-            }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.loadConnections()
         }
-    }
-
-    val contactsPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted && pendingPhoneSyncConsent) {
-            viewModel.grantPhoneContactsSyncConsent(
-                inAppConsentGranted = true,
-                contactsPermissionGranted = true
-            )
-            pendingPhoneSyncConsent = false
-            readAndSyncPhoneNumbers()
-        } else {
-            pendingPhoneSyncConsent = false
-            viewModel.revokePhoneContactsSyncConsent()
-            phoneReadError = "permission_denied"
-        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().testTag(when(section) {
+            ContactsSection.FRIENDS -> "contacts_friends_only"
+            ContactsSection.REQUESTS -> "friend_requests_screen"
+            ContactsSection.PRIVACY -> "privacy_screen"
+        }),
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.contacts_search_title)) },
+            if (showBack) TopAppBar(
+                title = { Text(stringResource(when(section) {
+                    ContactsSection.FRIENDS -> R.string.contacts_search_title
+                    ContactsSection.REQUESTS -> R.string.ui09_friend_requests
+                    ContactsSection.PRIVACY -> R.string.ui04_privacy
+                })) },
                 navigationIcon = {
-                    TextButton(onClick = onBackClick) { Text(stringResource(R.string.chat_back)) }
+                    if (showBack) TextButton(onClick = onBackClick) { Text(stringResource(R.string.chat_back)) }
                 }
             )
         }
     ) { insets ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(insets),
+            modifier = Modifier.fillMaxSize().padding(insets).imePadding().testTag("contacts_content"),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item {
-                SearchFields(
-                    state = state,
-                    onQueryChanged = viewModel::onQueryChanged,
-                    onSearchClick = viewModel::searchUsers,
-                    onPhoneChanged = viewModel::onPhoneChanged,
-                    onPhoneSearchClick = viewModel::findByPhone
-                )
+            if (section == ContactsSection.FRIENDS) {
+                if (state.hasLoadedConnections && state.friends.isEmpty()) {
+                    item {
+                        Text(stringResource(R.string.contacts_no_friends), modifier = Modifier.testTag("contacts_empty"))
+                    }
+                }
+                items(orderedFriends(state.friends), key = { "friend-${it.id}" }) { user ->
+                    FriendActionRow(user, avatarBaseUrl,
+                        revealed = revealedFriend == user.id, onReveal = { revealedFriend = if(it) user.id else null },
+                        onVoice = { onVoiceCall(user) }, onVideo = { onVideoCall(user) },
+                        enabled = !openingChat && state.unfriendInProgressId == null && state.blockedUserInProgressId == null,
+                        onOpen = { onFriendClick(user) }, onUnfriend = { pendingUnfriend = user },
+                        onBlock = { pendingBlock = user })
+                }
             }
-
+            if (openingChat) item { CircularProgressIndicator(modifier = Modifier.padding(8.dp)) }
+            if (chatOpenError != null) item { Text(stringResource(R.string.ui04_open_chat_error), color = MaterialTheme.colorScheme.error) }
             state.errorMessage?.let { error ->
                 item {
                     Text(
@@ -157,74 +161,19 @@ fun ContactsSearchScreen(
                     }
                 }
             }
-            phoneReadError?.let { error ->
-                item {
-                    Text(
-                        text = stringResource(error.toPhoneReadStringResource()),
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
+
 
             if (
                 state.isLoading || state.isLoadingConnections || state.isSyncingPhoneContacts ||
-                state.isUpdatingPhoneDiscovery || state.isFriendRequestLoading ||
-                state.isSendingFriendRequest || state.blockedUserInProgressId != null || isReadingPhoneNumbers
+                state.isUpdatingPhoneDiscovery || state.isRequestingPhoneVerification || state.isVerifyingPhone || state.isFriendRequestLoading ||
+                state.isSendingFriendRequest || state.unfriendInProgressId != null || state.blockedUserInProgressId != null
             ) {
                 item {
                     CircularProgressIndicator(modifier = Modifier.padding(vertical = 8.dp))
                 }
             }
 
-            if (state.phoneSearchCompleted) {
-                item { SectionTitle(stringResource(R.string.contacts_phone_results)) }
-                val phoneResult = state.phoneResult
-                if (phoneResult == null && state.errorMessage == null) {
-                    item { Text(stringResource(R.string.contacts_user_not_found)) }
-                } else if (phoneResult != null) {
-                    item {
-                        ContactUserRow(
-                            user = phoneResult,
-                            state = state,
-                            actionLabel = stringResource(phoneResult.friendActionLabel(state)),
-                            actionEnabled = phoneResult.canSendFriendRequest(state) &&
-                                !state.isFriendRequestLoading && !state.isSendingFriendRequest,
-                            onAction = { viewModel.sendFriendRequest(phoneResult.id) },
-                            onBlock = viewModel::blockUser,
-                            onUnblock = viewModel::unblockUser
-                        )
-                    }
-                }
-            }
-
-            if (state.hasSearched) {
-                item { SectionTitle(stringResource(R.string.contacts_search_results)) }
-                if (state.users.isEmpty() && state.errorMessage == null) {
-                    item { Text(stringResource(R.string.contacts_no_results)) }
-                }
-                items(state.users, key = { "search-${it.id}" }) { user ->
-                    ContactUserRow(
-                        user = user,
-                        state = state,
-                        actionLabel = stringResource(user.friendActionLabel(state)),
-                        actionEnabled = user.canSendFriendRequest(state) &&
-                            !state.isFriendRequestLoading && !state.isSendingFriendRequest,
-                        onAction = { viewModel.sendFriendRequest(user.id) },
-                        onBlock = viewModel::blockUser,
-                        onUnblock = viewModel::unblockUser
-                    )
-                }
-                if (state.hasMore) {
-                    item {
-                        TextButton(
-                            onClick = viewModel::loadNextPage,
-                            enabled = !state.isLoading,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(stringResource(R.string.contacts_load_more)) }
-                    }
-                }
-            }
-
+            if (section == ContactsSection.PRIVACY) {
             item { HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp)) }
             item { SectionTitle(stringResource(R.string.contacts_phone_discovery_title)) }
             val discovery = state.phoneDiscovery
@@ -250,6 +199,7 @@ fun ContactsSearchScreen(
                     }
                     Switch(
                         checked = discovery?.discoverable == true,
+                        modifier = Modifier.testTag("privacy_discoverability"),
                         onCheckedChange = viewModel::setPhoneDiscoverable,
                         enabled = discovery?.phoneVerified == true && !state.isUpdatingPhoneDiscovery
                     )
@@ -262,69 +212,61 @@ fun ContactsSearchScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            item {
-                OutlinedButton(
-                    onClick = {
-                        phoneReadError = null
-                        showPhoneSyncConsent = true
-                    },
-                    enabled = !state.isLoading && !state.isSyncingPhoneContacts &&
-                        !state.phoneContactsSyncConsentGranted && !isReadingPhoneNumbers,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        stringResource(
-                            if (isReadingPhoneNumbers) R.string.contacts_syncing_phones
-                            else R.string.contacts_sync_phones
+            if (discovery?.phoneVerified != true) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = state.verificationPhone,
+                            onValueChange = viewModel::onVerificationPhoneChanged,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.contacts_verification_phone_hint)) },
+                            singleLine = true,
+                            enabled = !state.isRequestingPhoneVerification && !state.isVerifyingPhone,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
                         )
-                    )
+                        OutlinedButton(
+                            onClick = viewModel::requestPhoneVerification,
+                            enabled = !state.isRequestingPhoneVerification && !state.isVerifyingPhone,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (state.isRequestingPhoneVerification) R.string.contacts_requesting_phone_code
+                                    else R.string.contacts_request_phone_code
+                                )
+                            )
+                        }
+                        state.developmentPhoneVerificationCode?.let { code ->
+                            Text(
+                                stringResource(R.string.contacts_development_phone_code, code),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.tertiary
+                            )
+                        }
+                        if (state.phoneVerificationCodeRequested) {
+                            OutlinedTextField(
+                                value = state.verificationCode,
+                                onValueChange = viewModel::onVerificationCodeChanged,
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text(stringResource(R.string.contacts_verification_code_hint)) },
+                                singleLine = true,
+                                enabled = !state.isRequestingPhoneVerification && !state.isVerifyingPhone,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                            )
+                            Button(
+                                onClick = viewModel::verifyPhone,
+                                enabled = state.verificationCode.length == 6 &&
+                                    !state.isRequestingPhoneVerification && !state.isVerifyingPhone,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(stringResource(R.string.contacts_verify_phone_action)) }
+                        }
+                    }
                 }
             }
+            item { PhoneContactsSyncSection(viewModel) }
 
-            if (state.hasSyncedPhoneContacts) {
-                item {
-                    Text(
-                        stringResource(
-                            R.string.contacts_phone_sync_status,
-                            state.phoneContactsProcessedCount,
-                            state.phoneContactsInvalidCount,
-                            state.phoneContactMatches.size
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
-            if (state.isSyncingPhoneContacts) {
-                item {
-                    Text(
-                        stringResource(
-                            R.string.contacts_phone_sync_progress,
-                            state.phoneContactsProcessedCount,
-                            state.phoneContactsTotalCount
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            if (state.phoneContactMatches.isNotEmpty()) {
-                item { SectionTitle(stringResource(R.string.contacts_phone_matches)) }
-                items(state.phoneContactMatches, key = { "match-${it.id}" }) { user ->
-                    ContactUserRow(
-                        user = user,
-                        state = state,
-                        actionLabel = stringResource(user.friendActionLabel(state)),
-                        actionEnabled = user.canSendFriendRequest(state) &&
-                            !state.isFriendRequestLoading && !state.isSendingFriendRequest,
-                        onAction = { viewModel.sendFriendRequest(user.id) },
-                        onBlock = viewModel::blockUser,
-                        onUnblock = viewModel::unblockUser
-                    )
-                }
-            }
-
+            if (section == ContactsSection.REQUESTS) {
             item { HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp)) }
             item { SectionTitle(stringResource(R.string.contacts_incoming_requests)) }
             if (state.hasLoadedConnections && state.incomingRequests.isEmpty()) {
@@ -354,19 +296,8 @@ fun ContactsSearchScreen(
                 )
             }
 
-            item { SectionTitle(stringResource(R.string.contacts_friends)) }
-            if (state.hasLoadedConnections && state.friends.isEmpty()) {
-                item { Text(stringResource(R.string.contacts_no_friends)) }
             }
-            items(state.friends, key = { "friend-${it.id}" }) { user ->
-                ContactUserRow(
-                    user = user,
-                    state = state,
-                    onBlock = viewModel::blockUser,
-                    onUnblock = viewModel::unblockUser
-                )
-            }
-
+            if (section == ContactsSection.PRIVACY) {
             item { SectionTitle(stringResource(R.string.contacts_blocked_users)) }
             if (state.hasLoadedConnections && state.blockedUsers.isEmpty()) {
                 item { Text(stringResource(R.string.contacts_no_blocked_users)) }
@@ -379,88 +310,26 @@ fun ContactsSearchScreen(
                     onSecondaryAction = { viewModel.unblockUser(user.id) }
                 )
             }
+            }
             item { Spacer(Modifier.height(8.dp)) }
         }
     }
 
-    if (showPhoneSyncConsent) {
-        AlertDialog(
-            onDismissRequest = { showPhoneSyncConsent = false },
-            title = { Text(stringResource(R.string.contacts_sync_consent_title)) },
-            text = { Text(stringResource(R.string.contacts_sync_consent_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showPhoneSyncConsent = false
-                        pendingPhoneSyncConsent = true
-                        if (
-                            ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.READ_CONTACTS
-                            ) == PackageManager.PERMISSION_GRANTED
-                        ) {
-                            viewModel.grantPhoneContactsSyncConsent(
-                                inAppConsentGranted = pendingPhoneSyncConsent,
-                                contactsPermissionGranted = true
-                            )
-                            pendingPhoneSyncConsent = false
-                            readAndSyncPhoneNumbers()
-                        } else {
-                            contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
-                        }
-                    }
-                ) { Text(stringResource(R.string.contacts_sync_consent_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPhoneSyncConsent = false }) {
-                    Text(stringResource(R.string.contacts_sync_consent_cancel))
-                }
-            }
-        )
+    pendingBlock?.let { user ->
+        AlertDialog(onDismissRequest = { pendingBlock = null },
+            title = { Text(stringResource(R.string.contacts_block_user)) },
+            text = { Text(stringResource(R.string.ui11_block_confirm, user.displayName.ifBlank { user.username })) },
+            confirmButton = { TextButton(onClick = { pendingBlock = null; revealedFriend = null; viewModel.blockUser(user) }) { Text(stringResource(R.string.ui04_confirm)) } },
+            dismissButton = { TextButton(onClick = { pendingBlock = null }) { Text(stringResource(R.string.ui04_cancel)) } })
     }
-}
-
-@Composable
-private fun SearchFields(
-    state: ContactsUiState,
-    onQueryChanged: (String) -> Unit,
-    onSearchClick: () -> Unit,
-    onPhoneChanged: (String) -> Unit,
-    onPhoneSearchClick: () -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(stringResource(R.string.contacts_name_section))
-        OutlinedTextField(
-            value = state.query,
-            onValueChange = onQueryChanged,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.contacts_name_hint)) },
-            singleLine = true,
-            enabled = !state.isLoading
-        )
-        Button(
-            onClick = onSearchClick,
-            enabled = !state.isLoading,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(stringResource(R.string.contacts_search_action)) }
-
-        Spacer(Modifier.height(4.dp))
-        SectionTitle(stringResource(R.string.contacts_phone_section))
-        OutlinedTextField(
-            value = state.phone,
-            onValueChange = onPhoneChanged,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.contacts_phone_hint)) },
-            singleLine = true,
-            enabled = !state.isLoading,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
-        )
-        OutlinedButton(
-            onClick = onPhoneSearchClick,
-            enabled = !state.isLoading,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(stringResource(R.string.contacts_phone_search_action)) }
+    pendingUnfriend?.let { user ->
+        AlertDialog(onDismissRequest = { pendingUnfriend = null },
+            title = { Text(stringResource(R.string.ui04_unfriend)) },
+            text = { Text(stringResource(R.string.ui04_unfriend_confirm, user.displayName.ifBlank { user.username })) },
+            confirmButton = { TextButton(onClick = { pendingUnfriend = null; viewModel.unfriend(user.id) }) { Text(stringResource(R.string.ui04_confirm)) } },
+            dismissButton = { TextButton(onClick = { pendingUnfriend = null }) { Text(stringResource(R.string.ui04_cancel)) } })
     }
+
 }
 
 @Composable
@@ -592,13 +461,17 @@ private fun User.friendActionLabel(state: ContactsUiState): Int = when {
     else -> R.string.contacts_add_friend
 }
 
-private fun String.toContactsStringResource(): Int = when (this) {
+internal fun String.toContactsStringResource(): Int = when (this) {
     "invalid_search_query" -> R.string.contacts_error_invalid_query
     "invalid_phone" -> R.string.contacts_error_invalid_phone
     "user_not_found" -> R.string.contacts_user_not_found
     "session_expired" -> R.string.auth_error_invalid_credentials
     "network_unavailable" -> R.string.auth_error_network
     "service_unavailable" -> R.string.auth_error_service_unavailable
+    "phone_verification_unavailable" -> R.string.contacts_phone_verification_unavailable
+    "phone_verification_rate_limited" -> R.string.contacts_phone_verification_rate_limited
+    "phone_verification_invalid_code" -> R.string.contacts_phone_verification_invalid_code
+    "phone_verification_phone_in_use" -> R.string.contacts_phone_verification_phone_in_use
     "contacts_consent_required" -> R.string.contacts_error_consent_required
     "contacts_permission_required" -> R.string.contacts_error_permission_required
     "contacts_no_valid_phone_numbers" -> R.string.contacts_error_no_valid_phone_numbers
@@ -617,4 +490,102 @@ private fun String.toContactsStringResource(): Int = when (this) {
 private fun String.toPhoneReadStringResource(): Int = when (this) {
     "permission_denied" -> R.string.contacts_permission_denied
     else -> R.string.contacts_read_failed
+}
+
+
+
+/** Existing consent/permission flow shared by the legacy contacts section and the UI17 privacy page. */
+@Composable internal fun PhoneContactsSyncSection(viewModel:ContactsViewModel) {
+    val state by viewModel.uiState.collectAsState()
+    var showPhoneSyncConsent by rememberSaveable { mutableStateOf(false) }
+    var pendingPhoneSyncConsent by rememberSaveable { mutableStateOf(false) }
+    var isReadingPhoneNumbers by remember { mutableStateOf(false) }
+    var phoneReadError by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+
+    val readAndSyncPhoneNumbers = {
+        phoneReadError = null
+        isReadingPhoneNumbers = true
+        coroutineScope.launch {
+            try {
+                val numbers = ContactPhoneNumberReader.readPhoneNumbers(context)
+                viewModel.syncPhoneContacts(numbers)
+            } catch (exception: CancellationException) {
+                viewModel.revokePhoneContactsSyncConsent()
+                throw exception
+            } catch (_: SecurityException) {
+                viewModel.revokePhoneContactsSyncConsent()
+                phoneReadError = "permission_denied"
+            } catch (_: Exception) {
+                viewModel.revokePhoneContactsSyncConsent()
+                phoneReadError = "read_failed"
+            } finally {
+                isReadingPhoneNumbers = false
+            }
+        }
+    }
+
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted && pendingPhoneSyncConsent) {
+            viewModel.grantPhoneContactsSyncConsent(
+                inAppConsentGranted = true,
+                contactsPermissionGranted = true
+            )
+            pendingPhoneSyncConsent = false
+            readAndSyncPhoneNumbers()
+        } else {
+            pendingPhoneSyncConsent = false
+            viewModel.revokePhoneContactsSyncConsent()
+            phoneReadError = "permission_denied"
+        }
+    }
+
+
+    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        phoneReadError?.let {Text(stringResource(it.toPhoneReadStringResource()),color=MaterialTheme.colorScheme.error)}
+        OutlinedButton(onClick={phoneReadError=null;showPhoneSyncConsent=true},enabled=!state.isLoading && !state.isSyncingPhoneContacts && !state.phoneContactsSyncConsentGranted && !isReadingPhoneNumbers,modifier=Modifier.fillMaxWidth().testTag("privacy_phone_contacts_sync")) {
+            Text(stringResource(if(isReadingPhoneNumbers)R.string.contacts_syncing_phones else R.string.contacts_sync_phones))
+        }
+        if(state.hasSyncedPhoneContacts)Text(stringResource(R.string.contacts_phone_sync_status,state.phoneContactsProcessedCount,state.phoneContactsInvalidCount,state.phoneContactMatches.size),style=MaterialTheme.typography.bodySmall)
+        if(state.isSyncingPhoneContacts)Text(stringResource(R.string.contacts_phone_sync_progress,state.phoneContactsProcessedCount,state.phoneContactsTotalCount),style=MaterialTheme.typography.bodySmall)
+        state.phoneContactMatches.forEach {user ->ContactUserRow(user=user,state=state,actionLabel=stringResource(user.friendActionLabel(state)),actionEnabled=user.canSendFriendRequest(state) && !state.isFriendRequestLoading && !state.isSendingFriendRequest,onAction={viewModel.sendFriendRequest(user.id)},onBlock=viewModel::blockUser,onUnblock=viewModel::unblockUser)}
+    }
+    if (showPhoneSyncConsent) {
+        AlertDialog(
+            onDismissRequest = { showPhoneSyncConsent = false },
+            title = { Text(stringResource(R.string.contacts_sync_consent_title)) },
+            text = { Text(stringResource(R.string.contacts_sync_consent_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showPhoneSyncConsent = false
+                        pendingPhoneSyncConsent = true
+                        if (
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.READ_CONTACTS
+                            ) == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            viewModel.grantPhoneContactsSyncConsent(
+                                inAppConsentGranted = pendingPhoneSyncConsent,
+                                contactsPermissionGranted = true
+                            )
+                            pendingPhoneSyncConsent = false
+                            readAndSyncPhoneNumbers()
+                        } else {
+                            contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                        }
+                    }
+                ) { Text(stringResource(R.string.contacts_sync_consent_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPhoneSyncConsent = false }) {
+                    Text(stringResource(R.string.contacts_sync_consent_cancel))
+                }
+            }
+        )
+    }
 }

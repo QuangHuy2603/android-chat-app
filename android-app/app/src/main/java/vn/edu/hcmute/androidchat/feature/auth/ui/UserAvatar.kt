@@ -1,5 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.auth.ui
 
+import androidx.compose.material3.MaterialTheme
 import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -58,8 +59,9 @@ fun UserAvatar(
     baseUrl: String,
     size: Dp,
     modifier: Modifier = Modifier,
-    containerColor: Color = Color(0xFF1A56DB),
-    contentColor: Color = Color.White
+    containerColor: Color = MaterialTheme.colorScheme.primary,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    previewBytes: ByteArray? = null
 ) {
     val resolvedUrl = resolveAvatarUrl(avatarUrl, baseUrl)
     val bitmapState = produceState<Bitmap?>(initialValue = resolvedUrl?.let(AvatarBitmapCache::get), resolvedUrl) {
@@ -78,7 +80,10 @@ fun UserAvatar(
         }
     }
 
-    val bitmap = bitmapState.value
+    val preview = androidx.compose.runtime.remember(previewBytes) {
+        previewBytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+    }
+    val bitmap = preview ?: bitmapState.value
     Surface(
         modifier = modifier.size(size),
         shape = CircleShape,

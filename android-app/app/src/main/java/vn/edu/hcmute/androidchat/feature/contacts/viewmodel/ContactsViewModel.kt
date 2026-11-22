@@ -12,10 +12,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import vn.edu.hcmute.androidchat.feature.contacts.model.UserSearchPage
 import vn.edu.hcmute.androidchat.feature.auth.data.AuthHttpException
 import vn.edu.hcmute.androidchat.feature.auth.data.AuthNetworkException
 import vn.edu.hcmute.androidchat.feature.auth.model.User
 import vn.edu.hcmute.androidchat.feature.contacts.data.ContactsRepository
+import vn.edu.hcmute.androidchat.feature.contacts.data.RecentContactHistory
+import vn.edu.hcmute.androidchat.feature.contacts.data.RecentContactRef
+import vn.edu.hcmute.androidchat.feature.contacts.data.MAX_RECENT_CONTACTS
 import vn.edu.hcmute.androidchat.feature.contacts.model.FriendRequest
 import vn.edu.hcmute.androidchat.feature.contacts.model.FriendRequestDirection
 import vn.edu.hcmute.androidchat.feature.contacts.model.FriendRequestStatus
@@ -23,6 +31,11 @@ import vn.edu.hcmute.androidchat.feature.contacts.model.PhoneDiscoverySettings
 import vn.edu.hcmute.androidchat.feature.contacts.model.PhoneNumberNormalizer
 
 data class ContactsUiState(
+    val recentContacts: List<User> = emptyList(),
+    val isLoadingRecent: Boolean = false,
+    val recentLoadError: Boolean = false,
+    val recentSaveFailed: Boolean = false,
+    val isSelectingUser: Boolean = false,
     val query: String = "",
     val phone: String = "",
     val users: List<User> = emptyList(),
@@ -37,13 +50,20 @@ data class ContactsUiState(
     val outgoingRequests: List<FriendRequest> = emptyList(),
     val blockedUsers: List<User> = emptyList(),
     val phoneDiscovery: PhoneDiscoverySettings? = null,
+    val verificationPhone: String = "",
+    val verificationCode: String = "",
+    val phoneVerificationCodeRequested: Boolean = false,
+    val developmentPhoneVerificationCode: String? = null,
     val hasLoadedConnections: Boolean = false,
     val isLoadingConnections: Boolean = false,
     val connectionsLoadErrorMessage: String? = null,
     val isUpdatingPhoneDiscovery: Boolean = false,
+    val isRequestingPhoneVerification: Boolean = false,
+    val isVerifyingPhone: Boolean = false,
     val isFriendRequestLoading: Boolean = false,
     val friendRequestInProgressId: String? = null,
     val isSendingFriendRequest: Boolean = false,
+    val unfriendInProgressId: Long? = null,
     val blockedUserInProgressId: Long? = null,
     val phoneContactMatches: List<User> = emptyList(),
     val phoneContactsProcessedCount: Int = 0,
@@ -57,91 +77,151 @@ data class ContactsUiState(
 
 class ContactsViewModel(
     private val repository: ContactsRepository,
-    dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate
+    dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val ownerUserId: Long? = null,
+    private val recentHistory: RecentContactHistory? = null
 ) : ViewModel() {
     private val viewModelScope = CoroutineScope(SupervisorJob() + dispatcher)
     private val _uiState = MutableStateFlow(ContactsUiState())
     val uiState: StateFlow<ContactsUiState> = _uiState.asStateFlow()
 
-    fun onQueryChanged(value: String) = _uiState.update {
-        it.copy(
-            query = value,
-            users = emptyList(),
-            phoneResult = null,
-            phoneSearchCompleted = false,
-            nextCursor = null,
-            hasMore = false,
-            hasSearched = false,
-            errorMessage = null
-        )
+    private var recentJob: Job? = null
+    private var recentRevision = 0L
+    private var selectionJob: Job? = null
+
+    /** Never display persisted profile snapshots or blocked/deleted peers from old searches. */
+    fun loadRecentContacts() {
+        val owner = ownerUserId ?: return
+        val history = recentHistory ?: return
+        recentJob?.cancel()
+        val revision = ++recentRevision
+        recentJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingRecent = true, recentLoadError = false, recentContacts = emptyList()) }
+            try {
+                val users = mutableListOf<User>()
+                for (ref in history.read(owner).take(MAX_RECENT_CONTACTS)) {
+                    val found = resolvePublicUser(ref)
+                    currentCoroutineContext().ensureActive()
+                    if (revision != recentRevision) return@launch
+                    if (found == null) history.remove(owner, ref.id) else users += found
+                }
+                currentCoroutineContext().ensureActive()
+                if (revision == recentRevision) _uiState.update { it.copy(recentContacts = users.distinctBy(User::id), isLoadingRecent = false) }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                if (revision == recentRevision) _uiState.update { it.copy(recentContacts = emptyList(), isLoadingRecent = false, recentLoadError = true) }
+            }
+        }
+    }
+    private suspend fun saveRecentBestEffort(action: suspend () -> Unit) {
+        try { action(); _uiState.update { it.copy(recentSaveFailed = false) } }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { _uiState.update { it.copy(recentSaveFailed = true) } }
+    }
+    private suspend fun resolvePublicUser(ref: RecentContactRef): User? =
+        repository.searchUsers(ref.username, limit = 100).items.firstOrNull { it.id == ref.id }
+
+    /** Explicit selection only. Recheck public visibility before adding history or navigating. */
+    fun visitSearchedUser(user: User, onReady: (User) -> Unit) {
+        if (_uiState.value.isSelectingUser) return
+        selectionJob = viewModelScope.launch {
+            _uiState.update { it.copy(isSelectingUser = true, errorMessage = null) }
+            try {
+                val fresh = resolvePublicUser(RecentContactRef(user.id, user.username))
+                currentCoroutineContext().ensureActive()
+                if (fresh == null) {
+                    saveRecentBestEffort { ownerUserId?.let { recentHistory?.remove(it, user.id) } }
+                    _uiState.update { it.copy(isSelectingUser = false, recentContacts = it.recentContacts.filterNot { u -> u.id == user.id }, users = it.users.filterNot { u -> u.id == user.id }, errorMessage = "user_not_found") }
+                    return@launch
+                }
+                val freshFriends = repository.loadFriends()
+                currentCoroutineContext().ensureActive()
+                recentJob?.cancel(); recentRevision++
+                saveRecentBestEffort { ownerUserId?.let { recentHistory?.visit(it, RecentContactRef(fresh.id, fresh.username)) } }
+                currentCoroutineContext().ensureActive()
+                _uiState.update { it.copy(isSelectingUser = false, isLoadingRecent = false, friends = freshFriends,
+                    recentContacts = (listOf(fresh) + it.recentContacts).distinctBy(User::id).take(MAX_RECENT_CONTACTS)) }
+                onReady(fresh)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { _uiState.update { it.copy(isSelectingUser = false, errorMessage = e.toUiError()) } }
+        }
+    }
+    fun cancelSearchSelection() {
+        selectionJob?.cancel()
+        _uiState.update { it.copy(isSelectingUser = false) }
+    }
+
+    private var connectionsJob: Job? = null
+    private var connectionsRevision = 0L
+    private fun invalidateConnectionLoad() {
+        connectionsRevision++
+        connectionsJob?.cancel()
+        _uiState.update { it.copy(isLoadingConnections = false) }
+    }
+    private var searchJob: Job? = null
+    private var searchRevision = 0L
+
+    fun onQueryChanged(value: String) {
+        cancelSearchSelection()
+        searchJob?.cancel()
+        searchRevision++
+        _uiState.update { it.copy(query = value, users = emptyList(), phoneResult = null,
+            phoneSearchCompleted = false, nextCursor = null, hasMore = false,
+            hasSearched = false, isLoading = false, errorMessage = null) }
+        if (value.trim().length in 2..80) {
+            searchJob = viewModelScope.launch { delay(350); searchUsers() }
+        }
     }
 
     fun onPhoneChanged(value: String) = _uiState.update {
         it.copy(phone = value, phoneResult = null, phoneSearchCompleted = false, errorMessage = null)
     }
 
-    fun searchUsers() {
-        val query = _uiState.value.query.trim()
+    fun searchUsers() = searchPage(append = false)
+    fun loadNextPage() = searchPage(append = true)
+
+    private fun searchPage(append: Boolean) {
+        val snapshot = _uiState.value
+        val query = snapshot.query.trim()
         if (query.length !in 2..80) {
             _uiState.update { it.copy(errorMessage = "invalid_search_query", hasSearched = false) }
             return
         }
-        if (_uiState.value.isLoading) return
-
-        viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isLoading = true,
-                    users = emptyList(),
-                    nextCursor = null,
-                    hasMore = false,
-                    hasSearched = false,
-                    errorMessage = null
-                )
-            }
+        if (append && (!snapshot.hasMore || snapshot.nextCursor == null || snapshot.isLoading)) return
+        searchJob?.cancel()
+        val revision = ++searchRevision
+        searchJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null,
+                users = if (append) it.users else emptyList(), hasSearched = false) }
             try {
-                val page = repository.searchUsers(query)
-                _uiState.update {
-                    it.copy(
-                        users = page.items,
-                        nextCursor = page.nextCursor,
-                        hasMore = page.hasMore,
-                        hasSearched = true,
-                        isLoading = false
-                    )
-                }
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                _uiState.update {
-                    it.copy(isLoading = false, hasSearched = true, errorMessage = exception.toUiError())
-                }
+                val phone = PhoneNumberNormalizer.toE164(query)
+                val page = if (phone != null) {
+                    val found = try { listOf(repository.findUserByPhone(phone)) }
+                        catch (e: AuthHttpException) { if (e.statusCode == 404) emptyList() else throw e }
+                    UserSearchPage(found, null, false)
+                } else repository.searchUsers(query, if (append) snapshot.nextCursor else null)
+                currentCoroutineContext().ensureActive()
+                if (revision != searchRevision) return@launch
+                _uiState.update { it.copy(users = ((if (append) it.users else emptyList()) + page.items).distinctBy(User::id),
+                    nextCursor = page.nextCursor, hasMore = page.hasMore, hasSearched = true, isLoading = false) }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if (revision == searchRevision) _uiState.update { it.copy(isLoading = false, hasSearched = true, errorMessage = e.toUiError()) }
             }
         }
     }
 
-    fun loadNextPage() {
-        val snapshot = _uiState.value
-        val cursor = snapshot.nextCursor ?: return
-        if (!snapshot.hasMore || snapshot.isLoading || snapshot.query.trim().length !in 2..80) return
-
+    fun unfriend(userId: Long) {
+        if (_uiState.value.unfriendInProgressId != null || _uiState.value.friends.none { it.id == userId }) return
+        invalidateConnectionLoad()
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(unfriendInProgressId = userId, errorMessage = null) }
             try {
-                val page = repository.searchUsers(snapshot.query.trim(), cursor)
-                _uiState.update {
-                    it.copy(
-                        users = (it.users + page.items).distinctBy(User::id),
-                        nextCursor = page.nextCursor,
-                        hasMore = page.hasMore,
-                        isLoading = false
-                    )
-                }
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                _uiState.update { it.copy(isLoading = false, errorMessage = exception.toUiError()) }
-            }
+                repository.unfriendUser(userId)
+                currentCoroutineContext().ensureActive()
+                _uiState.update { it.copy(friends = it.friends.filterNot { u -> u.id == userId }, unfriendInProgressId = null) }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { _uiState.update { it.copy(unfriendInProgressId = null, errorMessage = e.toUiError()) } }
         }
     }
 
@@ -176,7 +256,8 @@ class ContactsViewModel(
 
     fun loadConnections() {
         if (_uiState.value.isLoadingConnections) return
-        viewModelScope.launch {
+        val revision = ++connectionsRevision
+        connectionsJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isLoadingConnections = true,
@@ -193,6 +274,8 @@ class ContactsViewModel(
                     .filter { it.status == FriendRequestStatus.PENDING }
                 val blocked = repository.loadBlockedUsers()
                 val phoneDiscovery = repository.getPhoneDiscoverySettings()
+                currentCoroutineContext().ensureActive()
+                if (revision != connectionsRevision) return@launch
                 _uiState.update {
                     it.copy(
                         friends = friends,
@@ -207,6 +290,7 @@ class ContactsViewModel(
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
+                if (revision != connectionsRevision) return@launch
                 _uiState.update {
                     it.copy(
                         isLoadingConnections = false,
@@ -224,10 +308,12 @@ class ContactsViewModel(
         }
         if (_uiState.value.isSendingFriendRequest) return
 
+        invalidateConnectionLoad()
         viewModelScope.launch {
             _uiState.update { it.copy(isSendingFriendRequest = true, errorMessage = null) }
             try {
-                val request = repository.sendFriendRequest(targetUserId)
+                val found=(_uiState.value.users+_uiState.value.phoneContactMatches+listOfNotNull(_uiState.value.phoneResult)).firstOrNull {it.id==targetUserId}
+                val request = repository.sendDiscoveredFriendRequest(targetUserId,found?.discoveryToken)
                 _uiState.update { current ->
                     current.copy(
                         outgoingRequests = current.outgoingRequests.upsert(request),
@@ -278,14 +364,17 @@ class ContactsViewModel(
         }
         if (_uiState.value.blockedUserInProgressId != null) return
 
+        invalidateConnectionLoad()
         viewModelScope.launch {
             _uiState.update {
                 it.copy(blockedUserInProgressId = user.id, errorMessage = null)
             }
             try {
                 repository.blockUser(user.id)
+                saveRecentBestEffort { ownerUserId?.let { recentHistory?.remove(it, user.id) } }
                 _uiState.update { current ->
                     current.copy(
+                        recentContacts = current.recentContacts.filterNot { it.id == user.id },
                         users = current.users.filterNot { it.id == user.id },
                         phoneResult = current.phoneResult?.takeUnless { it.id == user.id },
                         phoneSearchCompleted = current.phoneSearchCompleted && current.phoneResult?.id != user.id,
@@ -321,6 +410,7 @@ class ContactsViewModel(
         }
         if (_uiState.value.blockedUserInProgressId != null) return
 
+        invalidateConnectionLoad()
         viewModelScope.launch {
             _uiState.update {
                 it.copy(blockedUserInProgressId = userId, errorMessage = null)
@@ -369,6 +459,76 @@ class ContactsViewModel(
                 _uiState.update {
                     it.copy(isUpdatingPhoneDiscovery = false, errorMessage = exception.toUiError())
                 }
+            }
+        }
+    }
+
+    fun onVerificationPhoneChanged(value: String) = _uiState.update {
+        it.copy(verificationPhone = value, developmentPhoneVerificationCode = null, errorMessage = null)
+    }
+
+    fun onVerificationCodeChanged(value: String) = _uiState.update {
+        it.copy(verificationCode = value.filter(Char::isDigit).take(6), errorMessage = null)
+    }
+
+    fun requestPhoneVerification() {
+        val phone = PhoneNumberNormalizer.toE164(_uiState.value.verificationPhone)
+        if (phone == null) {
+            _uiState.update { it.copy(errorMessage = "invalid_phone") }
+            return
+        }
+        if (_uiState.value.isRequestingPhoneVerification || _uiState.value.isVerifyingPhone) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRequestingPhoneVerification = true, errorMessage = null) }
+            try {
+                val code = repository.requestPhoneVerification(phone)
+                _uiState.update {
+                    it.copy(
+                        verificationPhone = phone,
+                        verificationCode = "",
+                        phoneVerificationCodeRequested = true,
+                        developmentPhoneVerificationCode = code,
+                        isRequestingPhoneVerification = false
+                    )
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.update { it.copy(isRequestingPhoneVerification = false, errorMessage = exception.toPhoneVerificationRequestUiError()) }
+            }
+        }
+    }
+
+    fun verifyPhone() {
+        val snapshot = _uiState.value
+        val phone = PhoneNumberNormalizer.toE164(snapshot.verificationPhone)
+        if (phone == null) {
+            _uiState.update { it.copy(errorMessage = "invalid_phone") }
+            return
+        }
+        if (!snapshot.phoneVerificationCodeRequested || snapshot.verificationCode.length != 6) {
+            _uiState.update { it.copy(errorMessage = "phone_verification_invalid_code") }
+            return
+        }
+        if (snapshot.isRequestingPhoneVerification || snapshot.isVerifyingPhone) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isVerifyingPhone = true, errorMessage = null) }
+            try {
+                val settings = repository.verifyPhone(phone, snapshot.verificationCode)
+                _uiState.update {
+                    it.copy(
+                        phoneDiscovery = settings,
+                        verificationPhone = phone,
+                        verificationCode = "",
+                        phoneVerificationCodeRequested = false,
+                        developmentPhoneVerificationCode = null,
+                        isVerifyingPhone = false
+                    )
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.update { it.copy(isVerifyingPhone = false, errorMessage = exception.toPhoneVerificationUiError()) }
             }
         }
     }
@@ -487,6 +647,7 @@ class ContactsViewModel(
         }
         if (_uiState.value.isFriendRequestLoading) return
 
+        invalidateConnectionLoad()
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -525,6 +686,31 @@ class ContactsViewModel(
             404 -> "user_not_found"
             409 -> "friend_request_conflict"
             503 -> "service_unavailable"
+            else -> "request_failed"
+        }
+        is AuthNetworkException -> "network_unavailable"
+        else -> "request_failed"
+    }
+
+    private fun Exception.toPhoneVerificationRequestUiError(): String = when (this) {
+        is AuthHttpException -> when (statusCode) {
+            400 -> "invalid_phone"
+            401 -> "session_expired"
+            429 -> "phone_verification_rate_limited"
+            503 -> "phone_verification_unavailable"
+            else -> "request_failed"
+        }
+        is AuthNetworkException -> "network_unavailable"
+        else -> "request_failed"
+    }
+
+    private fun Exception.toPhoneVerificationUiError(): String = when (this) {
+        is AuthHttpException -> when (statusCode) {
+            400 -> "phone_verification_invalid_code"
+            401 -> "session_expired"
+            409 -> "phone_verification_phone_in_use"
+            429 -> "phone_verification_rate_limited"
+            503 -> "phone_verification_unavailable"
             else -> "request_failed"
         }
         is AuthNetworkException -> "network_unavailable"

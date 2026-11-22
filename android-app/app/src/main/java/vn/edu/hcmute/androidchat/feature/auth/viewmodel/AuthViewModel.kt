@@ -12,11 +12,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 import vn.edu.hcmute.androidchat.feature.auth.data.AuthHttpException
 import vn.edu.hcmute.androidchat.feature.auth.data.AuthNetworkException
 import vn.edu.hcmute.androidchat.feature.auth.data.AuthRepository
 import vn.edu.hcmute.androidchat.feature.auth.model.AuthResult
+import vn.edu.hcmute.androidchat.feature.auth.model.User
 import vn.edu.hcmute.androidchat.feature.auth.validation.AuthValidation
+
+class PendingAvatar(val bytes: ByteArray, val contentType: String)
 
 enum class AuthFormMode { LOGIN, REGISTER }
 
@@ -31,8 +37,11 @@ data class AuthUiState(
     val errorMessage: String? = null,
     val validationError: String? = null,
     val authenticatedUser: AuthResult? = null,
+    val registrationSucceeded: Boolean = false,
     val profileDisplayName: String = "",
     val profileBio: String = "",
+    val pendingAvatar: PendingAvatar? = null,
+    val previousAvatarUrl:String? = null,
     val profileSaved: Boolean = false
 )
 
@@ -43,6 +52,21 @@ class AuthViewModel(
     private val viewModelScope = CoroutineScope(SupervisorJob() + dispatcher)
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
+
+    private var profileJob: Job? = null
+    private var profileGeneration = 0L
+
+    fun discardProfileDraft() {
+        profileGeneration++
+        profileJob?.cancel()
+        profileJob = null
+        _uiState.update { state -> state.copy(
+            profileDisplayName = state.authenticatedUser?.user?.displayName.orEmpty(),
+            profileBio = state.authenticatedUser?.user?.bio.orEmpty(),
+            pendingAvatar = null, previousAvatarUrl=null, profileSaved = false,
+            isLoading = if (state.authenticatedUser != null) false else state.isLoading,
+            validationError = null, errorMessage = null) }
+    }
 
     init {
         restoreSession()
@@ -73,7 +97,10 @@ class AuthViewModel(
     }
 
     fun setMode(mode: AuthFormMode) = _uiState.update {
-        it.copy(mode = mode, errorMessage = null, validationError = null)
+        if (it.isLoading || it.mode == mode) it else it.copy(
+            mode = mode, password = "", errorMessage = null, validationError = null,
+            registrationSucceeded = false
+        )
     }
 
     fun submit() {
@@ -87,7 +114,7 @@ class AuthViewModel(
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null, validationError = null) }
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, validationError = null, registrationSucceeded = false) }
             try {
                 val result = if (submitted.mode == AuthFormMode.REGISTER) {
                     repository.register(
@@ -98,6 +125,17 @@ class AuthViewModel(
                     )
                 } else {
                     repository.login(submitted.email.trim(), submitted.password)
+                }
+                if (submitted.mode == AuthFormMode.REGISTER) {
+                    _uiState.update {
+                        it.copy(
+                            mode = AuthFormMode.LOGIN, email = submitted.email.trim(), password = "",
+                            username = "", displayName = "", isLoading = false, isRestoringSession = false,
+                            authenticatedUser = null, registrationSucceeded = true,
+                            errorMessage = null, validationError = null
+                        )
+                    }
+                    return@launch
                 }
                 _uiState.update {
                     it.copy(
@@ -127,6 +165,7 @@ class AuthViewModel(
     fun saveProfile() {
         val submitted = _uiState.value
         val currentUser = submitted.authenticatedUser?.user ?: return
+        val ownerSessionId = submitted.authenticatedUser.sessionId
         if (submitted.isLoading) return
 
         AuthValidation.displayNameError(submitted.profileDisplayName)?.let { error ->
@@ -139,60 +178,69 @@ class AuthViewModel(
         }
 
         val displayName = submitted.profileDisplayName.trim().takeIf { it != currentUser.displayName }
-        val bio = submitted.profileBio.trim().takeIf { it != currentUser.bio.orEmpty() }
-        if (displayName == null && bio == null) {
+        val bio = submitted.profileBio.takeIf { it != currentUser.bio.orEmpty() }
+        if (displayName == null && bio == null && submitted.pendingAvatar == null && submitted.previousAvatarUrl==null) {
             _uiState.update { it.copy(profileSaved = true, validationError = null, errorMessage = null) }
             return
         }
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null, validationError = null) }
+        val generation = profileGeneration
+        // Lock synchronously so two clicks before dispatch cannot create two writes.
+        _uiState.update { it.copy(isLoading = true, errorMessage = null, validationError = null, profileSaved = false) }
+        profileJob = viewModelScope.launch {
             try {
-                val updatedUser = repository.updateProfile(displayName, bio)
-                _uiState.update { state ->
-                    val current = state.authenticatedUser ?: return@update state.copy(isLoading = false)
-                    state.copy(
-                        authenticatedUser = current.copy(user = updatedUser),
-                        profileDisplayName = updatedUser.displayName,
-                        profileBio = updatedUser.bio.orEmpty(),
-                        profileSaved = true,
-                        isLoading = false
-                    )
+                var savedUser = currentUser
+                if (displayName != null || bio != null) {
+                    savedUser = repository.updateProfile(displayName, bio)
+                    coroutineContext.ensureActive()
+                    if (generation != profileGeneration) return@launch
+                    // The text request is already acknowledged; never pretend to roll it back
+                    // if the separate, existing avatar endpoint subsequently fails.
+                    _uiState.update { state ->
+                        if (state.authenticatedUser?.sessionId == ownerSessionId)
+                            state.copy(authenticatedUser = state.authenticatedUser.copy(user = savedUser)) else state
+                    }
+                }
+                submitted.pendingAvatar?.let { pending ->
+                    coroutineContext.ensureActive()
+                    if (generation != profileGeneration || _uiState.value.authenticatedUser?.sessionId != ownerSessionId) return@launch
+                    savedUser = repository.uploadAvatar(pending.bytes, pending.contentType)
+                }
+                submitted.previousAvatarUrl?.let { url ->
+                    coroutineContext.ensureActive()
+                    if(generation!=profileGeneration || _uiState.value.authenticatedUser?.sessionId!=ownerSessionId)return@launch
+                    savedUser=repository.selectPreviousAvatar(url)
+                }
+                coroutineContext.ensureActive()
+                if (generation == profileGeneration) _uiState.update { state ->
+                    profileResponseForSession(state, ownerSessionId, savedUser).let { updated ->
+                        if (updated !== state) updated.copy(pendingAvatar = null, previousAvatarUrl=null) else state
+                    }
                 }
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                _uiState.update { it.copy(isLoading = false, errorMessage = exception.toUiError()) }
+                _uiState.update { if (generation == profileGeneration && it.authenticatedUser?.sessionId == ownerSessionId)
+                    it.copy(isLoading = false, errorMessage = exception.toUiError(), profileSaved = false) else it }
             }
         }
     }
 
+    /** Selection is local only. No upload, user/cache update or API request before Save. */
     fun uploadAvatar(imageBytes: ByteArray, contentType: String) {
-        if (_uiState.value.isLoading || imageBytes.isEmpty()) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null, validationError = null, profileSaved = false) }
-            try {
-                val updatedUser = repository.uploadAvatar(imageBytes, contentType)
-                _uiState.update { state ->
-                    val current = state.authenticatedUser ?: return@update state.copy(isLoading = false)
-                    state.copy(
-                        authenticatedUser = current.copy(user = updatedUser),
-                        profileDisplayName = updatedUser.displayName,
-                        profileBio = updatedUser.bio.orEmpty(),
-                        profileSaved = true,
-                        isLoading = false
-                    )
-                }
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                _uiState.update { it.copy(isLoading = false, errorMessage = exception.toUiError()) }
-            }
-        }
+        if (_uiState.value.authenticatedUser == null || _uiState.value.isLoading || imageBytes.isEmpty()) return
+        _uiState.update { it.copy(pendingAvatar = PendingAvatar(imageBytes.copyOf(), contentType), previousAvatarUrl=null,
+            profileSaved = false, errorMessage = null, validationError = null) }
+    }
+
+    fun selectPreviousAvatar(url:String) {
+        if(_uiState.value.isLoading || _uiState.value.authenticatedUser==null)return
+        _uiState.update {it.copy(previousAvatarUrl=url,pendingAvatar=null,profileSaved=false)}
     }
 
     fun logout() {
-        if (_uiState.value.isLoading) return
+        if (_uiState.value.isLoading && profileJob?.isActive != true) return
+        discardProfileDraft()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, validationError = null) }
             try {
@@ -210,6 +258,7 @@ class AuthViewModel(
                         authenticatedUser = null,
                         profileDisplayName = "",
                         profileBio = "",
+                        pendingAvatar = null,
                         profileSaved = false,
                         errorMessage = null
                     )
@@ -273,4 +322,14 @@ class AuthViewModel(
         is AuthNetworkException -> "network_unavailable"
         else -> "request_failed"
     }
+}
+
+
+/** Reject late profile responses across logout, re-login or a different authenticated user. */
+internal fun profileResponseForSession(state: AuthUiState, ownerSessionId: String, updatedUser: User): AuthUiState {
+    val current = state.authenticatedUser ?: return state
+    if (current.sessionId != ownerSessionId || current.user.id != updatedUser.id) return state
+    return state.copy(authenticatedUser = current.copy(user = updatedUser),
+        profileDisplayName = updatedUser.displayName, profileBio = updatedUser.bio.orEmpty(),
+        profileSaved = true, isLoading = false)
 }
