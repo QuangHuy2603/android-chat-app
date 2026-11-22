@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui13_settings">Settings</string>
+    <string name="ui13_edit_profile">Edit profile</string>
+    <string name="ui13_personal_information">Personal information</string>
+    <string name="ui13_lives_in">Lives in</string>
+    <string name="ui13_hometown">Hometown</string>
+    <string name="ui13_birthday">Birthday</string>
+    <string name="ui13_relationship">Relationship status</string>
+    <string name="ui13_gender">Gender</string>
+    <string name="ui13_work">Work</string>
+    <string name="ui13_workplace">Workplace</string>
+    <string name="ui13_occupation">Occupation</string>
+    <string name="ui13_not_provided">Not provided</string>
+</resources>

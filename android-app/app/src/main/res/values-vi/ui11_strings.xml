@@ -1,0 +1,1 @@
+<resources><string name="ui11_voice_call">Gọi thoại</string><string name="ui11_video_call">Gọi video</string><string name="ui11_block_confirm">Chặn %1$s?</string><string name="ui11_call_unavailable">Chưa thể gọi. Hãy chờ kết nối máy chủ rồi thử lại.</string><string name="ui11_call_permission_denied">Cần quyền micro; gọi video cần thêm quyền camera.</string></resources>

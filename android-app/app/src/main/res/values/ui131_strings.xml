@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui131_information_section">Information</string>
+    <string name="ui131_information">Information</string>
+    <string name="ui131_change_avatar">Change profile photo</string>
+    <string name="ui131_update_bio">Update introduction</string>
+    <string name="ui131_my_qr">My QR code</string>
+    <string name="ui131_privacy">Privacy</string>
+    <string name="ui131_account_management">Account management</string>
+    <string name="ui131_appearance_language">Appearance and language</string>
+    <string name="ui131_preview_only">Preview only</string>
+    <string name="ui131_logout">Log out</string>
+    <string name="ui131_logout_confirmation">Are you sure you want to log out?</string>
+</resources>
