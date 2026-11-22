@@ -8,7 +8,8 @@ data class User(
     val displayName: String,
     val normalizedPhone: String? = null,
     val avatarUrl: String? = null,
-    val bio: String? = null
+    val bio: String? = null,
+    val discoveryToken:String?=null
 )
 
 /** Server-managed session metadata used to determine when credentials need refreshing. */

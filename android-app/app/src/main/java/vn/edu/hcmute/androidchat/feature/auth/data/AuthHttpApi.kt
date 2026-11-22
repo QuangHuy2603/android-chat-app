@@ -177,6 +177,12 @@ class AuthHttpApi internal constructor(private val transport: AuthHttpTransport)
         return JSONObject(response.body).toUser()
     }
 
+    suspend fun selectPreviousAvatar(token:String,url:String):User {
+        val response=transport.execute("PATCH","/users/me",JSONObject().put("avatarUrl",url).toString(),token)
+        if(response.statusCode !in 200..299)throw AuthHttpException(response.statusCode)
+        return JSONObject(response.body).toUser()
+    }
+
     suspend fun uploadAvatar(accessToken: String, imageBytes: ByteArray, contentType: String): User {
         val response = transport.executeBytes("POST", "/users/me/avatar", imageBytes, contentType, accessToken)
         if (response.statusCode !in 200..299) throw AuthHttpException(response.statusCode)

@@ -1,17 +1,20 @@
 package vn.edu.hcmute.androidchat.feature.auth.data
 
+import kotlinx.coroutines.CancellationException
 import vn.edu.hcmute.androidchat.feature.auth.model.AuthResult
 import vn.edu.hcmute.androidchat.feature.auth.model.User
 import vn.edu.hcmute.androidchat.feature.auth.session.AuthSessionManager
 import vn.edu.hcmute.androidchat.feature.auth.session.AuthTokenProvider
 
 interface AuthRepository {
+    /** Creates an account without installing a local authenticated session. */
     suspend fun register(email: String, password: String, displayName: String, username: String): AuthResult
     suspend fun login(email: String, password: String): AuthResult
     suspend fun logout(): Boolean
     suspend fun currentUser(): User
     suspend fun restoreSession(): AuthResult? = null
     suspend fun updateProfile(displayName: String?, bio: String?): User
+    suspend fun selectPreviousAvatar(url:String):User = throw UnsupportedOperationException("Avatar history is unavailable")
     suspend fun uploadAvatar(imageBytes: ByteArray, contentType: String): User =
         throw UnsupportedOperationException("Avatar upload is not supported")
 }
@@ -22,7 +25,16 @@ class RemoteAuthRepository(
 ) : AuthRepository {
     override suspend fun register(email: String, password: String, displayName: String, username: String): AuthResult {
         val credentials = api.register(email, password, displayName, username)
-        sessionManager.save(credentials)
+        // The existing API returns a session for compatibility. Registration is not login:
+        // never persist that session, and revoke it without touching any other local account.
+        try {
+            api.logout(credentials)
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            // The account already exists remotely. A cleanup outage must not invite a duplicate
+            // registration retry; no registration credentials are installed locally either way.
+        }
         return AuthResult(credentials.user, credentials.session.id)
     }
 
@@ -55,18 +67,23 @@ class RemoteAuthRepository(
             api.updateProfile(token, displayName, bio)
         }
 
+    override suspend fun selectPreviousAvatar(url:String):User = withAuthorizedRetry { token -> api.selectPreviousAvatar(token,url) }
+
     override suspend fun uploadAvatar(imageBytes: ByteArray, contentType: String): User =
         withAuthorizedRetry { token ->
             api.uploadAvatar(token, imageBytes, contentType)
         }
 
     private suspend inline fun <T> withAuthorizedRetry(block: (String) -> T): T {
+        val ownerSessionId = sessionManager.sessionId()
         val token = sessionManager.accessToken() ?: throw AuthHttpException(401)
         return try {
             block(token)
         } catch (exception: AuthHttpException) {
             if (exception.statusCode != 401) throw exception
+            if (sessionManager.sessionId() != ownerSessionId) throw kotlinx.coroutines.CancellationException("Session changed")
             val refreshedToken = sessionManager.refreshAfterUnauthorized() ?: throw AuthHttpException(401)
+            if (sessionManager.sessionId() != ownerSessionId) throw kotlinx.coroutines.CancellationException("Session changed")
             block(refreshedToken)
         }
     }

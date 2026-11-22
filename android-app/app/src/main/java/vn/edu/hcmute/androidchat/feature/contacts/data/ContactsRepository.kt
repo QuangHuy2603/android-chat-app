@@ -1,6 +1,8 @@
 package vn.edu.hcmute.androidchat.feature.contacts.data
 
 import org.json.JSONObject
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import vn.edu.hcmute.androidchat.feature.auth.data.AuthHttpException
 import vn.edu.hcmute.androidchat.feature.auth.data.AuthHttpResponse
 import vn.edu.hcmute.androidchat.feature.auth.data.AuthHttpTransport
@@ -19,12 +21,16 @@ interface ContactsRepository {
     suspend fun findUserByPhone(phone: String): User
     suspend fun getPhoneDiscoverySettings(): PhoneDiscoverySettings
     suspend fun setPhoneDiscoverable(discoverable: Boolean): PhoneDiscoverySettings
+    suspend fun requestPhoneVerification(phone: String): String?
+    suspend fun verifyPhone(phone: String, code: String): PhoneDiscoverySettings
     suspend fun sendFriendRequest(targetUserId: Long): FriendRequest
+    suspend fun sendDiscoveredFriendRequest(targetUserId:Long,proof:String?):FriendRequest = sendFriendRequest(targetUserId)
     suspend fun loadFriendRequests(direction: FriendRequestDirection): List<FriendRequest>
     suspend fun acceptRequest(requestId: String): FriendRequest
     suspend fun rejectRequest(requestId: String): FriendRequest
     suspend fun cancelRequest(requestId: String)
     suspend fun loadFriends(): List<User>
+    suspend fun unfriendUser(userId: Long)
     suspend fun loadBlockedUsers(): List<User>
     suspend fun blockUser(userId: Long)
     suspend fun unblockUser(userId: Long)
@@ -83,6 +89,34 @@ class RemoteContactsRepository(
             ).body
         ).toPhoneDiscoverySettings()
 
+    override suspend fun requestPhoneVerification(phone: String): String? {
+        val normalized = PhoneNumberNormalizer.toE164(phone)
+            ?: throw IllegalArgumentException("Phone number must be a valid E.164 number")
+        val response = JSONObject(
+            authorizedRequest(
+                method = "POST",
+                path = "/users/me/phone-verification",
+                body = JSONObject().put("phone", normalized).toString(),
+                retryAfterUnauthorized = true
+            ).body
+        )
+        return if (response.isNull("developmentCode")) null else response.optString("developmentCode").takeIf(String::isNotBlank)
+    }
+
+    override suspend fun verifyPhone(phone: String, code: String): PhoneDiscoverySettings {
+        val normalized = PhoneNumberNormalizer.toE164(phone)
+            ?: throw IllegalArgumentException("Phone number must be a valid E.164 number")
+        require(code.length == 6 && code.all(Char::isDigit)) { "Verification code must contain six digits" }
+        return JSONObject(
+            authorizedRequest(
+                method = "POST",
+                path = "/users/me/phone-verification/verify",
+                body = JSONObject().put("phone", normalized).put("code", code).toString(),
+                retryAfterUnauthorized = true
+            ).body
+        ).toPhoneDiscoverySettings()
+    }
+
     override suspend fun sendFriendRequest(targetUserId: Long): FriendRequest {
         require(targetUserId > 0) { "Target user ID must be positive" }
         return JSONObject(
@@ -93,6 +127,8 @@ class RemoteContactsRepository(
             ).body
         ).toFriendRequest()
     }
+
+    override suspend fun sendDiscoveredFriendRequest(targetUserId:Long,proof:String?):FriendRequest = JSONObject(authorizedRequest("POST","/friend-requests",JSONObject().put("targetUserId",targetUserId).apply {proof?.let {put("discoveryToken",it)}}.toString()).body).toFriendRequest()
 
     override suspend fun loadFriendRequests(direction: FriendRequestDirection): List<FriendRequest> {
         val json = JSONObject(
@@ -118,6 +154,11 @@ class RemoteContactsRepository(
             method = "DELETE",
             path = "/friend-requests/${encodeRequestId(requestId)}"
         )
+    }
+
+    override suspend fun unfriendUser(userId: Long) {
+        require(userId > 0)
+        authorizedRequest("DELETE", "/friends/$userId")
     }
 
     override suspend fun loadFriends(): List<User> {
@@ -179,8 +220,11 @@ class RemoteContactsRepository(
         body: String? = null,
         retryAfterUnauthorized: Boolean = false
     ): AuthHttpResponse {
+        currentCoroutineContext().ensureActive()
         val token = tokenProvider.accessToken() ?: throw AuthHttpException(401)
+        currentCoroutineContext().ensureActive()
         val response = transport.execute(method, path, body, token)
+        currentCoroutineContext().ensureActive()
         if (response.statusCode == 401 && retryAfterUnauthorized) {
             val refreshed = tokenProvider.refreshAfterUnauthorized() ?: throw AuthHttpException(401)
             return executeExpectingSuccess(method, path, body, refreshed)
@@ -195,7 +239,9 @@ class RemoteContactsRepository(
         body: String?,
         token: String
     ): AuthHttpResponse {
+        currentCoroutineContext().ensureActive()
         val retry = transport.execute(method, path, body, token)
+        currentCoroutineContext().ensureActive()
         if (retry.statusCode !in 200..299) throw AuthHttpException(retry.statusCode)
         return retry
     }
@@ -207,7 +253,8 @@ class RemoteContactsRepository(
         displayName = getString("displayName"),
         normalizedPhone = optionalString("normalizedPhone"),
         avatarUrl = optionalString("avatarUrl"),
-        bio = optionalString("bio")
+        bio = optionalString("bio"),
+        discoveryToken=optionalString("discoveryToken")
     )
 
     private fun JSONObject.toPhoneDiscoverySettings() = PhoneDiscoverySettings(
