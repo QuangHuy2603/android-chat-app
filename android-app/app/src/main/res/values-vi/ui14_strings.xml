@@ -1,0 +1,18 @@
+<resources>
+    <string name="ui14_edit">Chỉnh sửa thông tin cá nhân</string>
+    <string name="ui14_error">Không thể tải hoặc lưu. Vui lòng thử lại.</string>
+    <string name="ui14_retry">Thử lại</string>
+    <string name="ui14_clear">Xóa</string>
+    <string name="ui14_male">Nam</string>
+    <string name="ui14_female">Nữ</string>
+    <string name="ui14_other">Khác</string>
+    <string name="ui14_single">Độc thân</string>
+    <string name="ui14_relationship">Đang trong mối quan hệ</string>
+    <string name="ui14_married">Đã kết hôn</string>
+    <string name="ui14_audience">Ai có thể xem?</string>
+    <string name="ui14_public">Công khai</string>
+    <string name="ui14_friends">Bạn bè</string>
+    <string name="ui14_only_me">Chỉ mình tôi</string>
+    <string name="ui14_save">Lưu thay đổi</string>
+<string name="ui14_saved">Đã lưu thay đổi</string>
+</resources>

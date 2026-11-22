@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui17_avatar">Ảnh đại diện</string>
+    <string name="ui17_camera">Chụp ảnh</string>
+    <string name="ui17_choose">Chọn ảnh trên thiết bị</string>
+    <string name="ui17_history">Ảnh đại diện cũ</string>
+    <string name="ui17_bio">Tiểu sử</string>
+    <string name="ui17_name">Tên hiển thị</string>
+    <string name="ui17_privacy">Quyền riêng tư</string>
+    <string name="ui17_messages_calls">Tin nhắn và cuộc gọi</string>
+    <string name="ui17_read">Hiển thị đã xem</string>
+    <string name="ui17_allow_messages">Cho phép nhắn tin</string>
+    <string name="ui17_allow_calls">Cho phép gọi điện</string>
+    <string name="ui17_block">Chặn trò chuyện</string>
+    <string name="ui17_block_messages">Chặn tin nhắn</string>
+    <string name="ui17_block_calls">Chặn cuộc gọi</string>
+    <string name="ui17_sources">Nguồn tìm kiếm và kết bạn</string>
+    <string name="ui17_qr_source">Mã QR</string>
+    <string name="ui17_group_source">Nhóm chung</string>
+    <string name="ui17_card_source">Danh thiếp</string>
+    <string name="ui17_everyone">Tất cả mọi người</string>
+    <string name="ui17_contacts">Bạn bè và người lạ từng liên hệ</string>
+    <string name="ui17_on">Bật</string>
+    <string name="ui17_off">Tắt</string>
+    <string name="ui17_empty">Chưa có dữ liệu</string>
+    <string name="ui17_my_qr">Mã QR của tôi</string>
+    <string name="ui17_resolve">Mở hồ sơ từ mã</string>
+    <string name="ui17_payload">Dán liên kết AndroidChat</string>
+    <string name="ui17_open">Mở hồ sơ</string>
+    <string name="ui17_image_error">Không thể đọc ảnh. Vui lòng thử lại.</string>
+    <string name="ui17_sources_note">Tùy chọn này áp dụng cho lời mời kết bạn từ từng nguồn.</string>
+    <string name="ui17_contacts_note">Bạn bè hoặc người mà bạn đã chủ động gửi tin nhắn trực tiếp.</string>
+<string name="ui17_message_question">Ai được nhắn tin cho bạn?</string>
+<string name="ui17_call_question">Ai được gọi điện cho bạn?</string>
+<string name="ui17_save">Lưu</string>
+</resources>
