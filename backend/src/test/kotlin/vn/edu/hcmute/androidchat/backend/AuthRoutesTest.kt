@@ -55,6 +55,34 @@ class AuthRoutesTest {
     )
 
     @Test
+    fun passwordRecheckUsesJwtOwnerNoSessionCreationAndRateLimits() = testApplication {
+        application { module(testConfig, InMemoryAuthRepository()) }
+        suspend fun register(email:String,password:String):AuthTokenResponse {
+            val r=client.post("/auth/register") {contentType(ContentType.Application.Json);setBody("""{"email":"$email","username":"${email.substringBefore('@').replace('-','_')}","password":"$password","displayName":"QA"}""")}
+            assertEquals(HttpStatusCode.Created,r.status)
+            return AppJson.decodeFromString(r.bodyAsText())
+        }
+        val a=register("recheck-a@example.invalid","qa-unit-recheck-a")
+        val b=register("recheck-b@example.invalid","qa-unit-recheck-b")
+        assertEquals(HttpStatusCode.Unauthorized,client.post("/auth/verify-password") {contentType(ContentType.Application.Json);setBody("""{"password":"qa-unit-recheck-a"}""")}.status)
+        suspend fun checkPassword(password:String):String {
+            val r=client.post("/auth/verify-password") {bearerAuth(a.accessToken);contentType(ContentType.Application.Json);setBody("""{"password":"$password"}""")}
+            assertEquals(HttpStatusCode.OK,r.status)
+            assertEquals("no-store",r.headers[HttpHeaders.CacheControl])
+            assertFalse(r.bodyAsText().contains(password))
+            return r.bodyAsText()
+        }
+        assertTrue(checkPassword("qa-unit-recheck-b").contains("false"))
+        assertTrue(checkPassword("qa-unit-recheck-a").contains("true"))
+        repeat(3){checkPassword("wrong-$it")}
+        assertEquals(HttpStatusCode.TooManyRequests,client.post("/auth/verify-password") {bearerAuth(a.accessToken);contentType(ContentType.Application.Json);setBody("""{"password":"qa-unit-recheck-a"}""")}.status)
+        // Another account has its own attempt window and verifies only its own password.
+        val other=client.post("/auth/verify-password") {bearerAuth(b.accessToken);contentType(ContentType.Application.Json);setBody("""{"password":"qa-unit-recheck-b"}""")}
+        assertEquals(HttpStatusCode.OK,other.status);assertTrue(other.bodyAsText().contains("true"))
+        assertEquals(HttpStatusCode.OK,client.get("/users/me"){bearerAuth(a.accessToken)}.status)
+    }
+
+    @Test
     fun registrationLoginRefreshLogoutAndProfileUseServerManagedSessions() = testApplication {
         val repository = InMemoryAuthRepository()
         application { module(testConfig, repository) }
@@ -569,6 +597,30 @@ class AuthRoutesTest {
         assertEquals(listOf("Block Target"), restoredFriends.items.map { it.displayName })
     }
 
+    @Test
+    fun unfriendIsAuthenticatedPairScopedAndDoesNotBlock() = testApplication {
+        val repository = InMemoryAuthRepository()
+        application { module(testConfig, repository) }
+        val a = client.register("u4a@example.invalid", "u4a", "Alpha")
+        val b = client.register("u4b@example.invalid", "u4b", "Beta")
+        val outsider = client.register("u4c@example.invalid", "u4c", "Outsider")
+        val request = repository.createFriendRequest(a.user.id, b.user.id, Instant.now())
+        repository.transitionFriendRequest(request.id, b.user.id, FriendRequestAction.ACCEPT, Instant.now())
+        assertEquals(HttpStatusCode.Unauthorized, client.delete("/friends/${b.user.id}").status)
+        assertEquals(HttpStatusCode.NotFound, client.delete("/friends/${b.user.id}") { bearerAuth(outsider.accessToken) }.status)
+        assertTrue(repository.areFriends(a.user.id, b.user.id))
+        assertEquals(HttpStatusCode.BadRequest, client.delete("/friends/${a.user.id}") { bearerAuth(a.accessToken) }.status)
+        assertEquals(HttpStatusCode.NoContent, client.delete("/friends/${b.user.id}") { bearerAuth(a.accessToken) }.status)
+        assertTrue(repository.listFriends(a.user.id).isEmpty())
+        assertTrue(repository.listFriends(b.user.id).isEmpty())
+        assertFalse(repository.isBlockedBetween(a.user.id, b.user.id))
+        assertEquals(HttpStatusCode.NotFound, client.delete("/friends/${b.user.id}") { bearerAuth(a.accessToken) }.status)
+        assertEquals(HttpStatusCode.Created, client.post("/friend-requests") {
+            bearerAuth(b.accessToken); contentType(ContentType.Application.Json)
+            setBody("""{"targetUserId":${a.user.id}}""")
+        }.status)
+    }
+
     private suspend fun io.ktor.client.HttpClient.register(
         email: String,
         username: String,
@@ -651,6 +703,20 @@ internal class InMemoryAuthRepository : AuthRepository {
             it.id != requesterUserId && it.normalizedPhone == phone && it.phoneVerifiedAt != null && it.phoneDiscoverable &&
                 !isBlockedBetween(requesterUserId, it.id)
         }
+
+    @Synchronized
+    override fun updateVerifiedPhone(userId: Long, phone: String, now: Instant): AuthUser? {
+        if (users.values.any { it.id != userId && it.normalizedPhone == phone }) {
+            throw java.sql.SQLException("Phone number already exists", "23505")
+        }
+        val user = users[userId] ?: return null
+        return user.copy(
+            normalizedPhone = phone,
+            phoneVerifiedAt = now,
+            phoneDiscoverable = false,
+            updatedAt = now
+        ).also { users[userId] = it }
+    }
 
     @Synchronized
     override fun updatePhoneDiscovery(userId: Long, discoverable: Boolean, now: Instant): AuthUser? {
@@ -757,6 +823,8 @@ internal class InMemoryAuthRepository : AuthRepository {
     }
 
     @Synchronized
+    override fun removeFriend(userId: Long, peerUserId: Long) = friendships.remove(friendPair(userId, peerUserId))
+
     override fun listFriends(userId: Long) = friendships.asSequence()
         .filter { userId == it.first || userId == it.second }
         .filterNot { isBlockedBetween(userId, if (userId == it.first) it.second else it.first) }

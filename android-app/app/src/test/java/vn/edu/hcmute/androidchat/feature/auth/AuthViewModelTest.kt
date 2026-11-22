@@ -13,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 class AuthViewModelTest {
@@ -77,19 +78,23 @@ class AuthViewModelTest {
     }
 
     @Test
-    fun registerSuccessClearsPasswordAndEmitsAuthenticatedUser() {
+    fun registerSuccessReturnsToLoginWithoutAuthenticatingAndPrefillsOnlyEmail() {
         val repository = FakeAuthRepository()
         val viewModel = AuthViewModel(repository, Dispatchers.Unconfined)
-        viewModel.onEmailChanged("huy@example.com")
+        viewModel.setMode(AuthFormMode.REGISTER)
+        viewModel.onEmailChanged(" huy@example.com ")
         viewModel.onPasswordChanged("strong-password-123")
         viewModel.onUsernameChanged("huy_dc7")
         viewModel.onDisplayNameChanged("Huy")
-        viewModel.setMode(AuthFormMode.REGISTER)
 
         viewModel.submit()
 
         assertEquals(1, repository.registerCalls)
-        assertEquals(repository.loginResult, viewModel.uiState.value.authenticatedUser)
+        assertEquals(0, repository.loginCalls)
+        assertNull(viewModel.uiState.value.authenticatedUser)
+        assertEquals(AuthFormMode.LOGIN, viewModel.uiState.value.mode)
+        assertEquals("huy@example.com", viewModel.uiState.value.email)
+        assertTrue(viewModel.uiState.value.registrationSucceeded)
         assertEquals("", viewModel.uiState.value.password)
         assertFalse(viewModel.uiState.value.isLoading)
     }
@@ -98,9 +103,9 @@ class AuthViewModelTest {
     fun registerModeValidatesProfileFieldsAndKeepsFormStateWhenModeChanges() {
         val repository = FakeAuthRepository()
         val viewModel = AuthViewModel(repository, Dispatchers.Unconfined)
+        viewModel.setMode(AuthFormMode.REGISTER)
         viewModel.onEmailChanged("huy@example.com")
         viewModel.onPasswordChanged("strong-password-123")
-        viewModel.setMode(AuthFormMode.REGISTER)
         viewModel.submit()
 
         assertEquals("invalid_username", viewModel.uiState.value.validationError)
@@ -198,6 +203,157 @@ class AuthViewModelTest {
         assertFalse(viewModel.uiState.value.isLoading)
     }
 
+    @Test
+    fun switchingModesClearsPasswordAndValidationButPreservesEmail() {
+        val viewModel = AuthViewModel(FakeAuthRepository(), Dispatchers.Unconfined)
+        viewModel.onEmailChanged("bad")
+        viewModel.onPasswordChanged("secret-value")
+        viewModel.submit()
+        viewModel.setMode(AuthFormMode.REGISTER)
+        assertEquals("bad", viewModel.uiState.value.email)
+        assertEquals("", viewModel.uiState.value.password)
+        assertNull(viewModel.uiState.value.validationError)
+        viewModel.setMode(AuthFormMode.LOGIN)
+        assertEquals(AuthFormMode.LOGIN, viewModel.uiState.value.mode)
+    }
+
+    @Test
+    fun failedRegistrationStaysOnRegisterWithoutReportingSuccess() {
+        val repository = FakeAuthRepository().apply { registerFailure = AuthHttpException(409) }
+        val viewModel = AuthViewModel(repository, Dispatchers.Unconfined)
+        viewModel.setMode(AuthFormMode.REGISTER)
+        viewModel.onEmailChanged("qa@example.invalid")
+        viewModel.onPasswordChanged("valid-test-password")
+        viewModel.onUsernameChanged("qa_test")
+        viewModel.onDisplayNameChanged("QA Test")
+        viewModel.submit()
+        assertEquals(AuthFormMode.REGISTER, viewModel.uiState.value.mode)
+        assertEquals("account_already_exists", viewModel.uiState.value.errorMessage)
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertFalse(viewModel.uiState.value.registrationSucceeded)
+        assertNull(viewModel.uiState.value.authenticatedUser)
+        assertEquals(0, repository.loginCalls)
+    }
+
+    @Test
+    fun inFlightRegistrationCannotSwitchModeOrSubmitTwice() = kotlinx.coroutines.test.runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repository = FakeAuthRepository().apply { registerGate = gate }
+        val viewModel = AuthViewModel(repository, Dispatchers.Unconfined)
+        viewModel.setMode(AuthFormMode.REGISTER)
+        viewModel.onEmailChanged("qa@example.invalid")
+        viewModel.onPasswordChanged("valid-test-password")
+        viewModel.onUsernameChanged("qa_test")
+        viewModel.onDisplayNameChanged("QA Test")
+        viewModel.submit()
+        assertTrue(viewModel.uiState.value.isLoading)
+        viewModel.setMode(AuthFormMode.LOGIN)
+        viewModel.submit()
+        assertEquals(AuthFormMode.REGISTER, viewModel.uiState.value.mode)
+        assertEquals(1, repository.registerCalls)
+        gate.complete(Unit)
+        assertEquals(AuthFormMode.LOGIN, viewModel.uiState.value.mode)
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertNull(viewModel.uiState.value.authenticatedUser)
+    }
+
+    @Test fun avatarSelectionIsDeferredDiscardedAndCommitsOnlyOnSave() {
+        val repo = FakeAuthRepository()
+        val vm = authenticatedViewModel(repo)
+        val saved = vm.uiState.value.authenticatedUser!!.user
+        vm.uploadAvatar(byteArrayOf(1, 2, 3), "image/png")
+        assertEquals(0, repo.avatarCalls)
+        assertEquals(saved, vm.uiState.value.authenticatedUser!!.user)
+        assertNotNull(vm.uiState.value.pendingAvatar)
+        vm.onProfileDisplayNameChanged("Draft name")
+        vm.discardProfileDraft()
+        assertNull(vm.uiState.value.pendingAvatar)
+        assertEquals(saved.displayName, vm.uiState.value.profileDisplayName)
+        vm.uploadAvatar(byteArrayOf(1), "image/png")
+        vm.saveProfile()
+        assertEquals(1, repo.avatarCalls)
+        assertEquals("/qa-avatar.png", vm.uiState.value.authenticatedUser!!.user.avatarUrl)
+        assertNull(vm.uiState.value.pendingAvatar)
+        assertTrue(vm.uiState.value.profileSaved)
+    }
+
+    @Test fun failedAvatarSaveKeepsPreviewAndOfficialAvatarThenRetries() {
+        val repo = FakeAuthRepository().apply { avatarFailure = IllegalStateException("QA failure") }
+        val vm = authenticatedViewModel(repo)
+        val old = vm.uiState.value.authenticatedUser!!.user
+        vm.uploadAvatar(byteArrayOf(1), "image/png")
+        vm.saveProfile()
+        assertEquals(old, vm.uiState.value.authenticatedUser!!.user)
+        assertNotNull(vm.uiState.value.pendingAvatar)
+        assertFalse(vm.uiState.value.profileSaved)
+        assertNotNull(vm.uiState.value.errorMessage)
+        repo.avatarFailure = null
+        vm.saveProfile()
+        assertEquals(2, repo.avatarCalls)
+        assertTrue(vm.uiState.value.profileSaved)
+    }
+
+    @Test fun discardCancelsInFlightAndBlocksDoubleSubmitAndLateResponse() = kotlinx.coroutines.test.runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repo = FakeAuthRepository().apply { avatarGate = gate }
+        val vm = authenticatedViewModel(repo)
+        vm.uploadAvatar(byteArrayOf(1), "image/png")
+        vm.saveProfile(); vm.saveProfile()
+        assertEquals(1, repo.avatarCalls)
+        vm.discardProfileDraft()
+        gate.complete(Unit)
+        assertTrue(repo.avatarCancelled)
+        assertNull(vm.uiState.value.authenticatedUser!!.user.avatarUrl)
+        assertNull(vm.uiState.value.pendingAvatar)
+        assertFalse(vm.uiState.value.profileSaved)
+    }
+
+    @Test fun logoutDuringPendingUploadClearsDraftAndNextAccountCannotReceiveIt() = kotlinx.coroutines.test.runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repo = FakeAuthRepository().apply { avatarGate = gate }
+        val vm = authenticatedViewModel(repo)
+        vm.uploadAvatar(byteArrayOf(1), "image/png"); vm.saveProfile(); vm.logout()
+        assertNull(vm.uiState.value.authenticatedUser)
+        assertNull(vm.uiState.value.pendingAvatar)
+        repo.loginResult = AuthResult(User(2L, "other@example.invalid", "qa_other", "Other"), "session-B")
+        vm.onEmailChanged("other@example.invalid"); vm.onPasswordChanged("valid-password-123"); vm.submit()
+        gate.complete(Unit)
+        assertEquals(2L, vm.uiState.value.authenticatedUser!!.user.id)
+        assertNull(vm.uiState.value.authenticatedUser!!.user.avatarUrl)
+        assertEquals("Other", vm.uiState.value.profileDisplayName)
+    }
+
+    @Test fun nonCooperativeOldResponseIsFencedAfterLogoutAndRelogin() = kotlinx.coroutines.test.runTest {
+        val repo = FakeAuthRepository().apply { avatarGate = kotlinx.coroutines.CompletableDeferred(); ignoreAvatarCancellation = true }
+        val vm = authenticatedViewModel(repo)
+        vm.uploadAvatar(byteArrayOf(1), "image/png"); vm.saveProfile(); vm.logout()
+        repo.loginResult = AuthResult(User(2L, "other@example.invalid", "other", "Other"), "session-B")
+        vm.onEmailChanged("other@example.invalid");vm.onPasswordChanged("valid-password-123");vm.submit()
+        repo.avatarGate!!.complete(Unit)
+        assertEquals(2L, vm.uiState.value.authenticatedUser!!.user.id)
+        assertNull(vm.uiState.value.authenticatedUser!!.user.avatarUrl)
+        assertFalse(vm.uiState.value.profileSaved)
+    }
+
+    @Test fun validationPrecedesAvatarUploadAndCommitLockPrecedesCoroutineDispatch() = kotlinx.coroutines.test.runTest {
+        val repo = FakeAuthRepository().apply { restoredResult = loginResult; avatarGate = kotlinx.coroutines.CompletableDeferred() }
+        val vm = AuthViewModel(repo, kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
+        testScheduler.runCurrent()
+        vm.uploadAvatar(byteArrayOf(1), "image/png")
+        vm.onProfileDisplayNameChanged("");vm.saveProfile()
+        testScheduler.runCurrent()
+        assertEquals(0,repo.avatarCalls)
+        assertNotNull(vm.uiState.value.validationError)
+        vm.onProfileDisplayNameChanged("Test");vm.saveProfile();vm.saveProfile()
+        assertTrue(vm.uiState.value.isLoading)
+        assertEquals(0,repo.avatarCalls)
+        testScheduler.runCurrent()
+        assertEquals(1,repo.avatarCalls)
+        repo.avatarGate!!.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        assertTrue(vm.uiState.value.profileSaved)
+    }
+
     private fun authenticatedViewModel(repository: FakeAuthRepository): AuthViewModel {
         val viewModel = AuthViewModel(repository, Dispatchers.Unconfined)
         viewModel.onEmailChanged("test@example.com")
@@ -210,6 +366,20 @@ class AuthViewModelTest {
 private class FakeAuthRepository : AuthRepository {
     var loginCalls = 0
     var registerCalls = 0
+    var registerFailure: Throwable? = null
+    var registerGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    var avatarCalls = 0
+    var avatarFailure: Throwable? = null
+    var avatarGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    var avatarCancelled = false
+    var ignoreAvatarCancellation = false
+    override suspend fun uploadAvatar(imageBytes: ByteArray, contentType: String): User {
+        avatarCalls++
+        val owner = loginResult.user
+        try { if(ignoreAvatarCancellation) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { avatarGate?.await() } else avatarGate?.await() } catch (e: kotlinx.coroutines.CancellationException) { avatarCancelled = true; throw e }
+        avatarFailure?.let { throw it }
+        return owner.copy(avatarUrl = "/qa-avatar.png").also { loginResult = loginResult.copy(user = it) }
+    }
     var profileUpdateCalls = 0
     var loginResult = AuthResult(User(1L, "test@example.com", "test_user", "Test"), "test-session")
     var loginFailure: Throwable? = null
@@ -219,6 +389,8 @@ private class FakeAuthRepository : AuthRepository {
 
     override suspend fun register(email: String, password: String, displayName: String, username: String): AuthResult {
         registerCalls += 1
+        registerGate?.await()
+        registerFailure?.let { throw it }
         return loginResult
     }
 
