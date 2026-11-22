@@ -9,12 +9,23 @@ import java.time.Instant
 import java.util.UUID
 
 internal interface AuthRepository {
+    fun mergePrivacy(userId:Long,patch:String):Unit = error("Privacy persistence unavailable")
+    fun isChannelBlockedBetween(a:Long,b:Long,channel:BlockChannel):Boolean = isBlockedBetween(a,b)
+    fun setChannelBlock(owner:Long,target:Long,channel:BlockChannel,blocked:Boolean):Unit = error("Typed blocks unavailable")
+    fun listChannelBlocks(owner:Long,channel:BlockChannel):List<AuthUser> = listBlockedUsers(owner)
+    fun hasPriorDirectContact(owner:Long,peer:Long):Boolean = false
+    fun haveCommonGroup(a:Long,b:Long):Boolean = false
+    fun avatarHistory(owner:Long):List<String> = emptyList()
+    fun patchPersonalField(owner:Long,key:String,field:PersonalField):PersonalInformation = error("Field persistence unavailable")
+    fun readPersonalInformation(userId: Long): PersonalInformation = PersonalInformation()
+    fun writePersonalInformation(userId: Long, info: PersonalInformation): Unit = error("Personal information persistence is unavailable")
     fun createUser(email: String, username: String, displayName: String, passwordHash: String, now: Instant): AuthUser
     fun findUserByEmail(email: String): AuthUser?
     fun findUserById(userId: Long): AuthUser?
     fun updateProfile(userId: Long, displayName: String?, bio: String?, avatarUrl: String? = null, now: Instant): AuthUser?
     fun searchUsers(query: String, afterId: Long?, excludeUserId: Long, limit: Int): List<AuthUser>
     fun findDiscoverableUserByPhone(phone: String, requesterUserId: Long): AuthUser?
+    fun updateVerifiedPhone(userId: Long, phone: String, now: Instant): AuthUser?
     fun updatePhoneDiscovery(userId: Long, discoverable: Boolean, now: Instant): AuthUser?
     fun isBlockedBetween(firstUserId: Long, secondUserId: Long): Boolean
     fun blockUser(blockerUserId: Long, blockedUserId: Long, now: Instant)
@@ -30,6 +41,7 @@ internal interface AuthRepository {
         now: Instant
     ): FriendRequestRecord?
     fun listFriends(userId: Long): List<AuthUser>
+    fun removeFriend(userId: Long, peerUserId: Long): Boolean
     fun createSession(session: AuthSession)
     fun rotateSession(oldHash: String, newHash: String, accessExpiresAt: Instant, refreshExpiresAt: Instant, now: Instant): AuthSession?
     fun revokeSession(sessionId: UUID, refreshTokenHash: String, userId: Long, now: Instant): Boolean
@@ -37,6 +49,68 @@ internal interface AuthRepository {
 }
 
 internal class PostgresAuthRepository(private val database: DatabaseManager) : AuthRepository {
+    override fun mergePrivacy(userId:Long,patch:String) {
+        database.withConnection {c -> c.prepareStatement("UPDATE users SET privacy_settings=privacy_settings || ?::jsonb, updated_at=NOW() WHERE id=? AND status='ACTIVE'").use {q ->
+            q.setString(1,patch);q.setLong(2,userId);if(q.executeUpdate()!=1)throw UserNotFoundException()
+        } }
+    }
+    override fun patchPersonalField(owner:Long,key:String,field:PersonalField):PersonalInformation = database.withConnection {c ->
+        c.prepareStatement("UPDATE users SET personal_information=jsonb_set(personal_information,ARRAY[?]::text[],?::jsonb,true),updated_at=NOW() WHERE id=? AND status='ACTIVE' RETURNING personal_information::text").use {q ->
+            q.setString(1,key);q.setString(2,personalJson.encodeToString(PersonalField.serializer(),field));q.setLong(3,owner)
+            q.executeQuery().use {r -> if(!r.next())throw UserNotFoundException();personalJson.decodeFromString(PersonalInformation.serializer(),r.getString(1))}
+        }
+    }
+    override fun isChannelBlockedBetween(a:Long,b:Long,channel:BlockChannel):Boolean = database.withConnection {c ->
+        val column=if(channel==BlockChannel.MESSAGES) "messages_blocked" else "calls_blocked"
+        c.prepareStatement("SELECT 1 FROM user_blocks WHERE $column AND ((blocker_user_id=? AND blocked_user_id=?) OR (blocker_user_id=? AND blocked_user_id=?)) LIMIT 1").use {q ->
+            q.setLong(1,a);q.setLong(2,b);q.setLong(3,b);q.setLong(4,a);q.executeQuery().use {it.next()}
+        }
+    }
+    override fun setChannelBlock(owner:Long,target:Long,channel:BlockChannel,blocked:Boolean) {
+        val column=if(channel==BlockChannel.MESSAGES) "messages_blocked" else "calls_blocked"
+        database.withConnection {c -> c.inTransaction {
+            c.lockFriendPair(owner,target)
+            val sql=if(blocked) "INSERT INTO user_blocks(blocker_user_id,blocked_user_id,messages_blocked,calls_blocked) VALUES(?,?,?,?) ON CONFLICT(blocker_user_id,blocked_user_id) DO UPDATE SET $column=true" else "UPDATE user_blocks SET $column=false WHERE blocker_user_id=? AND blocked_user_id=?"
+            c.prepareStatement(sql).use {q ->q.setLong(1,owner);q.setLong(2,target)
+                if(blocked){q.setBoolean(3,channel==BlockChannel.MESSAGES);q.setBoolean(4,channel==BlockChannel.CALLS)};q.executeUpdate()}
+            c.prepareStatement("DELETE FROM user_blocks WHERE blocker_user_id=? AND blocked_user_id=? AND NOT messages_blocked AND NOT calls_blocked").use {q ->q.setLong(1,owner);q.setLong(2,target);q.executeUpdate()}
+        } }
+    }
+    override fun listChannelBlocks(owner:Long,channel:BlockChannel):List<AuthUser> {
+        val ids=database.withConnection {c ->
+            val column=if(channel==BlockChannel.MESSAGES)"messages_blocked" else "calls_blocked"
+            c.prepareStatement("SELECT blocked_user_id FROM user_blocks WHERE blocker_user_id=? AND $column ORDER BY blocked_user_id").use {q ->q.setLong(1,owner);q.executeQuery().use {r ->buildList {while(r.next())add(r.getLong(1))}}}
+        }
+        return ids.mapNotNull(::findUserById)
+    }
+    override fun haveCommonGroup(a:Long,b:Long):Boolean = database.withConnection {c ->
+        c.prepareStatement("SELECT 1 FROM conversation_members a JOIN conversation_members b ON a.conversation_id=b.conversation_id JOIN conversations g ON g.id=a.conversation_id WHERE g.type='GROUP' AND a.user_id=? AND b.user_id=? AND a.left_at IS NULL AND b.left_at IS NULL LIMIT 1").use {q ->q.setLong(1,a);q.setLong(2,b);q.executeQuery().use {it.next()}}
+    }
+    override fun hasPriorDirectContact(owner:Long,peer:Long):Boolean = database.withConnection {c ->
+        c.prepareStatement("SELECT 1 FROM messages m JOIN conversations g ON g.id=m.conversation_id JOIN conversation_members p ON p.conversation_id=g.id WHERE g.type='DIRECT' AND m.sender_id=? AND p.user_id=? AND p.left_at IS NULL AND m.deleted_at IS NULL AND m.type<>'SYSTEM' AND COALESCE(m.metadata->>'recalled','false')<>'true' LIMIT 1").use {q ->q.setLong(1,owner);q.setLong(2,peer);q.executeQuery().use {it.next()}}
+    }
+    override fun avatarHistory(owner:Long):List<String> = database.withConnection {c ->
+        c.prepareStatement("SELECT avatar_url FROM user_avatar_history WHERE user_id=? ORDER BY created_at DESC,id DESC LIMIT 50").use {q ->q.setLong(1,owner);q.executeQuery().use {r ->buildList {while(r.next())add(r.getString(1))}}}
+    }
+
+    override fun readPersonalInformation(userId: Long): PersonalInformation = database.withConnection { c ->
+        c.prepareStatement("SELECT personal_information::text FROM users WHERE id=? AND status='ACTIVE'").use { q ->
+            q.setLong(1,userId)
+            q.executeQuery().use { rs ->
+                if (!rs.next()) throw UserNotFoundException()
+                personalJson.decodeFromString<PersonalInformation>(rs.getString(1))
+            }
+        }
+    }
+    override fun writePersonalInformation(userId: Long, info: PersonalInformation) {
+        database.withConnection { c ->
+            c.prepareStatement("UPDATE users SET personal_information=?::jsonb,updated_at=NOW() WHERE id=? AND status='ACTIVE'").use { q ->
+                q.setString(1,personalJson.encodeToString(PersonalInformation.serializer(),info)); q.setLong(2,userId)
+                if(q.executeUpdate()!=1) throw UserNotFoundException()
+            }
+        }
+    }
+
     override fun createUser(email: String, username: String, displayName: String, passwordHash: String, now: Instant) =
         database.withConnection { connection ->
             connection.prepareStatement(
@@ -90,7 +164,7 @@ internal class PostgresAuthRepository(private val database: DatabaseManager) : A
         database.withConnection { connection ->
             connection.prepareStatement(
                 """
-                UPDATE users
+                WITH updated AS (UPDATE users
                 SET display_name = COALESCE(?, display_name),
                     bio = CASE WHEN ? THEN NULLIF(?, '') ELSE bio END,
                     avatar_url = CASE WHEN ? THEN NULLIF(?, '') ELSE avatar_url END,
@@ -98,6 +172,11 @@ internal class PostgresAuthRepository(private val database: DatabaseManager) : A
                 WHERE id = ? AND status = 'ACTIVE'
                 RETURNING id, email, username, display_name, password_hash, normalized_phone, phone_verified_at,
                           phone_discoverable, avatar_url, bio, privacy_settings::text, created_at, updated_at
+                ), history AS (
+                    INSERT INTO user_avatar_history(user_id,avatar_url)
+                    SELECT id,avatar_url FROM updated WHERE avatar_url IS NOT NULL
+                    ON CONFLICT(user_id,avatar_url) DO NOTHING
+                ) SELECT * FROM updated
                 """.trimIndent()
             ).use { statement ->
                 statement.setString(1, displayName)
@@ -122,15 +201,15 @@ internal class PostgresAuthRepository(private val database: DatabaseManager) : A
                   AND (display_name ILIKE ? OR username ILIKE ?)
                   AND NOT EXISTS (
                     SELECT 1 FROM user_blocks b
-                    WHERE (b.blocker_user_id = ? AND b.blocked_user_id = users.id)
-                       OR (b.blocked_user_id = ? AND b.blocker_user_id = users.id)
+                    WHERE b.messages_blocked AND ((b.blocker_user_id = ? AND b.blocked_user_id = users.id)
+                       OR (b.blocked_user_id = ? AND b.blocker_user_id = users.id))
                   )
                 ORDER BY id ASC LIMIT ?
                 """.trimIndent()
             ).use { statement ->
                 statement.setLong(1, excludeUserId)
                 statement.setLong(2, afterId ?: 0L)
-                val safeQuery = query.replace("%", " ").replace("_", " ")
+                val safeQuery = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
                 val pattern = "%$safeQuery%"
                 statement.setString(3, pattern)
                 statement.setString(4, pattern)
@@ -150,8 +229,8 @@ internal class PostgresAuthRepository(private val database: DatabaseManager) : A
               AND phone_verified_at IS NOT NULL AND status = 'ACTIVE'
               AND id <> ? AND NOT EXISTS (
                 SELECT 1 FROM user_blocks b
-                WHERE (b.blocker_user_id = ? AND b.blocked_user_id = users.id)
-                   OR (b.blocked_user_id = ? AND b.blocker_user_id = users.id)
+                WHERE b.messages_blocked AND ((b.blocker_user_id = ? AND b.blocked_user_id = users.id)
+                   OR (b.blocked_user_id = ? AND b.blocker_user_id = users.id))
               )
             """.trimIndent()
         ).use { statement ->
@@ -183,12 +262,30 @@ internal class PostgresAuthRepository(private val database: DatabaseManager) : A
             }
         }
 
+    override fun updateVerifiedPhone(userId: Long, phone: String, now: Instant) = database.withConnection { connection ->
+        connection.prepareStatement(
+            """
+            UPDATE users
+            SET normalized_phone = ?, phone_verified_at = ?, phone_discoverable = FALSE, updated_at = ?
+            WHERE id = ? AND status = 'ACTIVE'
+            RETURNING id, email, username, display_name, password_hash, normalized_phone, phone_verified_at,
+                      phone_discoverable, avatar_url, bio, privacy_settings::text, created_at, updated_at
+            """.trimIndent()
+        ).use { statement ->
+            statement.setString(1, phone)
+            statement.setInstant(2, now)
+            statement.setInstant(3, now)
+            statement.setLong(4, userId)
+            statement.executeQuery().use { result -> if (result.next()) result.toAuthUser() else null }
+        }
+    }
+
     override fun isBlockedBetween(firstUserId: Long, secondUserId: Long) = database.withConnection { connection ->
         connection.prepareStatement(
             """
             SELECT 1 FROM user_blocks
-            WHERE (blocker_user_id = ? AND blocked_user_id = ?)
-               OR (blocker_user_id = ? AND blocked_user_id = ?)
+            WHERE messages_blocked AND ((blocker_user_id = ? AND blocked_user_id = ?)
+               OR (blocker_user_id = ? AND blocked_user_id = ?))
             LIMIT 1
             """.trimIndent()
         ).use { statement ->
@@ -208,7 +305,7 @@ internal class PostgresAuthRepository(private val database: DatabaseManager) : A
                     """
                     INSERT INTO user_blocks(blocker_user_id, blocked_user_id, created_at)
                     VALUES (?, ?, ?)
-                    ON CONFLICT (blocker_user_id, blocked_user_id) DO NOTHING
+                    ON CONFLICT (blocker_user_id, blocked_user_id) DO UPDATE SET messages_blocked=true,calls_blocked=true
                     """.trimIndent()
                 ).use { statement ->
                     statement.setLong(1, blockerUserId)
@@ -257,7 +354,7 @@ internal class PostgresAuthRepository(private val database: DatabaseManager) : A
                    u.privacy_settings::text, u.created_at, u.updated_at
             FROM user_blocks b
             JOIN users u ON u.id = b.blocked_user_id
-            WHERE b.blocker_user_id = ? AND u.status = 'ACTIVE'
+            WHERE b.blocker_user_id = ? AND b.messages_blocked AND u.status = 'ACTIVE'
             ORDER BY u.display_name, u.id
             """.trimIndent()
         ).use { statement ->
@@ -378,6 +475,15 @@ internal class PostgresAuthRepository(private val database: DatabaseManager) : A
         }
     }
 
+    override fun removeFriend(userId: Long, peerUserId: Long): Boolean = database.withConnection { connection ->
+        // A friendship is a single canonical pair; one atomic delete updates both viewers.
+        connection.prepareStatement("DELETE FROM friend_relationships WHERE user_low_id = LEAST(?, ?) AND user_high_id = GREATEST(?, ?)").use { statement ->
+            statement.setLong(1, userId); statement.setLong(2, peerUserId)
+            statement.setLong(3, userId); statement.setLong(4, peerUserId)
+            statement.executeUpdate() == 1
+        }
+    }
+
     override fun listFriends(userId: Long) = database.withConnection { connection ->
         connection.prepareStatement(
             """
@@ -389,8 +495,8 @@ internal class PostgresAuthRepository(private val database: DatabaseManager) : A
             WHERE (f.user_low_id = ? OR f.user_high_id = ?) AND u.status = 'ACTIVE'
               AND NOT EXISTS (
                 SELECT 1 FROM user_blocks b
-                WHERE (b.blocker_user_id = ? AND b.blocked_user_id = u.id)
-                   OR (b.blocked_user_id = ? AND b.blocker_user_id = u.id)
+                WHERE b.messages_blocked AND ((b.blocker_user_id = ? AND b.blocked_user_id = u.id)
+                   OR (b.blocked_user_id = ? AND b.blocker_user_id = u.id))
               )
             ORDER BY u.display_name, u.id
             """.trimIndent()
@@ -556,8 +662,8 @@ private fun java.sql.Connection.isBlockedBetween(firstUserId: Long, secondUserId
     prepareStatement(
         """
         SELECT 1 FROM user_blocks
-        WHERE (blocker_user_id = ? AND blocked_user_id = ?)
-           OR (blocker_user_id = ? AND blocked_user_id = ?)
+        WHERE messages_blocked AND ((blocker_user_id = ? AND blocked_user_id = ?)
+           OR (blocker_user_id = ? AND blocked_user_id = ?))
         LIMIT 1
         """.trimIndent()
     ).use { statement ->

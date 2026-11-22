@@ -12,6 +12,7 @@ import vn.edu.hcmute.androidchat.feature.auth.data.UrlConnectionAuthTransport
 import vn.edu.hcmute.androidchat.feature.auth.session.AuthSessionManager
 import vn.edu.hcmute.androidchat.feature.auth.session.AuthTokenProvider
 import vn.edu.hcmute.androidchat.feature.auth.viewmodel.AuthViewModel
+import vn.edu.hcmute.androidchat.feature.contacts.data.PreferencesRecentContactHistory
 import vn.edu.hcmute.androidchat.feature.contacts.data.ContactsRepository
 import vn.edu.hcmute.androidchat.feature.contacts.data.RemoteContactsRepository
 import vn.edu.hcmute.androidchat.feature.contacts.viewmodel.ContactsViewModel
@@ -38,11 +39,13 @@ class AuthFeature(context: Context, backendBaseUrl: String) {
             return AuthViewModel(repository) as T
         }
     }
-    val contactsViewModelFactory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+    private val recentHistory = PreferencesRecentContactHistory(context.applicationContext)
+    val contactsViewModelFactory: ViewModelProvider.Factory get() = contactsViewModelFactoryFor(null)
+    fun contactsViewModelFactoryFor(ownerUserId: Long?): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             require(modelClass.isAssignableFrom(ContactsViewModel::class.java))
-            return ContactsViewModel(contactsRepository) as T
+            return ContactsViewModel(contactsRepository, ownerUserId = ownerUserId, recentHistory = recentHistory) as T
         }
     }
 }

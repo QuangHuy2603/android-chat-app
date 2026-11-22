@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><string name="group_outcome_uncertain">The server result is unknown. Check your chats before creating another group; this request will not be retried automatically.</string></resources>

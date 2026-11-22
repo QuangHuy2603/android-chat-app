@@ -1,0 +1,5 @@
+<resources>
+<string name="ui15_profile">Profile</string>
+<string name="ui15_open_profile">View profile</string>
+<string name="ui15_unavailable">This profile is unavailable. Please try again.</string>
+</resources>

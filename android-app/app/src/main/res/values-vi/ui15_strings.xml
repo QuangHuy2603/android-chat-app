@@ -1,0 +1,5 @@
+<resources>
+<string name="ui15_profile">Trang cá nhân</string>
+<string name="ui15_open_profile">Xem trang cá nhân</string>
+<string name="ui15_unavailable">Không thể xem trang cá nhân này. Vui lòng thử lại.</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui131_information_section">Thông tin</string>
+    <string name="ui131_information">Thông tin</string>
+    <string name="ui131_change_avatar">Đổi ảnh đại diện</string>
+    <string name="ui131_update_bio">Cập nhật giới thiệu bản thân</string>
+    <string name="ui131_my_qr">Mã QR của tôi</string>
+    <string name="ui131_privacy">Quyền riêng tư</string>
+    <string name="ui131_account_management">Quản lý tài khoản</string>
+    <string name="ui131_appearance_language">Giao diện và ngôn ngữ</string>
+    <string name="ui131_preview_only">Bản xem trước</string>
+    <string name="ui131_logout">Đăng xuất</string>
+    <string name="ui131_logout_confirmation">Bạn có chắc muốn đăng xuất?</string>
+</resources>
