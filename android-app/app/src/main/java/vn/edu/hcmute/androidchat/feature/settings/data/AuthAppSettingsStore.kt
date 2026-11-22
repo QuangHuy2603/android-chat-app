@@ -8,6 +8,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.catch
+import androidx.datastore.preferences.core.emptyPreferences
+import java.io.IOException
 import vn.edu.hcmute.androidchat.feature.settings.model.AppLanguage
 import vn.edu.hcmute.androidchat.feature.settings.model.AppThemePreference
 
@@ -21,11 +24,15 @@ class AuthAppSettingsStore internal constructor(
 ) {
     constructor(context: Context) : this(context.applicationContext.authAppSettingsDataStore)
 
-    val themePreference: Flow<AppThemePreference> = dataStore.data.map { preferences ->
+    private val readablePreferences = dataStore.data.catch { failure ->
+        if (failure is IOException) emit(emptyPreferences()) else throw failure
+    }
+
+    val themePreference: Flow<AppThemePreference> = readablePreferences.map { preferences ->
         preferences[THEME_PREFERENCE_KEY]?.let(::parseThemePreference) ?: AppThemePreference.SYSTEM
     }
 
-    val languagePreference: Flow<AppLanguage> = dataStore.data.map { preferences ->
+    val languagePreference: Flow<AppLanguage> = readablePreferences.map { preferences ->
         preferences[LANGUAGE_PREFERENCE_KEY]?.let(::parseLanguagePreference) ?: AppLanguage.SYSTEM
     }
 
