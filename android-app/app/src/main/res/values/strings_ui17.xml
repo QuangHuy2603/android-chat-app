@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui17_avatar">Avatar</string>
+    <string name="ui17_camera">Take photo</string>
+    <string name="ui17_choose">Choose image on device</string>
+    <string name="ui17_history">Previous avatars</string>
+    <string name="ui17_bio">Bio</string>
+    <string name="ui17_name">Display name</string>
+    <string name="ui17_privacy">Privacy</string>
+    <string name="ui17_messages_calls">Messages and calls</string>
+    <string name="ui17_read">Read receipts</string>
+    <string name="ui17_allow_messages">Allow messages</string>
+    <string name="ui17_allow_calls">Allow calls</string>
+    <string name="ui17_block">Block chats</string>
+    <string name="ui17_block_messages">Blocked messages</string>
+    <string name="ui17_block_calls">Blocked calls</string>
+    <string name="ui17_sources">Discovery and friend requests</string>
+    <string name="ui17_qr_source">QR code</string>
+    <string name="ui17_group_source">Common groups</string>
+    <string name="ui17_card_source">Contact card</string>
+    <string name="ui17_everyone">Everyone</string>
+    <string name="ui17_contacts">Friends and people you contacted</string>
+    <string name="ui17_on">On</string>
+    <string name="ui17_off">Off</string>
+    <string name="ui17_empty">No items yet</string>
+    <string name="ui17_my_qr">My QR code</string>
+    <string name="ui17_resolve">Open profile from code</string>
+    <string name="ui17_payload">Paste AndroidChat link</string>
+    <string name="ui17_open">Open profile</string>
+    <string name="ui17_image_error">Unable to read image. Please try again.</string>
+    <string name="ui17_sources_note">These preferences apply to friend requests from each source.</string>
+    <string name="ui17_contacts_note">Friends or people you previously sent a direct message to.</string>
+<string name="ui17_message_question">Who can message you?</string>
+<string name="ui17_call_question">Who can call you?</string>
+<string name="ui17_save">Save</string>
+</resources>

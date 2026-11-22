@@ -6,7 +6,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import vn.edu.hcmute.androidchat.feature.contacts.data.RecentContactHistory
+import vn.edu.hcmute.androidchat.feature.contacts.data.RecentContactRef
+import vn.edu.hcmute.androidchat.feature.contacts.data.visitedContacts
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
+import vn.edu.hcmute.androidchat.core.session.SessionViewModels
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModel
+import vn.edu.hcmute.androidchat.feature.contacts.model.orderedFriends
 import vn.edu.hcmute.androidchat.feature.auth.data.AuthHttpException
 import vn.edu.hcmute.androidchat.feature.auth.model.User
 import vn.edu.hcmute.androidchat.feature.contacts.data.ContactsRepository
@@ -18,6 +28,17 @@ import vn.edu.hcmute.androidchat.feature.contacts.model.UserSearchPage
 import vn.edu.hcmute.androidchat.feature.contacts.viewmodel.ContactsViewModel
 
 class ContactsViewModelTest {
+    @Test fun selectedDiscoveryProofDoesNotSurviveIntoAnotherAccountController() {
+        val found=user(2L,"proof_peer","Proof peer").copy(discoveryToken="unit-owner-one-proof")
+        val repo=FakeContactsRepository().apply {searchResult=UserSearchPage(listOf(found),null,false)}
+        val first=ContactsViewModel(repo,Dispatchers.Unconfined,ownerUserId=1L)
+        first.onQueryChanged("proof");first.searchUsers();first.sendFriendRequest(2L)
+        assertEquals("unit-owner-one-proof",repo.lastDiscoveryProof)
+        val second=ContactsViewModel(repo,Dispatchers.Unconfined,ownerUserId=3L)
+        second.sendFriendRequest(2L)
+        assertNull(repo.lastDiscoveryProof)
+    }
+
     @Test
     fun invalidSearchDoesNotCallRepositoryAndNoMatchesAreRepresented() {
         val repository = FakeContactsRepository()
@@ -231,6 +252,33 @@ class ContactsViewModelTest {
     }
 
     @Test
+    fun phoneVerificationNormalizesPhoneAndUpdatesPrivacyStateOnlyAfterCodeIsAccepted() {
+        val repository = FakeContactsRepository().apply {
+            phoneDiscoverySettings = PhoneDiscoverySettings(phoneVerified = false, discoverable = false)
+        }
+        val viewModel = ContactsViewModel(repository, Dispatchers.Unconfined)
+
+        viewModel.onVerificationPhoneChanged("0912 345 678")
+        viewModel.requestPhoneVerification()
+        assertEquals(listOf("+84912345678"), repository.phoneVerificationRequests)
+        assertTrue(viewModel.uiState.value.phoneVerificationCodeRequested)
+        assertEquals("123456", viewModel.uiState.value.developmentPhoneVerificationCode)
+        assertFalse(viewModel.uiState.value.phoneDiscovery?.phoneVerified == true)
+
+        viewModel.onVerificationCodeChanged("123")
+        viewModel.verifyPhone()
+        assertTrue(repository.phoneVerificationCodes.isEmpty())
+        assertEquals("phone_verification_invalid_code", viewModel.uiState.value.errorMessage)
+
+        viewModel.onVerificationCodeChanged("123456")
+        viewModel.verifyPhone()
+        assertEquals(listOf("+84912345678" to "123456"), repository.phoneVerificationCodes)
+        assertTrue(viewModel.uiState.value.phoneDiscovery!!.phoneVerified)
+        assertFalse(viewModel.uiState.value.phoneDiscovery!!.discoverable)
+        assertFalse(viewModel.uiState.value.phoneVerificationCodeRequested)
+    }
+
+    @Test
     fun phoneContactSyncRequiresOneShotConsentNormalizesAndDeduplicatesBeforeRequests() {
         val matched = user(7L, "found", "Found")
         val repository = FakeContactsRepository().apply {
@@ -310,6 +358,194 @@ class ContactsViewModelTest {
         assertNull(viewModel.uiState.value.errorMessage)
     }
 
+    @Test fun historyWriteFailureDoesNotPreventAllowedUserNavigation() {
+        val user=user(3,"demo03","Three")
+        val repo=FakeContactsRepository().apply { searchResult=UserSearchPage(listOf(user),null,false) }
+        val history=MemoryRecentHistory().apply { failWrites=true }
+        val vm=ContactsViewModel(repo,Dispatchers.Unconfined,17,history)
+        var opened=false;vm.visitSearchedUser(user) { opened=true }
+        assertTrue(opened);assertTrue(vm.uiState.value.recentSaveFailed)
+        assertFalse(vm.uiState.value.isSelectingUser)
+    }
+
+    @Test fun historyRemovalFailureDoesNotMaskSuccessfulBlock() {
+        val user=user(3,"demo03","Three")
+        val repo=FakeContactsRepository().apply { friends=listOf(user) }
+        val vm=ContactsViewModel(repo,Dispatchers.Unconfined,17,MemoryRecentHistory().apply { failWrites=true })
+        vm.loadConnections();vm.blockUser(user)
+        assertTrue(vm.uiState.value.friends.isEmpty());assertTrue(vm.uiState.value.blockedUsers.any { it.id==3L })
+        assertNull(vm.uiState.value.errorMessage);assertTrue(vm.uiState.value.recentSaveFailed)
+    }
+
+    @Test fun recentReferencesAreBoundedDistinctAndNewestFirst() {
+        var refs = emptyList<RecentContactRef>()
+        for (i in 1L..20L) refs = visitedContacts(refs, RecentContactRef(i,"user_$i"))
+        assertEquals(12, refs.size); assertEquals(20L, refs.first().id)
+        refs = visitedContacts(refs, RecentContactRef(15,"user_15"))
+        assertEquals(15L, refs.first().id); assertEquals(12, refs.map { it.id }.distinct().size)
+        assertEquals(refs, visitedContacts(refs, RecentContactRef(-1,"invalid")))
+    }
+
+    @Test fun resultsDoNotBecomeHistoryUntilExplicitlySelectedAndOwnerListsAreSeparate() = runBlocking {
+        val a = user(3,"demo03","Demo Three")
+        val b = user(4,"demo04","Demo Four")
+        val repo = FakeContactsRepository().apply { searchResult = UserSearchPage(listOf(a),null,false) }
+        val history = MemoryRecentHistory()
+        val vm = ContactsViewModel(repo,Dispatchers.Unconfined,17,history)
+        vm.onQueryChanged("demo03");vm.searchUsers()
+        assertTrue(history.read(17).isEmpty())
+        var selected: Long? = null
+        vm.visitSearchedUser(a) { selected=it.id }
+        assertEquals(3L,selected)
+        vm.visitSearchedUser(a) { }
+        assertEquals(listOf(3L),history.read(17).map { it.id })
+        repo.searchResult=UserSearchPage(listOf(b),null,false)
+        vm.visitSearchedUser(b) { }
+        assertEquals(listOf(4L,3L),history.read(17).map { it.id })
+        assertTrue(history.read(18).isEmpty())
+    }
+
+    @Test fun recentsRefreshMetadataAndRemoveNoLongerPublicUsers() = runBlocking {
+        val history=MemoryRecentHistory();history.visit(17,RecentContactRef(3,"demo03"))
+        val fresh=user(3,"demo03","New public name").copy(avatarUrl="/new-avatar")
+        val repo=FakeContactsRepository().apply { searchResult=UserSearchPage(listOf(fresh),null,false) }
+        val vm=ContactsViewModel(repo,Dispatchers.Unconfined,17,history)
+        vm.loadRecentContacts()
+        assertEquals(listOf(fresh),vm.uiState.value.recentContacts)
+        repo.searchResult=UserSearchPage(emptyList(),null,false)
+        vm.loadRecentContacts()
+        assertTrue(vm.uiState.value.recentContacts.isEmpty());assertTrue(history.read(17).isEmpty())
+    }
+
+    @Test fun selectingNoLongerPublicRecentDoesNotNavigateOrSubstituteAnotherMatch() = runBlocking {
+        val history=MemoryRecentHistory();history.visit(17,RecentContactRef(3,"demo03"))
+        val repo=FakeContactsRepository().apply { searchResult=UserSearchPage(listOf(user(4,"demo03_other","Other public match")),null,false) }
+        val vm=ContactsViewModel(repo,Dispatchers.Unconfined,17,history)
+        var opened=false
+        vm.visitSearchedUser(user(3,"demo03","Previously visible")) { opened=true }
+        assertFalse(opened);assertTrue(history.read(17).isEmpty())
+        assertEquals("user_not_found",vm.uiState.value.errorMessage)
+    }
+
+    @Test fun recentNetworkFailureHidesStaleMetadataButDoesNotEraseReferences() = runBlocking {
+        val history=MemoryRecentHistory();history.visit(17,RecentContactRef(3,"demo03"))
+        val repo=FakeContactsRepository().apply { searchResult=UserSearchPage(listOf(user(3,"demo03","Name")),null,false) }
+        val vm=ContactsViewModel(repo,Dispatchers.Unconfined,17,history)
+        vm.loadRecentContacts();assertEquals(1,vm.uiState.value.recentContacts.size)
+        repo.searchFailure=AuthHttpException(503);vm.loadRecentContacts()
+        assertTrue(vm.uiState.value.recentLoadError);assertTrue(vm.uiState.value.recentContacts.isEmpty())
+        assertEquals(1,history.read(17).size)
+    }
+
+    @Test fun changedQueryCancelsOldSelectionWithoutRecordingOrNavigating() = runBlocking {
+        val late=CompletableDeferred<UserSearchPage>()
+        val repo=FakeContactsRepository().apply { searchDeferred=late }
+        val history=MemoryRecentHistory();val vm=ContactsViewModel(repo,Dispatchers.Unconfined,17,history)
+        var opened=false
+        vm.visitSearchedUser(user(3,"demo03","Three")) { opened=true }
+        vm.onQueryChanged("")
+        late.complete(UserSearchPage(listOf(user(3,"demo03","Three")),null,false))
+        assertFalse(opened);assertTrue(history.read(17).isEmpty())
+    }
+
+    @Test fun lateRecentResponseFromClearedSessionCannotAppearInAnotherAccount() = runBlocking<Unit> {
+        val history=MemoryRecentHistory();history.visit(17,RecentContactRef(3,"demo03"))
+        val late=CompletableDeferred<UserSearchPage>();val repo=FakeContactsRepository().apply { searchDeferred=late }
+        val sessions=SessionViewModels()
+        fun factory(id:Long)=object:ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST") override fun <T:ViewModel> create(modelClass:Class<T>):T = ContactsViewModel(repo,Dispatchers.Unconfined,id,history) as T
+        }
+        sessions.bind("a",17);val a=sessions.get(ContactsViewModel::class.java){factory(17)}
+        a.loadRecentContacts();assertTrue(a.uiState.value.isLoadingRecent)
+        sessions.bind("b",18);val b=sessions.get(ContactsViewModel::class.java){factory(18)}
+        b.loadRecentContacts()
+        late.complete(UserSearchPage(listOf(user(3,"demo03","Three")),null,false))
+        assertTrue(b.uiState.value.recentContacts.isEmpty());assertEquals("",b.uiState.value.query)
+        sessions.bind(null,null)
+    }
+
+    @Test fun inFlightRefreshCannotReinsertAnUnfriendedUser() {
+        val peer = user(2,"peer","Peer")
+        val repo = FakeContactsRepository().apply { friends = listOf(peer) }
+        val vm = ContactsViewModel(repo, Dispatchers.Unconfined)
+        vm.loadConnections()
+        val old = CompletableDeferred<List<User>>()
+        repo.friendsDeferred = old; vm.loadConnections()
+        assertTrue(vm.uiState.value.isLoadingConnections)
+        vm.unfriend(peer.id)
+        old.complete(listOf(peer))
+        assertTrue(vm.uiState.value.friends.isEmpty())
+        assertFalse(vm.uiState.value.isLoadingConnections)
+    }
+
+    @Test fun unfriendFailureKeepsFriendThenRetryRemovesOnlyTarget() {
+        val peer = user(2, "peer", "Peer")
+        val other = user(3, "other", "Other")
+        val repo = FakeContactsRepository().apply { friends = listOf(peer, other); unfriendFailure = AuthHttpException(503) }
+        val vm = ContactsViewModel(repo, Dispatchers.Unconfined)
+        vm.loadConnections(); vm.unfriend(peer.id)
+        assertEquals(listOf(peer, other), vm.uiState.value.friends)
+        assertEquals("service_unavailable", vm.uiState.value.errorMessage)
+        repo.unfriendFailure = null; vm.unfriend(peer.id)
+        assertEquals(listOf(other), vm.uiState.value.friends)
+        assertTrue(repo.blockedUserIds.isEmpty())
+    }
+
+    @Test fun sessionBoundaryCancelsOldWorkAndDoesNotReuseStateEvenForSameUser() = runBlocking<Unit> {
+        val late = CompletableDeferred<UserSearchPage>()
+        val repo = FakeContactsRepository().apply { searchDeferred = late }
+        val sessions = SessionViewModels()
+        fun factory(repository: FakeContactsRepository) = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST") override fun <T : ViewModel> create(c: Class<T>): T = ContactsViewModel(repository, Dispatchers.Unconfined) as T
+        }
+        sessions.bind("session-a", 17)
+        val a = sessions.get(ContactsViewModel::class.java) { factory(repo) }
+        a.onQueryChanged("demo10"); a.searchUsers()
+        assertTrue(a.uiState.value.isLoading)
+        sessions.bind(null, null); sessions.bind("session-b", 18)
+        val b = sessions.get(ContactsViewModel::class.java) { factory(FakeContactsRepository()) }
+        assertEquals("", b.uiState.value.query)
+        assertTrue(b.uiState.value.users.isEmpty()); assertTrue(b.uiState.value.friends.isEmpty())
+        late.complete(UserSearchPage(listOf(user(26, "demo10", "Old account result")), null, false))
+        assertTrue(b.uiState.value.users.isEmpty())
+        sessions.bind("session-c", 17)
+        val aAgain = sessions.get(ContactsViewModel::class.java) { factory(FakeContactsRepository()) }
+        assertEquals("", aAgain.uiState.value.query)
+        assertTrue(aAgain !== a)
+        sessions.bind(null, null)
+    }
+
+    @Test fun changedQueryRejectsLateNonCancellableResponse() = runBlocking {
+        val late = CompletableDeferred<UserSearchPage>()
+        val repo = FakeContactsRepository().apply { searchDeferred = late }
+        val vm = ContactsViewModel(repo, Dispatchers.Unconfined)
+        vm.onQueryChanged("old"); vm.searchUsers()
+        repo.searchDeferred = null
+        vm.onQueryChanged("new"); vm.searchUsers()
+        late.complete(UserSearchPage(listOf(user(4, "old", "Old")), null, false))
+        assertEquals("new", vm.uiState.value.query); assertTrue(vm.uiState.value.users.isEmpty())
+        assertFalse(vm.uiState.value.isLoading)
+    }
+
+    @Test fun unifiedSearchUsesPrivacyCheckedPhoneEndpointAndDeduplicatesNames() {
+        val repo = FakeContactsRepository()
+        val vm = ContactsViewModel(repo, Dispatchers.Unconfined)
+        repo.phoneLookupResults["+84912345678"] = AuthHttpException(404)
+        vm.onQueryChanged("0912345678"); vm.searchUsers()
+        assertTrue(vm.uiState.value.users.isEmpty()); assertEquals(0, repo.searchCalls)
+        assertEquals(listOf("+84912345678"), repo.phoneLookupCalls)
+        val peer = user(2, "peer", "Peer")
+        repo.searchResult = UserSearchPage(listOf(peer, peer), null, false)
+        vm.onQueryChanged("peer"); vm.searchUsers()
+        assertEquals(listOf(peer), vm.uiState.value.users)
+    }
+
+    @Test fun vietnameseFriendOrderHasStableUsernameAndIdTieBreakersAndFallback() {
+        val users = listOf(user(4,"z","Zoe"),user(2,"b","An"),user(3,"a","an"),user(5,"binh",""),user(6,"d","Đạt"))
+        assertEquals(listOf(3L,2L,5L,6L,4L), orderedFriends(users).map { it.id })
+        assertEquals(orderedFriends(users), orderedFriends(users.reversed()))
+    }
+
     @Test
     fun invalidPhoneSearchDoesNotReachRepository() {
         val repository = FakeContactsRepository()
@@ -324,6 +560,11 @@ class ContactsViewModelTest {
 }
 
 private class FakeContactsRepository : ContactsRepository {
+    var lastDiscoveryProof:String?=null
+    override suspend fun sendDiscoveredFriendRequest(targetUserId:Long,proof:String?):FriendRequest {lastDiscoveryProof=proof;return sendFriendRequest(targetUserId)}
+    var searchDeferred: CompletableDeferred<UserSearchPage>? = null
+    var unfriendFailure: Exception? = null
+    var searchFailure: Exception? = null
     var searchCalls = 0
     var searchResult = UserSearchPage(emptyList(), null, false)
     var friends: List<User> = emptyList()
@@ -335,6 +576,8 @@ private class FakeContactsRepository : ContactsRepository {
     val requests = mutableMapOf<FriendRequestDirection, List<FriendRequest>>()
     var phoneDiscoverySettings = PhoneDiscoverySettings(phoneVerified = true, discoverable = false)
     var phoneDiscoveryUpdateCalls = 0
+    val phoneVerificationRequests = mutableListOf<String>()
+    val phoneVerificationCodes = mutableListOf<Pair<String, String>>()
     var sendRequestResult = request("sent", user(1L, "me", "Me"), user(2L, "target", "Target"))
     var updatedRequest = request("updated", user(2L, "sender", "Sender"))
     val sentTargetIds = mutableListOf<Long>()
@@ -347,6 +590,8 @@ private class FakeContactsRepository : ContactsRepository {
     val cursors = mutableListOf<String?>()
 
     override suspend fun searchUsers(query: String, cursor: String?, limit: Int): UserSearchPage {
+        searchFailure?.let { throw it }
+        searchDeferred?.let { return withContext(NonCancellable) { it.await() } }
         searchCalls += 1
         cursors += cursor
         return if (pages.isEmpty()) searchResult else pages.removeFirst()
@@ -366,6 +611,16 @@ private class FakeContactsRepository : ContactsRepository {
     override suspend fun setPhoneDiscoverable(discoverable: Boolean): PhoneDiscoverySettings {
         phoneDiscoveryUpdateCalls += 1
         return phoneDiscoverySettings.copy(discoverable = discoverable).also { phoneDiscoverySettings = it }
+    }
+
+    override suspend fun requestPhoneVerification(phone: String): String? {
+        phoneVerificationRequests += phone
+        return "123456"
+    }
+
+    override suspend fun verifyPhone(phone: String, code: String): PhoneDiscoverySettings {
+        phoneVerificationCodes += phone to code
+        return PhoneDiscoverySettings(phoneVerified = true, discoverable = false).also { phoneDiscoverySettings = it }
     }
 
     override suspend fun sendFriendRequest(targetUserId: Long): FriendRequest {
@@ -389,7 +644,8 @@ private class FakeContactsRepository : ContactsRepository {
         canceledIds += requestId
     }
 
-    override suspend fun loadFriends(): List<User> {
+    override suspend fun unfriendUser(userId: Long) { unfriendFailure?.let { throw it }; friends = friends.filterNot { it.id == userId } }
+        override suspend fun loadFriends(): List<User> {
         friendsFailure?.let { failure ->
             friendsFailure = null
             throw failure
@@ -448,3 +704,11 @@ private fun request(
     createdAt = "2026-11-14T00:00:00Z",
     respondedAt = null
 )
+
+private class MemoryRecentHistory : RecentContactHistory {
+    var failWrites=false
+    private val refs=mutableMapOf<Long,List<RecentContactRef>>()
+    override suspend fun read(ownerUserId:Long)=refs[ownerUserId].orEmpty()
+    override suspend fun visit(ownerUserId:Long,selected:RecentContactRef) { if(failWrites)throw java.io.IOException("fixture storage full");refs[ownerUserId]=visitedContacts(read(ownerUserId),selected) }
+    override suspend fun remove(ownerUserId:Long,targetUserId:Long) { if(failWrites)throw java.io.IOException("fixture storage full");refs[ownerUserId]=read(ownerUserId).filterNot { it.id==targetUserId } }
+}

@@ -16,6 +16,7 @@ import java.util.Base64
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import kotlinx.serialization.json.jsonObject
 
 internal class AuthService(
     private val repository: AuthRepository,
@@ -23,6 +24,9 @@ internal class AuthService(
     private val clock: Clock = Clock.systemUTC(),
     private val secureRandom: SecureRandom = SecureRandom()
 ) {
+    val privacy = UserPrivacyService(repository,config,clock)
+    private val phoneLookupRequests = mutableMapOf<Long, ArrayDeque<Instant>>()
+
     fun register(request: RegisterRequest): AuthTokenResponse {
         val email = request.email.trim().lowercase(Locale.ROOT)
         val displayName = request.displayName.trim()
@@ -66,6 +70,23 @@ internal class AuthService(
         return createSession(user, request.deviceName, request.clientPlatform, clock.instant())
     }
 
+    private val passwordChecks = mutableMapOf<Long, ArrayDeque<Instant>>()
+
+    /** Re-authenticate the active owner without creating a session or changing profile data. */
+    fun verifyPassword(userId:Long,password:String):Boolean {
+        val now=clock.instant()
+        synchronized(passwordChecks) {
+            passwordChecks.entries.removeAll { (_,q) -> q.isEmpty() || q.last() <= now.minusSeconds(300) }
+            val q=passwordChecks.getOrPut(userId){ArrayDeque()}
+            while(q.isNotEmpty() && q.first()<=now.minusSeconds(300))q.removeFirst()
+            if(q.size>=5)throw AuthRateLimitException()
+            q.addLast(now)
+        }
+        val user=currentUser(userId)
+        if(password.isBlank() || password.length>256)return false
+        return runCatching {BCrypt.checkpw(password,user.passwordHash)}.getOrDefault(false)
+    }
+
     fun refresh(refreshToken: String): AuthTokenResponse {
         if (refreshToken.length !in 32..256) throw InvalidRefreshTokenException()
         val now = clock.instant()
@@ -89,12 +110,38 @@ internal class AuthService(
         return repository.revokeSession(sessionId, sha256(refreshToken), userId, clock.instant())
     }
 
+    fun otherUserProfile(ownerId: Long, viewerId: Long): OtherUserProfile {
+        val fields = personalInformation(ownerId,viewerId)
+        return OtherUserProfile(currentUser(ownerId).toPublicUser(), fields)
+    }
+    fun personalInformation(ownerId: Long, viewerId: Long): PersonalInformation {
+        currentUser(ownerId)
+        if (ownerId != viewerId && repository.isBlockedBetween(ownerId,viewerId)) throw UserNotFoundException()
+        return repository.readPersonalInformation(ownerId).visibleTo(ownerId==viewerId,
+            ownerId != viewerId && repository.areFriends(ownerId,viewerId))
+    }
+    fun patchPersonalField(ownerId:Long,key:String,field:PersonalField):PersonalInformation {
+        currentUser(ownerId)
+        val json=personalJson.encodeToJsonElement(PersonalInformation.serializer(),PersonalInformation()).jsonObject
+        if(key !in json.keys)throw AuthValidationException("Unknown profile field")
+        val checked=personalJson.decodeFromJsonElement(PersonalInformation.serializer(),kotlinx.serialization.json.JsonObject(json+(key to personalJson.encodeToJsonElement(PersonalField.serializer(),field)))).validated()
+        val validated=personalJson.encodeToJsonElement(PersonalInformation.serializer(),checked).jsonObject.getValue(key)
+        return repository.patchPersonalField(ownerId,key,personalJson.decodeFromJsonElement(PersonalField.serializer(),validated))
+    }
+    fun avatarHistory(owner:Long)=AvatarHistory(repository.avatarHistory(owner))
+    fun savePersonalInformation(ownerId: Long, request: PersonalInformation): PersonalInformation {
+        currentUser(ownerId)
+        val validated = request.validated()
+        repository.writePersonalInformation(ownerId,validated)
+        return validated
+    }
+
     fun currentUser(userId: Long): AuthUser =
         repository.findUserById(userId) ?: throw UserNotFoundException()
 
     fun updateProfile(userId: Long, request: UpdateProfileRequest): AuthUser {
         val displayName = request.displayName?.trim()
-        val bio = request.bio?.trim()
+        val bio = request.bio
         val avatarUrl = request.avatarUrl?.trim()
         if (displayName != null && displayName.length !in 1..80) {
             throw AuthValidationException("Display name must contain between 1 and 80 characters")
@@ -108,6 +155,10 @@ internal class AuthService(
         if (request.displayName == null && request.bio == null && request.avatarUrl == null) {
             throw AuthValidationException("At least one profile field must be provided")
         }
+        if(avatarUrl!=null && avatarUrl.isNotBlank()) {
+            val owned=avatarUrl.startsWith("/users/avatars/avatar-$userId-") && java.nio.file.Files.isRegularFile(avatarStorageDirectory().resolve(avatarUrl.substringAfterLast('/')))
+            if(!owned && avatarUrl !in repository.avatarHistory(userId))throw AuthValidationException("Avatar does not belong to this account")
+        }
         return repository.updateProfile(userId, displayName, bio, avatarUrl, clock.instant())
             ?: throw UserNotFoundException()
     }
@@ -120,14 +171,41 @@ internal class AuthService(
         if (limit !in 1..100) throw AuthValidationException("Limit must be between 1 and 100")
         val afterId = cursor?.let(::decodeCursor)
         val users = repository.searchUsers(normalizedQuery, afterId, currentUserId, limit)
-        users.toSearchPage(limit)
+        val page=users.toSearchPage(limit)
+        page.copy(items=page.items.map {it.copy(discoveryToken=privacy.issueDiscovery(currentUserId,it.id,DiscoverySource.SEARCH))})
     }
 
     fun findByPhone(rawPhone: String, requesterUserId: Long): AuthUser {
+        enforcePhoneLookupRateLimit(requesterUserId)
         val normalizedPhone = AuthValidation.normalizeE164(rawPhone)
             ?: throw AuthValidationException("Phone number must use E.164 format")
         return repository.findDiscoverableUserByPhone(normalizedPhone, requesterUserId)
             ?: throw UserNotFoundException()
+    }
+
+    fun normalizePhone(rawPhone: String): String = AuthValidation.normalizeE164(rawPhone)
+        ?: throw AuthValidationException("Phone number must use E.164 format")
+
+    fun updateVerifiedPhone(userId: Long, rawPhone: String): PhoneDiscoverySettings {
+        val phone = normalizePhone(rawPhone)
+        if (repository.findUserById(userId) == null) throw UserNotFoundException()
+        val updated = try {
+            repository.updateVerifiedPhone(userId, phone, clock.instant())
+        } catch (exception: SQLException) {
+            if (exception.sqlState == "23505") throw AuthConflictException("This phone number is already in use")
+            throw exception
+        } ?: throw UserNotFoundException()
+        return PhoneDiscoverySettings(phoneVerified = updated.phoneVerifiedAt != null, discoverable = updated.phoneDiscoverable)
+    }
+
+    private fun enforcePhoneLookupRateLimit(userId: Long) {
+        synchronized(phoneLookupRequests) {
+            val now = clock.instant()
+            val requests = phoneLookupRequests.getOrPut(userId) { ArrayDeque() }
+            while (requests.isNotEmpty() && requests.first() <= now.minus(Duration.ofMinutes(1))) requests.removeFirst()
+            if (requests.size >= PHONE_LOOKUP_REQUESTS_PER_MINUTE) throw AuthRateLimitException()
+            requests.addLast(now)
+        }
     }
 
     fun phoneDiscoverySettings(userId: Long): PhoneDiscoverySettings {
@@ -137,6 +215,9 @@ internal class AuthService(
             discoverable = user.phoneDiscoverable
         )
     }
+
+    fun isBlockedBetween(firstUserId: Long, secondUserId: Long): Boolean =
+        repository.isBlockedBetween(firstUserId, secondUserId)
 
     fun updatePhoneDiscovery(userId: Long, request: UpdatePhoneDiscoveryRequest): PhoneDiscoverySettings {
         val discoverable = request.discoverable
@@ -160,6 +241,7 @@ internal class AuthService(
         if (recipientUserId == senderUserId) throw AuthValidationException("Users cannot send friend requests to themselves")
         val recipient = repository.findUserById(recipientUserId) ?: throw UserNotFoundException()
         if (repository.isBlockedBetween(senderUserId, recipient.id)) throw UserBlockedException()
+        privacy.verifyFriendSource(senderUserId,recipient.id,request.source,request.discoveryToken)
 
         val created = try {
             repository.createFriendRequest(senderUserId, recipient.id, clock.instant())
@@ -200,6 +282,11 @@ internal class AuthService(
     fun listFriends(userId: Long): FriendsResponse = FriendsResponse(
         items = repository.listFriends(userId).map { it.toPublicUser() }
     )
+
+    fun removeFriend(userId: Long, peerUserId: Long) {
+        validateUserPair(userId, peerUserId)
+        if (!repository.removeFriend(userId, peerUserId)) throw UserNotFoundException()
+    }
 
     fun blockUser(blockerUserId: Long, blockedUserId: Long) {
         validateUserPair(blockerUserId, blockedUserId)
@@ -335,6 +422,7 @@ internal class AuthService(
         const val BCRYPT_COST = 12
         const val REFRESH_TOKEN_BYTES = 48
         const val SESSION_ID_CLAIM = "sid"
+        const val PHONE_LOOKUP_REQUESTS_PER_MINUTE = 60
         val ACCESS_TOKEN_LIFETIME: Duration = Duration.ofMinutes(15)
         val REFRESH_TOKEN_LIFETIME: Duration = Duration.ofDays(30)
     }
@@ -359,6 +447,7 @@ internal object AuthValidation {
 internal open class AuthServiceException(message: String) : IllegalArgumentException(message)
 internal class AuthValidationException(message: String) : AuthServiceException(message)
 internal class AuthConflictException(message: String) : AuthServiceException(message)
+internal class AuthRateLimitException : AuthServiceException("Too many phone lookup requests")
 internal class InvalidCredentialsException : AuthServiceException("Email or password is incorrect")
 internal class InvalidRefreshTokenException : AuthServiceException("Refresh token is invalid, expired, or revoked")
 internal class UserNotFoundException : AuthServiceException("User was not found")

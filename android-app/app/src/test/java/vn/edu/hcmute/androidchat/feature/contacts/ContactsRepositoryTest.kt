@@ -18,6 +18,26 @@ import vn.edu.hcmute.androidchat.feature.contacts.model.PhoneDiscoverySettings
 import vn.edu.hcmute.androidchat.feature.contacts.model.PhoneNumberNormalizer
 
 class ContactsRepositoryTest {
+    @Test fun discoveryProofParsesFromSearchAndIsForwardedOnlyForSelectedResult() = runBlocking {
+        val result=JSONObject(publicUserJson(3L,"found","Found")).put("discoveryToken","unit-viewer-a-proof")
+        val pending=friendRequestJson("proof-request","PENDING","null")
+        val transport=FakeTransport(AuthHttpResponse(200,"""{"items":[$result],"nextCursor":null,"hasMore":false}"""),AuthHttpResponse(201,pending),AuthHttpResponse(201,pending))
+        val repository=RemoteContactsRepository(transport,FakeTokenProvider())
+        val user=repository.searchUsers("found").items.single()
+        assertEquals("unit-viewer-a-proof",user.discoveryToken)
+        repository.sendDiscoveredFriendRequest(user.id,user.discoveryToken)
+        val sent=JSONObject(transport.requests[1].body!!)
+        assertEquals(3L,sent.getLong("targetUserId"));assertEquals(user.discoveryToken,sent.getString("discoveryToken"))
+        repository.sendFriendRequest(user.id)
+        assertFalse(JSONObject(transport.requests[2].body!!).has("discoveryToken"))
+    }
+
+    @Test fun verifiedPhoneResultRetainsItsOwnServerDiscoveryProof() = runBlocking {
+        val json=JSONObject(publicUserJson(3L,"phone_peer","Phone peer")).put("discoveryToken","unit-phone-proof")
+        val repository=RemoteContactsRepository(FakeTransport(AuthHttpResponse(200,json.toString())),FakeTokenProvider())
+        assertEquals("unit-phone-proof",repository.findUserByPhone("+12025550123").discoveryToken)
+    }
+
     @Test
     fun normalizesVietnameseNationalPrefixesAndValidatesE164() {
         assertEquals("+84912345678", PhoneNumberNormalizer.toE164("0912 345 678"))
@@ -119,6 +139,24 @@ class ContactsRepositoryTest {
         assertEquals("PATCH", transport.requests[1].method)
         assertEquals("/users/me/phone-discovery", transport.requests[1].path)
         assertTrue(JSONObject(transport.requests[1].body!!).getBoolean("discoverable"))
+    }
+
+    @Test
+    fun phoneVerificationUsesAuthenticatedEndpointsAndKeepsDevCodeExplicit() = runBlocking {
+        val transport = FakeTransport(
+            AuthHttpResponse(200, """{"verificationSent":true,"developmentCode":"123456"}"""),
+            AuthHttpResponse(200, """{"phoneVerified":true,"discoverable":false}""")
+        )
+        val repository = RemoteContactsRepository(transport, FakeTokenProvider())
+
+        assertEquals("123456", repository.requestPhoneVerification("0912 345 678"))
+        assertEquals(PhoneDiscoverySettings(true, false), repository.verifyPhone("0912 345 678", "123456"))
+
+        assertEquals("/users/me/phone-verification", transport.requests[0].path)
+        assertEquals("+84912345678", JSONObject(transport.requests[0].body!!).getString("phone"))
+        assertEquals("/users/me/phone-verification/verify", transport.requests[1].path)
+        assertEquals("123456", JSONObject(transport.requests[1].body!!).getString("code"))
+        assertEquals(listOf("access-1", "access-1"), transport.requests.map { it.bearerToken })
     }
 
     @Test

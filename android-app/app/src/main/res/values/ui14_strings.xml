@@ -1,0 +1,19 @@
+<resources>
+    <string name="ui14_edit">Edit personal information</string>
+    <string name="ui14_error">Unable to save or load. Please retry.</string>
+    <string name="ui14_retry">Retry</string>
+    <string name="ui14_clear">Clear</string>
+    <string name="ui14_male">Male</string>
+    <string name="ui14_female">Female</string>
+    <string name="ui14_other">Other</string>
+    <string name="ui14_single">Single</string>
+    <string name="ui14_relationship">In a relationship</string>
+    <string name="ui14_married">Married</string>
+    <string name="ui14_audience">Who can see this?</string>
+    <string name="ui14_public">Public</string>
+    <string name="ui14_friends">Friends</string>
+    <string name="ui14_only_me">Only me</string>
+    <string name="ui14_save">Save changes</string>
+<string name="ui14_saved">Changes saved</string>
+
+</resources>

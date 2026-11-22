@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui13_settings">Cài đặt</string>
+    <string name="ui13_edit_profile">Chỉnh sửa hồ sơ</string>
+    <string name="ui13_personal_information">Thông tin cá nhân</string>
+    <string name="ui13_lives_in">Nơi sống</string>
+    <string name="ui13_hometown">Quê quán</string>
+    <string name="ui13_birthday">Ngày sinh</string>
+    <string name="ui13_relationship">Tình trạng quan hệ</string>
+    <string name="ui13_gender">Giới tính</string>
+    <string name="ui13_work">Công việc</string>
+    <string name="ui13_workplace">Nơi làm việc</string>
+    <string name="ui13_occupation">Nghề nghiệp</string>
+    <string name="ui13_not_provided">Chưa cập nhật</string>
+</resources>

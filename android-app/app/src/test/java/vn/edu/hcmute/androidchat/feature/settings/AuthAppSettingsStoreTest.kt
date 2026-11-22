@@ -43,6 +43,34 @@ class AuthAppSettingsStoreTest {
     }
 
     @Test
+    fun allThemeChoicesSurviveClosingAndReopeningTheDataStoreOnDisk() = runBlocking {
+        val directory = Files.createTempDirectory("theme-disk-reopen").toFile()
+        var activeScope: CoroutineScope? = null
+        try {
+            for (choice in AppThemePreference.entries) {
+                // Fresh file per choice: JVM FileStorage rename-over-existing is unsupported on Windows.
+                // Repeated updates and preservation of other preferences are verified on Android.
+                val file = File(directory, "${choice.name}.preferences_pb")
+                val writerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+                activeScope = writerScope
+                val writer = AuthAppSettingsStore(PreferenceDataStoreFactory.create(scope = writerScope, produceFile = { file }))
+                writer.setThemePreference(choice)
+                writerScope.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+                writerScope.coroutineContext[kotlinx.coroutines.Job]!!.join()
+                val readerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+                activeScope = readerScope
+                val reader = AuthAppSettingsStore(PreferenceDataStoreFactory.create(scope = readerScope, produceFile = { file }))
+                assertEquals(choice, reader.themePreference.first())
+                readerScope.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+                readerScope.coroutineContext[kotlinx.coroutines.Job]!!.join()
+            }
+        } finally {
+            activeScope?.cancel()
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun languagePreferenceDefaultsToSystemAndPersistsAcrossStoreInstances() = runBlocking {
         val directory = Files.createTempDirectory("auth-app-language").toFile()
         val file = File(directory, "settings.preferences_pb")
