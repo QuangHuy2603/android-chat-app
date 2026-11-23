@@ -3,7 +3,7 @@ package vn.edu.hcmute.androidchat.feature.media.call
 enum class CallMedia { AUDIO, VIDEO }
 
 enum class CallPhase {
-    IDLE, OUTGOING_RINGING, INCOMING_RINGING, CONNECTED, RECONNECTING, DECLINED, ENDED, ERROR
+    IDLE, OUTGOING_RINGING, INCOMING_RINGING, CONNECTING, CONNECTED, RECONNECTING, DECLINED, ENDED, ERROR
 }
 
 data class CallUiState(

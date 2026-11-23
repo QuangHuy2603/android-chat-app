@@ -14,7 +14,7 @@ import java.util.UUID
 
 class HttpMediaUploadService(
     private val endpoint: URL,
-    private val accessToken: () -> String
+    private val accessToken: suspend () -> String
 ) : MediaUploadService {
     override suspend fun upload(media: SelectedMedia, input: InputStream): UploadedMedia =
         upload(media, input, null)
@@ -24,6 +24,7 @@ class HttpMediaUploadService(
         input: InputStream,
         conversationId: Long?
     ): UploadedMedia = withContext(Dispatchers.IO) {
+        val token = accessToken()
         val boundary = "Media${UUID.randomUUID().toString().replace("-", "")}"
         val connection = (endpoint.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -31,7 +32,7 @@ class HttpMediaUploadService(
             connectTimeout = 15_000
             readTimeout = 60_000
             instanceFollowRedirects = false
-            setRequestProperty("Authorization", "Bearer ${accessToken()}")
+            setRequestProperty("Authorization", "Bearer $token")
             setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
         }
         try {

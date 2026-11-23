@@ -12,7 +12,7 @@ interface PushTokenClient {
 
 class HttpPushTokenClient(
     private val endpoint: URL,
-    private val accessToken: () -> String
+    private val accessToken: suspend () -> String
 ) : PushTokenClient {
     override suspend fun register(deviceId: String, token: String, enabled: Boolean) =
         request(
@@ -25,13 +25,14 @@ class HttpPushTokenClient(
         request("DELETE", "/${java.net.URLEncoder.encode(deviceId, Charsets.UTF_8.name())}", null)
 
     private suspend fun request(method: String, path: String, body: String?) = withContext(Dispatchers.IO) {
+        val token = accessToken()
         val connection = (URL(endpoint.toString().trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 15_000
             readTimeout = 15_000
             doOutput = body != null
             instanceFollowRedirects = false
-            setRequestProperty("Authorization", "Bearer ${accessToken()}")
+            setRequestProperty("Authorization", "Bearer $token")
             if (body != null) setRequestProperty("Content-Type", "application/json")
         }
         try {
