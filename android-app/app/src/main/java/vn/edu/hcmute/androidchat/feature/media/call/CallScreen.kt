@@ -1,5 +1,7 @@
 package vn.edu.hcmute.androidchat.feature.media.call
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.contentColorFor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,11 +59,20 @@ fun CallScreen(
     modifier: Modifier = Modifier,
     onCallEnded: (() -> Unit)? = null
 ) {
+    val permissionContext = LocalContext.current
+    var acceptingCallId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var denied by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) {
+        val media = viewModel.uiState.value.media
+        if (acceptingCallId == viewModel.uiState.value.callId && hasCallPermissions(permissionContext, media) && viewModel.uiState.value.phase == CallPhase.INCOMING_RINGING) viewModel.acceptWebRtcCall(permissionContext)
+        else denied = true
+    }
     val state by viewModel.uiState.collectAsState()
     val localTrack by viewModel.localVideoTrack.collectAsState()
     val remoteTrack by viewModel.remoteVideoTrack.collectAsState()
     val context = LocalContext.current
     val eglContext = viewModel.eglBaseContext
+    val hasVideoBackground = state.media == CallMedia.VIDEO && remoteTrack != null && eglContext != null
 
     LaunchedEffect(state.phase) {
         if (state.phase == CallPhase.ENDED || state.phase == CallPhase.DECLINED) {
@@ -71,7 +83,7 @@ fun CallScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0F172A))
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
     ) {
         if (state.media == CallMedia.VIDEO && remoteTrack != null && eglContext != null) {
@@ -98,12 +110,12 @@ fun CallScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Surface(
-                color = Color.Black.copy(alpha = 0.35f),
+                color = if (hasVideoBackground) Color.Black.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = RoundedCornerShape(50)
             ) {
                 Text(
                     text = callStatusLabel(state),
-                    color = Color.White,
+                    color = if (hasVideoBackground) Color.White else MaterialTheme.colorScheme.onSurface,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
@@ -112,12 +124,12 @@ fun CallScreen(
             if (state.error != null) {
                 Spacer(Modifier.height(8.dp))
                 Surface(
-                    color = Color(0xFFB42318).copy(alpha = 0.9f),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.9f),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text(
                         text = state.error.orEmpty(),
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
@@ -133,7 +145,7 @@ fun CallScreen(
                     .padding(top = 72.dp, end = 16.dp)
                     .size(width = 108.dp, height = 152.dp),
                 shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF1E293B),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shadowElevation = 6.dp
             ) {
                 WebRtcVideoSurface(
@@ -145,6 +157,8 @@ fun CallScreen(
                 )
             }
         }
+
+        if(denied) Text(androidx.compose.ui.res.stringResource(vn.edu.hcmute.androidchat.R.string.ui11_call_permission_denied),modifier=Modifier.align(Alignment.Center),color=MaterialTheme.colorScheme.error)
 
         // Bottom controls bar
         Box(
@@ -162,19 +176,22 @@ fun CallScreen(
                     CallCircleButton(
                         icon = Icons.Filled.CallEnd,
                         label = "Từ chối",
-                        containerColor = Color(0xFFD92D20),
+                        containerColor = MaterialTheme.colorScheme.error,
                         onClick = viewModel::declineIncoming
                     )
                     CallCircleButton(
                         icon = Icons.Filled.Call,
                         label = "Chấp nhận",
-                        containerColor = Color(0xFF16A34A),
-                        onClick = { viewModel.acceptWebRtcCall(context) }
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        onClick = {
+                            if(hasCallPermissions(context,state.media)) viewModel.acceptWebRtcCall(context)
+                            else { acceptingCallId=state.callId;permissionLauncher.launch(requiredCallPermissions(state.media)) }
+                        }
                     )
                 }
             } else {
                 Surface(
-                    color = Color(0xFF1E293B).copy(alpha = 0.88f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
                     shape = RoundedCornerShape(28.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -188,33 +205,33 @@ fun CallScreen(
                         CallCircleButton(
                             icon = if (state.microphoneMuted) Icons.Filled.MicOff else Icons.Filled.Mic,
                             label = if (state.microphoneMuted) "Bật mic" else "Tắt mic",
-                            containerColor = if (state.microphoneMuted) Color(0xFF475569) else Color(0xFF334155),
+                            containerColor = if (state.microphoneMuted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                             onClick = viewModel::toggleMicrophone
                         )
                         CallCircleButton(
                             icon = Icons.AutoMirrored.Filled.VolumeUp,
                             label = if (state.speakerEnabled) "Loa ngoài" else "Loa trong",
-                            containerColor = if (state.speakerEnabled) Color(0xFF2563EB) else Color(0xFF334155),
+                            containerColor = if (state.speakerEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                             onClick = viewModel::toggleSpeaker
                         )
                         if (state.media == CallMedia.VIDEO) {
                             CallCircleButton(
                                 icon = if (state.cameraEnabled) Icons.Filled.Videocam else Icons.Filled.VideocamOff,
                                 label = if (state.cameraEnabled) "Tắt cam" else "Bật cam",
-                                containerColor = if (state.cameraEnabled) Color(0xFF334155) else Color(0xFF475569),
+                                containerColor = if (state.cameraEnabled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primaryContainer,
                                 onClick = viewModel::toggleCamera
                             )
                             CallCircleButton(
                                 icon = Icons.Filled.Cameraswitch,
                                 label = "Đổi cam",
-                                containerColor = Color(0xFF334155),
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                 onClick = viewModel::switchCamera
                             )
                         }
                         CallCircleButton(
                             icon = Icons.Filled.CallEnd,
                             label = "Kết thúc",
-                            containerColor = Color(0xFFD92D20),
+                            containerColor = MaterialTheme.colorScheme.error,
                             onClick = {
                                 viewModel.end()
                                 onCallEnded?.invoke()
@@ -284,13 +301,13 @@ private fun AudioOrPlaceholderOverlay(
             modifier = Modifier
                 .size(104.dp)
                 .clip(CircleShape)
-                .background(Color(0xFF1E3A8A)),
+                .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Filled.Person,
                 contentDescription = null,
-                tint = Color.White,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(54.dp)
             )
         }
@@ -298,13 +315,13 @@ private fun AudioOrPlaceholderOverlay(
             text = state.peerName?.takeIf { it.isNotBlank() }
                 ?: state.peerId?.let { "Người dùng #$it" }
                 ?: "Cuộc gọi",
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onSurface,
             fontSize = 22.sp,
             fontWeight = FontWeight.SemiBold
         )
         Text(
             text = if (state.media == CallMedia.VIDEO) "Cuộc gọi Video" else "Cuộc gọi Thoại",
-            color = Color(0xFF94A3B8),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 14.sp
         )
     }
@@ -330,14 +347,14 @@ private fun CallCircleButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = Color.White,
+                    tint = contentColorFor(containerColor),
                     modifier = Modifier.size(24.dp)
                 )
             }
         }
         Text(
             text = label,
-            color = Color(0xFFE2E8F0),
+            color = MaterialTheme.colorScheme.onSurface,
             fontSize = 11.sp
         )
     }
@@ -347,6 +364,7 @@ private fun callStatusLabel(state: CallUiState): String = when (state.phase) {
     CallPhase.IDLE -> "Sẵn sàng"
     CallPhase.OUTGOING_RINGING -> "Đang đổ chuông..."
     CallPhase.INCOMING_RINGING -> "Cuộc gọi đến..."
+    CallPhase.CONNECTING -> "Đang kết nối..."
     CallPhase.CONNECTED -> formatElapsed(state.elapsedSeconds)
     CallPhase.RECONNECTING -> "Đang kết nối lại..."
     CallPhase.DECLINED -> "Đã từ chối"

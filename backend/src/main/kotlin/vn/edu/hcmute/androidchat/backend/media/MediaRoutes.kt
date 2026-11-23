@@ -161,6 +161,7 @@ fun Application.configureMediaFoundation(
     service: MediaService? = null,
     pushTokenRegistry: PushTokenRegistry? = null,
     callSessionRegistry: CallSessionRegistry? = null,
+    isBlockedBetween: suspend (Long, Long) -> Boolean = { _, _ -> false },
     dataSource: DataSource? = null,
     isConversationMember: (suspend (conversationId: Long, userId: Long) -> Boolean)? = null,
     onCallEvent: suspend (targetUserIds: Set<Long>, eventType: String, payload: JsonElement) -> Unit = { _, _, _ -> }
@@ -170,6 +171,7 @@ fun Application.configureMediaFoundation(
     val resolvedPushRegistry = pushTokenRegistry ?: PushTokenRegistry(dataSource)
     val resolvedCallRegistry = callSessionRegistry ?: CallSessionRegistry(
         dataSource = dataSource,
+        isBlockedBetween = isBlockedBetween,
         isConversationMember = isConversationMember,
         onCallEvent = onCallEvent
     )

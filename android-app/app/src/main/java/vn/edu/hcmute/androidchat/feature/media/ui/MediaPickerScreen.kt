@@ -1,5 +1,7 @@
 package vn.edu.hcmute.androidchat.feature.media.ui
 
+import vn.edu.hcmute.androidchat.ui.theme.AppStatusColors
+import androidx.compose.material3.MaterialTheme
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
@@ -501,13 +503,13 @@ private fun SelectedMediaContent(
 @Composable
 private fun MediaErrorNotice(error: MediaError) {
     Surface(
-        color = Color(0xFFFFEDEA),
+        color = MaterialTheme.colorScheme.errorContainer,
         shape = RoundedCornerShape(14.dp)
     ) {
         Text(
             text = stringResource(errorString(error)),
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            color = ChatStitchTokens.AlertRed,
+            color = MaterialTheme.colorScheme.onErrorContainer,
             fontSize = 13.sp
         )
     }
@@ -638,13 +640,13 @@ private fun UploadProgress(state: MediaUiState, media: SelectedMedia) {
 @Composable
 private fun InlineStatus(text: String, successful: Boolean = false) {
     Surface(
-        color = if (successful) Color(0xFFE7F4EA) else ChatStitchTokens.SoftBlueContainer,
+        color = if (successful) AppStatusColors.successContainer else ChatStitchTokens.SoftBlueContainer,
         shape = RoundedCornerShape(14.dp)
     ) {
         Text(
             text = text,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            color = if (successful) Color(0xFF176B32) else ChatStitchTokens.TextSecondary,
+            color = if (successful) AppStatusColors.onSuccessContainer else ChatStitchTokens.TextSecondary,
             fontSize = 13.sp
         )
     }

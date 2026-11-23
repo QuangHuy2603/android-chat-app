@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls_recents">Recents</string>
+    <string name="calls_all">All</string>
+    <string name="calls_missed">Missed</string>
+    <string name="calls_search">Search calls</string>
+    <string name="calls_search_scope">Search loaded history by name or username</string>
+    <string name="calls_missed_unavailable">Missed calls are not recorded separately yet. Declined and ended calls are not treated as missed.</string>
+    <string name="calls_load_error">Could not load call history. Please try again.</string>
+    <string name="calls_retry">Retry</string>
+    <string name="calls_no_match">No matching calls</string>
+    <string name="calls_empty">No calls yet</string>
+    <string name="calls_empty_description">Your AndroidChat calls will appear here.</string>
+    <string name="calls_incoming">Incoming</string>
+    <string name="calls_outgoing">Outgoing</string>
+    <string name="calls_details_for">Call details for %1$s</string>
+    <string name="calls_details">Call details</string>
+    <string name="calls_more">Load more</string>
+    <string name="calls_updated">Last updated: %1$s</string>
+    <string name="calls_duration_unavailable">Start time and duration are not available for this record.</string>
+    <string name="calls_unknown_group">Group unavailable</string>
+    <string name="calls_unknown_user">User unavailable</string>
+    <string name="calls_audio">Voice call</string>
+    <string name="calls_video">Video call</string>
+    <string name="calls_group">Group · %1$s</string>
+    <string name="calls_unknown_type">Call</string>
+    <string name="calls_ringing">Ringing recorded</string>
+    <string name="calls_accepted">Accepted</string>
+    <string name="calls_active">Active</string>
+    <string name="calls_declined">Declined</string>
+    <string name="calls_ended">Ended</string>
+    <string name="calls_unknown_status">Status unavailable</string>
+    <string name="calls_refresh">Refresh</string>
+</resources>

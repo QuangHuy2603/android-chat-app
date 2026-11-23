@@ -11,6 +11,25 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CallViewModelTest {
+    @Test fun permissionsRequireAudioAndCameraForVideoAndDuplicateInviteCannotReplaceActiveCall() {
+        assertTrue(callPermissionsSatisfied(CallMedia.AUDIO,true,false))
+        org.junit.Assert.assertFalse(callPermissionsSatisfied(CallMedia.VIDEO,true,false))
+        org.junit.Assert.assertFalse(callPermissionsSatisfied(CallMedia.AUDIO,false,true))
+        val vm=CallViewModel();vm.startOutgoing(8,CallMedia.AUDIO,"first",55)
+        vm.startOutgoing(9,CallMedia.VIDEO,"second",56)
+        assertEquals("first",vm.uiState.value.callId)
+        vm.onIncomingSignal(null,55,"first",CallSignalTypes.ACCEPT,8,null)
+        assertEquals(CallPhase.CONNECTING,vm.uiState.value.phase)
+        vm.onIncomingSignal(null,55,"first",CallSignalTypes.ANSWER,8,"synthetic")
+        assertEquals(CallPhase.CONNECTING,vm.uiState.value.phase)
+        vm.onIncomingSignal(null,55,"first",CallSignalTypes.INVITE,8,"AUDIO")
+        assertEquals(CallPhase.CONNECTING,vm.uiState.value.phase)
+        vm.onIncomingSignal(null,56,"other",CallSignalTypes.END,9,null)
+        assertEquals(CallPhase.CONNECTING,vm.uiState.value.phase)
+        vm.onSignalingFailure("Forbidden");assertEquals(CallPhase.ERROR,vm.uiState.value.phase)
+        assertTrue(vm.isAvailableForCall)
+    }
+
     @Test
     fun incomingCallCanBeAcceptedAndEnded() {
         val viewModel = CallViewModel()
@@ -18,6 +37,8 @@ class CallViewModelTest {
         assertEquals(CallPhase.INCOMING_RINGING, viewModel.uiState.value.phase)
 
         viewModel.acceptIncoming()
+        assertEquals(CallPhase.CONNECTING, viewModel.uiState.value.phase)
+        viewModel.markConnected() // Native connected callback, distinct from accepting signaling.
         assertEquals(CallPhase.CONNECTED, viewModel.uiState.value.phase)
         viewModel.toggleMicrophone()
         assertEquals(true, viewModel.uiState.value.microphoneMuted)
@@ -73,6 +94,8 @@ class CallViewModelTest {
         assertEquals(12L, viewModel.uiState.value.peerId)
 
         viewModel.acceptIncoming()
+        assertEquals(0L,viewModel.uiState.value.elapsedSeconds)
+        viewModel.markConnected()
         runCurrent()
         advanceTimeBy(3_100L)
         assertTrue(viewModel.uiState.value.elapsedSeconds >= 3L)
