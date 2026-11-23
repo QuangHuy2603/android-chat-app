@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui12_info">Thông tin</string>
+    <string name="ui12_edit">Chỉnh sửa</string>
+    <string name="ui12_unavailable">Bản xem trước — chưa khả dụng</string>
+    <string name="ui12_preview_notice">Xem trước giao diện · Các tùy chọn chưa khả dụng</string>
+    <string name="ui12_search">Tìm tin nhắn</string>
+    <string name="ui12_profile">Xem trang cá nhân</string>
+    <string name="ui12_mute">Tắt thông báo</string>
+    <string name="ui12_media">Ảnh, file, link</string>
+    <string name="ui12_media_empty">Chưa có tệp đính kèm trong tin nhắn đã tải</string>
+    <string name="ui12_loaded_media">Tệp đính kèm từ tin nhắn đã tải</string>
+    <string name="ui12_common_groups">Nhóm chung</string>
+    <string name="ui12_add_to_group">Thêm %1$s vào nhóm</string>
+    <string name="ui12_notifications">Thông báo</string>
+    <string name="ui12_classify">Sắp xếp và phân loại</string>
+    <string name="ui12_translate">Dịch trò chuyện</string>
+    <string name="ui12_hide">Ẩn trò chuyện</string>
+    <string name="ui12_protect">Bảo vệ trò chuyện</string>
+    <string name="ui12_report">Báo xấu</string>
+</resources>

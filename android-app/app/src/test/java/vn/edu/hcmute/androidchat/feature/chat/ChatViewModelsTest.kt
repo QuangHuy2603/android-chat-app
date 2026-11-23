@@ -265,6 +265,20 @@ class ChatViewModelsTest {
         assertEquals(1, updated.unreadCount)
     }
 
+    @Test fun directFailureDoesNotNavigateAndCanRetry() = runTest {
+        val api = FakeChatApiService().apply { directFailure = true }
+        val vm = ChatListViewModel(apiService = api)
+        var opens = 0
+        vm.openDirectConversation("http://localhost:8080", "tok", 99) { opens++ }
+        assertEquals(0, opens)
+        assertEquals("open_direct_failed", vm.uiState.value.directOpenError)
+        assertFalse(vm.uiState.value.isOpeningDirect)
+        api.directFailure = false
+        vm.openDirectConversation("http://localhost:8080", "tok", 99) { opens++ }
+        assertEquals(1, opens)
+        assertEquals(null, vm.uiState.value.directOpenError)
+    }
+
     @Test
     fun chatListViewModelLoadsConversationsAndOpensDirectChat() = runTest {
         val fakeApi = FakeChatApiService()
@@ -892,6 +906,7 @@ class ChatViewModelsTest {
         private val customMessages: List<MessageUiModel>? = null,
         private val groupMembers: List<vn.edu.hcmute.androidchat.feature.groups.model.GroupMemberUiModel> = emptyList()
     ) : ChatApiService {
+        var directFailure = false
         override suspend fun listConversations(
             baseUrl: String,
             accessToken: String,
@@ -920,6 +935,7 @@ class ChatViewModelsTest {
             accessToken: String,
             targetUserId: Long
         ): Result<ConversationUiModel> {
+            if (directFailure) return Result.failure(java.io.IOException("fixture offline"))
             return Result.success(
                 ConversationUiModel(
                     id = 303L,

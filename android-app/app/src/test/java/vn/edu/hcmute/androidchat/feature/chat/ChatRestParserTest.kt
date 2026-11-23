@@ -11,6 +11,32 @@ import vn.edu.hcmute.androidchat.feature.chat.model.MessageDeliveryStatus
 import vn.edu.hcmute.androidchat.feature.chat.model.MessageType
 
 class ChatRestParserTest {
+    @Test fun groupAvatarMetadataIsPreservedWithoutBorrowingPeerAvatar() {
+        val page=ChatRestParser.parseConversationsPage("""{"items":[{"id":7,"type":"GROUP","name":"QA group","avatarUrl":"/qa/group.png"},{"id":8,"type":"GROUP","name":"No avatar"}]}""")
+        assertEquals("/qa/group.png",page.items[0].avatarUrl)
+        assertNull(page.items[1].avatarUrl)
+    }
+
+    @Test
+    fun directTitleUsesServerResolvedPeerName() {
+        val page = ChatRestParser.parseConversationsPage("""{"items":[{"id":6,"type":"DIRECT","name":"Người nhận QA","peerUserId":9}]}""")
+        assertEquals("Người nhận QA", page.items.single().title)
+        assertEquals(9L, page.items.single().peerUserId)
+    }
+
+    @Test
+    fun unavailablePeerKeepsBackwardCompatibleFallback() {
+        val page = ChatRestParser.parseConversationsPage("""{"items":[{"id":6,"type":"DIRECT","name":null,"peerUserId":9}]}""")
+        assertEquals("Chat #6", page.items.single().title)
+    }
+
+    @Test
+    fun groupTitleDoesNotUseDirectPeerFallback() {
+        val page = ChatRestParser.parseConversationsPage("""{"items":[{"id":7,"type":"GROUP","name":"QA Group","peerUserId":null}]}""")
+        assertEquals("QA Group", page.items.single().title)
+        assertEquals(ConversationType.GROUP, page.items.single().type)
+    }
+
     @Test
     fun parseConversationsPageReadsItemsAndCursor() {
         val raw = """

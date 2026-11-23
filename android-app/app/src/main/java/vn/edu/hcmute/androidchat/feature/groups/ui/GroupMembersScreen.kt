@@ -56,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,16 +84,21 @@ fun GroupMembersScreen(
     onAddMemberQueryChange: (String) -> Unit = {},
     onClearError: () -> Unit = {},
     modifier: Modifier = Modifier,
-    groupTitle: String = "Thành viên nhóm"
+    groupTitle: String = "Thành viên nhóm",
+    openAddOnEntry:Boolean=false,
+    onAddEntryConsumed:()->Unit={}
 ) {
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     var confirmRemoveMember by remember { mutableStateOf<GroupMemberUiModel?>(null) }
     var showLeaveConfirm by rememberSaveable { mutableStateOf(false) }
 
     val canAddMembers = uiState.canManageMembers || uiState.currentUserId == 0L
+    androidx.compose.runtime.LaunchedEffect(openAddOnEntry) {
+        if(openAddOnEntry){if(uiState.canManageMembers && !uiState.isLoading)showAddSheet=true;onAddEntryConsumed()}
+    }
 
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().testTag("group_members_screen"),
         containerColor = ChatStitchTokens.ChatSurfaceBackground,
         topBar = {
             TopAppBar(

@@ -18,8 +18,9 @@ data class GroupCreateUiState(
     val selectedMemberIds: Set<Long> = emptySet(),
     val availableContacts: List<GroupMemberUiModel> = emptyList(),
     val isSubmitting: Boolean = false,
+    val outcomeUncertain: Boolean = false,
     val errorMessage: String? = null
 ) {
     val canCreateGroup: Boolean
-        get() = groupName.trim().isNotEmpty() && selectedMemberIds.size >= 2 && !isSubmitting
+        get() = groupName.trim().isNotEmpty() && selectedMemberIds.size >= 2 && !isSubmitting && !outcomeUncertain
 }
