@@ -24,7 +24,9 @@ import vn.edu.hcmute.androidchat.backend.common.authenticatedUserId
  */
 fun Route.registerChatRoutes(
     repository: ChatRepository,
-    sessions: ChatSessionRegistry? = null
+    sessions: ChatSessionRegistry? = null,
+    isBlockedBetween: suspend (Long, Long) -> Boolean = { _, _ -> false },
+    canMessage: suspend (Long, Long) -> Boolean = { _, _ -> true }
 ) {
     authenticate(AUTH_JWT_NAME) {
         get("/conversations") {
@@ -57,6 +59,14 @@ fun Route.registerChatRoutes(
                     HttpStatusCode.BadRequest,
                     "VALIDATION_ERROR",
                     "targetUserId must be positive and different from current user"
+                )
+            }
+
+            if ((isBlockedBetween(userId, body.targetUserId) || !canMessage(userId, body.targetUserId))) {
+                return@post call.respondError(
+                    HttpStatusCode.Forbidden,
+                    "BLOCKED",
+                    "Interaction is blocked between these users"
                 )
             }
 
@@ -319,6 +329,15 @@ fun Route.registerChatRoutes(
                 ?: return@post call.respondError(HttpStatusCode.BadRequest, "VALIDATION_ERROR", "Invalid message id")
             val body = runCatching { call.receiveNullable<ForwardMessageRequest>() }.getOrNull()
                 ?: return@post call.respondError(HttpStatusCode.BadRequest, "VALIDATION_ERROR", "Invalid request body")
+
+            val directPeerId = repository.directPeerUserId(body.targetConversationId, userId)
+            if (directPeerId != null && (isBlockedBetween(userId, directPeerId) || !canMessage(userId, directPeerId))) {
+                return@post call.respondError(
+                    HttpStatusCode.Forbidden,
+                    "BLOCKED",
+                    "Interaction is blocked between these users"
+                )
+            }
 
             when (val res = repository.forwardMessage(
                 userId = userId,

@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import vn.edu.hcmute.androidchat.feature.chat.data.ChatApiService
 import vn.edu.hcmute.androidchat.feature.chat.data.ChatLocalCache
 import vn.edu.hcmute.androidchat.feature.chat.data.ChatRealtimeTransport
@@ -30,6 +33,8 @@ class ChatListViewModel(
     private val _uiState = MutableStateFlow(ChatListUiState())
     val uiState: StateFlow<ChatListUiState> = _uiState.asStateFlow()
 
+    private var messageSearchJob: Job? = null
+    private var messageSearchRevision = 0L
     private var activeCurrentUserId: Long = 0L
     private var activeConversationId: Long? = null
     private var lastBaseUrl: String? = null
@@ -137,9 +142,10 @@ class ChatListViewModel(
         targetUserId: Long,
         onReady: (ConversationUiModel) -> Unit
     ) {
+        if (_uiState.value.isOpeningDirect) return
         val service = apiService ?: return
         viewModelScope.launch {
-            setLoading(true)
+            _uiState.update { it.copy(isLoading = true, isOpeningDirect = true, directOpenError = null) }
             service.createOrGetDirectConversation(
                 baseUrl = baseUrl,
                 accessToken = accessToken,
@@ -153,21 +159,23 @@ class ChatListViewModel(
                     } else {
                         listOf(resolvedConversation) + state.conversations
                     }
-                    state.copy(isLoading = false, conversations = updated, errorMessage = null)
+                    state.copy(isLoading = false, isOpeningDirect = false, directOpenError = null, conversations = updated, errorMessage = null)
                 }
                 runCatching { localCache?.saveConversations(_uiState.value.conversations) }
                 onReady(resolvedConversation)
             }.onFailure { err ->
-                setError(err.message ?: "Failed to open direct conversation")
+                _uiState.update { it.copy(isLoading = false, isOpeningDirect = false, directOpenError = "open_direct_failed") }
             }
         }
     }
 
     fun onSearchQueryChanged(query: String) {
+        messageSearchJob?.cancel()
+        messageSearchRevision++
         _uiState.update {
             it.copy(
                 searchQuery = query,
-                searchMessageResults = if (query.isBlank()) emptyList() else it.searchMessageResults
+                searchMessageResults = emptyList()
             )
         }
     }
@@ -179,7 +187,9 @@ class ChatListViewModel(
             return
         }
         val service = apiService ?: return
-        viewModelScope.launch {
+        messageSearchJob?.cancel()
+        val revision = ++messageSearchRevision
+        messageSearchJob = viewModelScope.launch {
             service.searchMessages(
                 baseUrl = baseUrl,
                 accessToken = accessToken,
@@ -187,8 +197,12 @@ class ChatListViewModel(
                 query = trimmed,
                 currentUserId = activeCurrentUserId
             ).onSuccess { page ->
+                currentCoroutineContext().ensureActive()
+                if (revision != messageSearchRevision) return@onSuccess
                 _uiState.update { it.copy(searchMessageResults = page.items) }
             }.onFailure { err ->
+                currentCoroutineContext().ensureActive()
+                if (revision != messageSearchRevision) return@onFailure
                 setError(err.message ?: "Failed to search messages")
             }
         }

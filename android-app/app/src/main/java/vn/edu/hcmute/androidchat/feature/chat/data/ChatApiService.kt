@@ -207,7 +207,8 @@ object ChatRestParser {
             isPinned = obj.optBoolean("isPinned", false),
             isOnline = isOnline,
             peerUserId = peerUserId,
-            peerLastSeenAt = peerLastSeenAt
+            peerLastSeenAt = peerLastSeenAt,
+            avatarUrl = obj.optString("avatarUrl").takeUnless {it.isBlank() || it=="null"}
         )
     }
 
@@ -721,9 +722,12 @@ class OkHttpChatApiService(
                     rawJson = bodyText,
                     fallback = "HTTP ${response.code}"
                 )
-                throw IOException(errorMessage)
+                throw ChatHttpException(response.code, errorMessage)
             }
             return bodyText
         }
     }
 }
+
+/** A received HTTP rejection is distinct from an unknown transport outcome. */
+class ChatHttpException(val statusCode: Int, message: String) : IOException(message)

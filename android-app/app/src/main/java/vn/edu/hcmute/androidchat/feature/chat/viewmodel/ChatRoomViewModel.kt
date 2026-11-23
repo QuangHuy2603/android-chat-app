@@ -777,7 +777,7 @@ class ChatRoomViewModel(
     fun searchInConversation(baseUrl: String, accessToken: String, query: String) {
         val conversationId = _uiState.value.conversationId
         val trimmed = query.trim()
-        _uiState.update { it.copy(searchQuery = query) }
+        _uiState.update { it.copy(searchQuery = query, searchResults=if(it.searchQuery==query)it.searchResults else emptyList()) }
         if (conversationId <= 0L || trimmed.isEmpty()) {
             _uiState.update { it.copy(searchResults = emptyList()) }
             return
@@ -791,9 +791,9 @@ class ChatRoomViewModel(
                 query = trimmed,
                 currentUserId = activeCurrentUserId
             ).onSuccess { page ->
-                _uiState.update { it.copy(searchResults = page.items) }
+                _uiState.update { if(it.conversationId==conversationId && it.searchQuery==query)it.copy(searchResults = page.items.filter {m->m.conversationId==conversationId})else it }
             }.onFailure { err ->
-                _uiState.update { it.copy(errorMessage = err.message ?: "Search failed") }
+                _uiState.update { if(it.conversationId==conversationId && it.searchQuery==query)it.copy(errorMessage = err.message ?: "Search failed")else it }
             }
         }
     }

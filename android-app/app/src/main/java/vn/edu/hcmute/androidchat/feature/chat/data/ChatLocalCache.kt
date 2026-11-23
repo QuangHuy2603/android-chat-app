@@ -27,8 +27,10 @@ interface ChatLocalCache {
 /**
  * SQLite-backed local cache storing conversations and messages across process restarts.
  */
-class SqliteChatLocalCache(context: Context) : ChatLocalCache {
-    private val dbHelper = ChatCacheDbHelper(context.applicationContext)
+class SqliteChatLocalCache(context: Context, ownerUserId: Long? = null) : ChatLocalCache {
+    // Legacy unscoped cache is deliberately not read by authenticated MainActivity.
+    private val dbHelper = ChatCacheDbHelper(context.applicationContext,
+        ownerUserId?.let { require(it > 0); "chat_local_cache_user_$it.db" } ?: DB_NAME)
 
     override suspend fun saveConversations(conversations: List<ConversationUiModel>) {
         withContext(Dispatchers.IO) {
@@ -188,7 +190,7 @@ class SqliteChatLocalCache(context: Context) : ChatLocalCache {
         }
     }
 
-    private class ChatCacheDbHelper(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
+    private class ChatCacheDbHelper(context: Context, name: String) : SQLiteOpenHelper(context, name, null, DB_VERSION) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 """
