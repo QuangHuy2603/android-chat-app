@@ -20,7 +20,6 @@ import vn.edu.hcmute.androidchat.feature.media.data.AndroidMediaSource
 import vn.edu.hcmute.androidchat.feature.media.data.StreamMediaRepository
 import vn.edu.hcmute.androidchat.feature.media.data.MediaRepository
 import vn.edu.hcmute.androidchat.feature.media.data.UnconfiguredMediaUploadService
-import vn.edu.hcmute.androidchat.ui.theme.AndroidChatTheme
 
 class BatchMediaDebugActivity : ComponentActivity() {
     private val viewModel: BatchMediaViewModel by viewModels {
@@ -37,7 +36,7 @@ class BatchMediaDebugActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            AndroidChatTheme {
+            DebugAppTheme {
                 val picker = rememberLauncherForActivityResult(
                     ActivityResultContracts.GetMultipleContents()
                 ) { uris -> viewModel.select(uris.map { it.toString() }) }

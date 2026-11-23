@@ -31,7 +31,7 @@ class ChatNotificationManager(private val context: Context) {
         val callsChannel = NotificationChannel(
             CHANNEL_CALLS,
             "Cuộc gọi đến",
-            NotificationManager.IMPORTANCE_MAX
+            NotificationManager.IMPORTANCE_HIGH
         ).apply {
             description = "Thông báo cuộc gọi thoại và video"
             enableVibration(true)
@@ -61,6 +61,8 @@ class ChatNotificationManager(private val context: Context) {
         messagePreview: String,
         notificationId: Int = conversationId.toInt()
     ): Boolean {
+        val owner=vn.edu.hcmute.androidchat.feature.auth.data.KeystoreAuthSessionStore(context).read()?.user?.id ?: return false
+        if(!vn.edu.hcmute.androidchat.feature.chat.data.DirectConversationPreferences(context).get(owner,conversationId).messagesEnabled())return false
         if (!hasNotificationPermission()) return false
         ensureChannels()
 
@@ -92,6 +94,11 @@ class ChatNotificationManager(private val context: Context) {
         isVideo: Boolean = false,
         notificationId: Int = callId.hashCode()
     ): Boolean {
+        val owner=vn.edu.hcmute.androidchat.feature.auth.data.KeystoreAuthSessionStore(context).read()?.user?.id ?: return false
+        if(conversationId!=null && conversationId>0) {
+            val local=vn.edu.hcmute.androidchat.feature.chat.data.DirectConversationPreferences(context).get(owner,conversationId)
+            if(!local.callAlerts || local.hidden)return false
+        }
         if (!hasNotificationPermission()) return false
         ensureChannels()
 

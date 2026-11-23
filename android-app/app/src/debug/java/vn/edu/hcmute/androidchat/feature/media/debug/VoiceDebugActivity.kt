@@ -21,7 +21,6 @@ import vn.edu.hcmute.androidchat.feature.media.voice.AndroidVoicePlayback
 import vn.edu.hcmute.androidchat.feature.media.voice.AndroidVoiceRecorder
 import vn.edu.hcmute.androidchat.feature.media.voice.VoiceMessageViewModel
 import vn.edu.hcmute.androidchat.feature.media.voice.VoiceMessageScreen
-import vn.edu.hcmute.androidchat.ui.theme.AndroidChatTheme
 
 class VoiceDebugActivity : ComponentActivity() {
     private val viewModel: VoiceMessageViewModel by viewModels {
@@ -46,7 +45,7 @@ class VoiceDebugActivity : ComponentActivity() {
             }
         })
         setContent {
-            AndroidChatTheme {
+            DebugAppTheme {
                 var hasPermission by remember {
                     mutableStateOf(
                         ContextCompat.checkSelfPermission(

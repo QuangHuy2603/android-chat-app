@@ -43,3 +43,14 @@ fun CallPermissionButton(context: Context, media: CallMedia, onGranted: () -> Un
         }
     }
 }
+
+fun requiredCallPermissions(media: CallMedia): Array<String> =
+    if(media == CallMedia.VIDEO) arrayOf(Manifest.permission.RECORD_AUDIO,Manifest.permission.CAMERA)
+    else arrayOf(Manifest.permission.RECORD_AUDIO)
+
+fun callPermissionsSatisfied(media: CallMedia, audioGranted: Boolean, cameraGranted: Boolean): Boolean =
+    audioGranted && (media != CallMedia.VIDEO || cameraGranted)
+
+fun hasCallPermissions(context: Context,media: CallMedia): Boolean = callPermissionsSatisfied(media,
+    ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED,
+    ContextCompat.checkSelfPermission(context,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)

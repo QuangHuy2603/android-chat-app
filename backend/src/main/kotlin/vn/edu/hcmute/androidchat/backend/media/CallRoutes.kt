@@ -66,8 +66,10 @@ private class CallForbiddenException(message: String) : RuntimeException(message
  */
 class CallSessionRegistry(
     private val dataSource: DataSource? = null,
+    private val isBlockedBetween: suspend (Long, Long) -> Boolean = { _, _ -> false },
     private val isConversationMember: (suspend (conversationId: Long, userId: Long) -> Boolean)? = null,
-    private val onCallEvent: suspend (targetUserIds: Set<Long>, eventType: String, payload: JsonElement) -> Unit = { _, _, _ -> }
+    private val onCallEvent: suspend (targetUserIds: Set<Long>, eventType: String, payload: JsonElement) -> Unit = { _, _, _ -> },
+    val history: CallHistoryRepository = JdbcCallHistoryRepository(dataSource)
 ) {
     private val sessions = ConcurrentHashMap<String, CallSessionResponse>()
     private val mutex = Mutex()
@@ -75,6 +77,7 @@ class CallSessionRegistry(
     suspend fun invite(callerId: Long, request: CallInviteRequest): CallSessionResponse {
         require(request.calleeId > 0L && request.calleeId != callerId) { "Invalid callee" }
         require(request.media == "audio" || request.media == "video") { "Invalid media" }
+        if (isBlockedBetween(callerId,request.calleeId)) throw CallForbiddenException("Interaction is blocked between these users")
         val convId = request.conversationId
         if (convId != null) {
             require(convId > 0L) { "Invalid conversationId" }
@@ -109,9 +112,10 @@ class CallSessionRegistry(
             if (session.mode != "DIRECT" || session.calleeId != userId) {
                 throw CallForbiddenException("Only the callee can answer")
             }
-            if (session.state == "ENDED") {
+            if (session.state in setOf("ENDED","DECLINED")) {
                 throw IllegalStateException("Call has already ended")
             }
+            if (accepted && isBlockedBetween(session.callerId,userId)) throw CallForbiddenException("Interaction is blocked between these users")
             val next = session.copy(
                 state = if (accepted) "ACCEPTED" else "DECLINED",
                 activeParticipantIds = if (accepted) listOf(session.callerId, userId) else listOf(session.callerId)
@@ -141,8 +145,18 @@ class CallSessionRegistry(
         return updated
     }
 
+    private suspend fun isRealGroup(conversationId:Long):Boolean = withContext(Dispatchers.IO) {
+        val source=dataSource ?: return@withContext true // explicit isolated registry tests
+        source.connection.use {connection ->
+            connection.prepareStatement("SELECT 1 FROM conversations WHERE id=? AND type='GROUP'").use {query ->
+                query.setLong(1,conversationId);query.executeQuery().use {it.next()}
+            }
+        }
+    }
+
     suspend fun groupInvite(callerId: Long, request: GroupCallInviteRequest): CallSessionResponse {
         require(request.conversationId > 0L) { "Invalid conversationId" }
+        if (!isRealGroup(request.conversationId)) throw CallForbiddenException("Group calls require a group conversation")
         require(request.media == "audio" || request.media == "video") { "Invalid media" }
         require(request.participantIds.all { it > 0L }) { "Invalid participantIds" }
         val invitees = request.participantIds.filter { it != callerId }.distinct()
@@ -179,6 +193,7 @@ class CallSessionRegistry(
         val updated = mutex.withLock {
             val session = loadSession(callId) ?: throw NoSuchElementException()
             require(session.mode == "GROUP") { "Not a group call" }
+            if(session.conversationId==null || !isRealGroup(session.conversationId)) throw CallForbiddenException("Invalid group conversation")
             if (session.state == "ENDED" || session.state == "DECLINED") {
                 throw IllegalStateException("Call is no longer active")
             }
@@ -292,8 +307,7 @@ class CallSessionRegistry(
     }
 
     private suspend fun loadSession(callId: String): CallSessionResponse? {
-        sessions[callId]?.let { return it }
-        val ds = dataSource ?: return null
+        val ds = dataSource ?: return sessions[callId]
         return withContext(Dispatchers.IO) {
             ds.connection.use { conn ->
                 conn.prepareStatement(
@@ -330,6 +344,20 @@ class CallSessionRegistry(
 
 fun Route.registerCallRoutes(registry: CallSessionRegistry) {
     authenticate(AUTH_JWT_NAME) {
+        get("/calls/history") {
+            val userId = call.authenticatedUser() ?: return@get
+            call.handleCallAction {
+                val limit = call.request.queryParameters["limit"]?.let { it.toIntOrNull() ?: throw IllegalArgumentException() } ?: 30
+                val missed = call.request.queryParameters["missed"]?.let { it.toBooleanStrictOrNull() ?: throw IllegalArgumentException() } ?: false
+                call.respond(registry.history.page(userId, limit, call.request.queryParameters["cursor"], missed))
+            }
+        }
+        get("/calls/history/{callId}") {
+            val userId = call.authenticatedUser() ?: return@get
+            call.handleCallAction {
+                call.respond(registry.history.detail(userId, call.parameters["callId"].orEmpty()) ?: throw NoSuchElementException())
+            }
+        }
         post("/calls/invite") {
             val userId = call.authenticatedUser() ?: return@post
             call.handleCallAction {

@@ -1,5 +1,7 @@
 package vn.edu.hcmute.androidchat.feature.media.call
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.contentColorFor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -102,7 +104,7 @@ private fun GroupCallContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0F172A))
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
     ) {
         // Header bar
@@ -118,20 +120,20 @@ private fun GroupCallContent(
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                         contentDescription = "Quay lại",
-                        tint = Color.White
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Cuộc gọi nhóm",
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "${state.participantIds.size} người tham gia · ${state.phase.name}",
-                    color = Color(0xFF94A3B8),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
             }
@@ -139,7 +141,7 @@ private fun GroupCallContent(
 
         if (state.error != null) {
             Surface(
-                color = Color(0xFFB42318),
+                color = MaterialTheme.colorScheme.errorContainer,
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -147,7 +149,7 @@ private fun GroupCallContent(
             ) {
                 Text(
                     text = state.error,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                 )
@@ -182,7 +184,7 @@ private fun GroupCallContent(
 
         // Bottom Controls
         Surface(
-            color = Color(0xFF1E293B),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -196,19 +198,19 @@ private fun GroupCallContent(
                 GroupControlButton(
                     icon = if (state.microphoneMuted) Icons.Filled.MicOff else Icons.Filled.Mic,
                     label = if (state.microphoneMuted) "Bật mic" else "Tắt mic",
-                    containerColor = if (state.microphoneMuted) Color(0xFF475569) else Color(0xFF334155),
+                    containerColor = if (state.microphoneMuted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                     onClick = onToggleMic
                 )
                 GroupControlButton(
                     icon = if (state.cameraEnabled) Icons.Filled.Videocam else Icons.Filled.VideocamOff,
                     label = if (state.cameraEnabled) "Tắt cam" else "Bật cam",
-                    containerColor = if (state.cameraEnabled) Color(0xFF334155) else Color(0xFF475569),
+                    containerColor = if (state.cameraEnabled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primaryContainer,
                     onClick = onToggleCamera
                 )
                 GroupControlButton(
                     icon = Icons.Filled.CallEnd,
                     label = "Rời cuộc gọi",
-                    containerColor = Color(0xFFD92D20),
+                    containerColor = MaterialTheme.colorScheme.error,
                     onClick = onLeave
                 )
             }
@@ -228,7 +230,7 @@ private fun ParticipantTile(
             .fillMaxWidth()
             .aspectRatio(0.82f),
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF1E293B)
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (videoTrack != null && eglContext != null) {
@@ -249,13 +251,13 @@ private fun ParticipantTile(
                         modifier = Modifier
                             .size(56.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF1E3A8A)),
+                            .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Person,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(30.dp)
                         )
                     }
@@ -302,14 +304,14 @@ private fun GroupControlButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = Color.White,
+                    tint = contentColorFor(containerColor),
                     modifier = Modifier.size(22.dp)
                 )
             }
         }
         Text(
             text = label,
-            color = Color(0xFFE2E8F0),
+            color = MaterialTheme.colorScheme.onSurface,
             fontSize = 11.sp
         )
     }

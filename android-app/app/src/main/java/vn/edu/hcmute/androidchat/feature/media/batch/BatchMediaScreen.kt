@@ -1,5 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.media.batch
 
+import androidx.compose.material3.MaterialTheme
 import android.content.ActivityNotFoundException
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -447,7 +448,7 @@ private fun BatchImageThumbnail(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.7f)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -464,13 +465,13 @@ private fun BatchImageThumbnail(
 @Composable
 private fun BatchErrorBanner(text: String) {
     Surface(
-        color = Color(0xFFFFEDEA),
+        color = MaterialTheme.colorScheme.errorContainer,
         shape = RoundedCornerShape(12.dp)
     ) {
         Text(
             text = text,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-            color = ChatStitchTokens.AlertRed,
+            color = MaterialTheme.colorScheme.onErrorContainer,
             fontSize = 12.sp
         )
     }
