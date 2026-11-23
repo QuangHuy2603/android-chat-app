@@ -70,15 +70,18 @@ class GroupMembersViewModel(
         _uiState.update { it.copy(errorMessage = null) }
     }
 
+    private var loadGeneration=0L
+
     fun loadMembers(baseUrl: String, accessToken: String, conversationId: Long) {
+        val generation=++loadGeneration
+        _uiState.update {it.copy(conversationId=conversationId,members=emptyList(),isLoading=true,errorMessage=null,hasLeftGroup=false)}
         viewModelScope.launch {
-            _uiState.update { it.copy(conversationId = conversationId, isLoading = true, errorMessage = null) }
             apiService.listGroupMembers(baseUrl, accessToken, conversationId)
                 .onSuccess { list ->
-                    _uiState.update { it.copy(isLoading = false, members = list, errorMessage = null) }
+                    if(generation==loadGeneration)_uiState.update {it.copy(isLoading=false,members=list,errorMessage=null)}
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Failed to load members") }
+                    if(generation==loadGeneration)_uiState.update {it.copy(isLoading=false,members=emptyList(),errorMessage=err.message?:"Failed to load members")}
                 }
         }
     }

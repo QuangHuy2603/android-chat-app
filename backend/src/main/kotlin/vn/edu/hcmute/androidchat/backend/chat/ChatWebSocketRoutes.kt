@@ -107,7 +107,12 @@ class ChatSessionRegistry(
  */
 fun Route.registerChatWebSocketRoutes(
     repository: ChatRepository,
-    sessions: ChatSessionRegistry = ChatSessionRegistry()
+    sessions: ChatSessionRegistry = ChatSessionRegistry(),
+    isBlockedBetween: suspend (Long, Long) -> Boolean = { _, _ -> false },
+    canMessage: suspend (Long, Long) -> Boolean = { _, _ -> true },
+    canCall: suspend (Long, Long) -> Boolean = { _, _ -> true },
+    sharesReadReceipts: suspend (Long) -> Boolean = { true },
+    authorizeSignal: (suspend (Long,CallSignalPayload)->Boolean)? = null
 ) {
     authenticate(AUTH_JWT_NAME) {
         webSocket("/ws/chat") {
@@ -172,7 +177,8 @@ fun Route.registerChatWebSocketRoutes(
                         rawText = frame.readText(),
                         userId = userId,
                         repository = repository,
-                        sessions = sessions
+                        sessions = sessions,
+                        isBlockedBetween = isBlockedBetween, canMessage=canMessage, canCall=canCall, sharesReadReceipts=sharesReadReceipts, authorizeSignal=authorizeSignal
                     )
                 }
             } finally {
@@ -204,7 +210,10 @@ private suspend fun DefaultWebSocketServerSession.handleIncomingTextFrame(
     rawText: String,
     userId: Long,
     repository: ChatRepository,
-    sessions: ChatSessionRegistry
+    sessions: ChatSessionRegistry,
+    isBlockedBetween: suspend (Long, Long) -> Boolean,
+    canMessage:suspend(Long,Long)->Boolean, canCall:suspend(Long,Long)->Boolean, sharesReadReceipts:suspend(Long)->Boolean,
+    authorizeSignal:(suspend(Long,CallSignalPayload)->Boolean)?
 ) {
     val envelope = try {
         AppJson.decodeFromString<WsEnvelope>(rawText)
@@ -215,10 +224,10 @@ private suspend fun DefaultWebSocketServerSession.handleIncomingTextFrame(
 
     val nowIso = Instant.now().toString()
     when (envelope.type) {
-        "message.send" -> handleMessageSend(envelope, userId, nowIso, repository, sessions)
+        "message.send" -> handleMessageSend(envelope, userId, nowIso, repository, sessions) { a,b -> isBlockedBetween(a,b) || !canMessage(a,b) }
         "typing" -> handleTyping(envelope, userId, repository, sessions)
-        "receipt" -> handleReceipt(envelope, userId, nowIso, repository, sessions)
-        "call.signal" -> handleCallSignal(envelope, userId, repository, sessions)
+        "receipt" -> handleReceipt(envelope, userId, nowIso, repository, sessions, sharesReadReceipts)
+        "call.signal" -> handleCallSignal(envelope, userId, repository, sessions, {a,b -> !canCall(a,b)}, authorizeSignal)
         else -> sendError(
             requestId = envelope.requestId,
             code = "UNSUPPORTED_EVENT",
@@ -232,7 +241,8 @@ private suspend fun DefaultWebSocketServerSession.handleMessageSend(
     userId: Long,
     nowIso: String,
     repository: ChatRepository,
-    sessions: ChatSessionRegistry
+    sessions: ChatSessionRegistry,
+    isBlockedBetween: suspend (Long, Long) -> Boolean
 ) {
     val payload = runCatching {
         AppJson.decodeFromJsonElement<MessageSendPayload>(envelope.payload)
@@ -240,6 +250,12 @@ private suspend fun DefaultWebSocketServerSession.handleMessageSend(
 
     if (payload.clientMessageId.isBlank() || payload.conversationId <= 0L) {
         sendError(envelope.requestId, "VALIDATION_ERROR", "clientMessageId and positive conversationId are required")
+        return
+    }
+
+    val directPeerId = repository.directPeerUserId(payload.conversationId, userId)
+    if (directPeerId != null && isBlockedBetween(userId, directPeerId)) {
+        sendError(envelope.requestId, "BLOCKED", "Interaction is blocked between these users")
         return
     }
 
@@ -300,7 +316,8 @@ private suspend fun DefaultWebSocketServerSession.handleReceipt(
     userId: Long,
     nowIso: String,
     repository: ChatRepository,
-    sessions: ChatSessionRegistry
+    sessions: ChatSessionRegistry,
+    sharesReadReceipts:suspend(Long)->Boolean
 ) {
     val payload = runCatching {
         AppJson.decodeFromJsonElement<ReceiptPayload>(envelope.payload)
@@ -325,7 +342,7 @@ private suspend fun DefaultWebSocketServerSession.handleReceipt(
         }
     }
 
-    val recipients = members.ifEmpty { setOf(userId) }
+    val recipients = if(saved.status=="READ" && !sharesReadReceipts(userId)) setOf(userId) else members.ifEmpty { setOf(userId) }
     sessions.broadcastToUsers(
         userIds = recipients,
         type = "receipt",
@@ -338,7 +355,9 @@ private suspend fun DefaultWebSocketServerSession.handleCallSignal(
     envelope: WsEnvelope,
     userId: Long,
     repository: ChatRepository,
-    sessions: ChatSessionRegistry
+    sessions: ChatSessionRegistry,
+    isBlockedBetween: suspend (Long, Long) -> Boolean,
+    authorizeSignal:(suspend(Long,CallSignalPayload)->Boolean)?
 ) {
     val payload = runCatching {
         AppJson.decodeFromJsonElement<CallSignalPayload>(envelope.payload)
@@ -350,27 +369,36 @@ private suspend fun DefaultWebSocketServerSession.handleCallSignal(
     }
 
     val members = repository.activeMemberIds(payload.conversationId)
-    if (members.isNotEmpty() && userId !in members) {
+    if (userId !in members) {
         sendError(envelope.requestId, "FORBIDDEN", "User is not an active member of this conversation")
         return
     }
 
     val targets = when {
         payload.targetUserId != null -> {
-            if (members.isNotEmpty() && payload.targetUserId !in members) {
+            if (payload.targetUserId !in members || payload.targetUserId == userId) {
                 sendError(envelope.requestId, "FORBIDDEN", "Target user is not in this conversation")
                 return
             }
             setOf(payload.targetUserId)
         }
-        else -> (members - userId).ifEmpty { setOf(userId) }
+        else -> (members - userId)
     }
 
+    val directPeer = repository.directPeerUserId(payload.conversationId, userId)
+    if (authorizeSignal?.invoke(userId,payload)==false || (authorizeSignal==null && directPeer != null && isBlockedBetween(userId, directPeer))) {
+        sendError(envelope.requestId, "BLOCKED", "Interaction is blocked between these users")
+        return
+    }
     sessions.broadcastToUsers(
         userIds = targets,
         type = "call.signal",
         requestId = envelope.requestId,
-        payload = payload.copy(fromUserId = userId)
+        payload = payload.copy(fromUserId = userId,signalType=payload.signalType.uppercase(),sdpOrCandidate=when(payload.signalType.uppercase()) {
+            "INVITE","GROUP_JOIN" -> payload.sdpOrCandidate?.uppercase()?.takeIf {it in setOf("AUDIO","VIDEO")}
+            "OFFER","ANSWER","ICE_CANDIDATE" -> payload.sdpOrCandidate
+            else -> null
+        })
     )
 }
 

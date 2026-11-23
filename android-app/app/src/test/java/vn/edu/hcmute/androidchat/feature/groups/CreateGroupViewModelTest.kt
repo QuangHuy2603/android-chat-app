@@ -24,6 +24,22 @@ import vn.edu.hcmute.androidchat.feature.groups.viewmodel.GroupMembersViewModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CreateGroupViewModelTest {
+    @Test fun memberReadNeverDisplaysPreviousGroupOrFailedMembershipSnapshot() = runTest {
+        val old=kotlinx.coroutines.CompletableDeferred<Result<List<GroupMemberUiModel>>>()
+        val recent=kotlinx.coroutines.CompletableDeferred<Result<List<GroupMemberUiModel>>>()
+        val base=FakeGroupChatApiService()
+        val api=object:ChatApiService by base {
+            override suspend fun listGroupMembers(baseUrl:String,accessToken:String,conversationId:Long):Result<List<GroupMemberUiModel>> = if(conversationId==11L)old.await()else recent.await()
+        }
+        val vm=GroupMembersViewModel(api);vm.setCurrentUserId(1)
+        vm.loadMembers("qa","unit",11);vm.loadMembers("qa","unit",22)
+        assertTrue(vm.uiState.value.members.isEmpty());assertTrue(vm.uiState.value.isLoading)
+        recent.complete(Result.failure(IllegalStateException("403 synthetic membership denial")))
+        old.complete(Result.success(listOf(GroupMemberUiModel(1,"Old private owner",GroupRole.OWNER))))
+        assertEquals(22L,vm.uiState.value.conversationId);assertTrue(vm.uiState.value.members.isEmpty())
+        assertFalse(vm.uiState.value.canManageMembers);assertFalse(vm.uiState.value.isLoading)
+    }
+
     private val testDispatcher = UnconfinedTestDispatcher()
 
     @Before
@@ -34,6 +50,47 @@ class CreateGroupViewModelTest {
     @After
     fun tearDownMain() {
         Dispatchers.resetMain()
+    }
+
+    @Test fun inFlightDoubleSubmitAndDepartureCannotNavigateWithOldResponse() = runTest {
+        val api = FakeGroupChatApiService().apply { createGate = kotlinx.coroutines.CompletableDeferred() }
+        val vm = CreateGroupViewModel(api)
+        vm.onGroupNameChanged("Pending"); vm.toggleMemberSelection(2); vm.toggleMemberSelection(3)
+        var navigations = 0
+        vm.submitCreateGroup("http://localhost", "qa") { navigations++ }
+        vm.submitCreateGroup("http://localhost", "qa") { navigations++ }
+        assertEquals(1, api.createCalls)
+        vm.discardDraft(); api.createGate!!.complete(Unit)
+        assertEquals(0, navigations)
+        assertTrue(vm.uiState.value.selectedMemberIds.isEmpty())
+        vm.onGroupNameChanged("Pending"); vm.toggleMemberSelection(2); vm.toggleMemberSelection(3)
+        vm.submitCreateGroup("http://localhost", "qa") { navigations++ }
+        assertEquals(1, api.createCalls)
+        assertTrue(vm.uiState.value.outcomeUncertain)
+    }
+
+    @Test fun confirmedRejectionRetainsDraftForRetryButUnknownTransportCannotDuplicate() = runTest {
+        val api = FakeGroupChatApiService().apply { createFailure = vn.edu.hcmute.androidchat.feature.chat.data.ChatHttpException(400, "Invalid") }
+        val vm = CreateGroupViewModel(api)
+        vm.onGroupNameChanged("Retry"); vm.toggleMemberSelection(2); vm.toggleMemberSelection(3)
+        vm.submitCreateGroup("http://localhost", "qa") {}
+        assertTrue(vm.uiState.value.canCreateGroup)
+        assertEquals("Retry", vm.uiState.value.groupName)
+        api.createFailure = java.io.IOException("Unknown transport result")
+        vm.submitCreateGroup("http://localhost", "qa") {}
+        assertFalse(vm.uiState.value.canCreateGroup)
+        assertTrue(vm.uiState.value.outcomeUncertain)
+        assertEquals(2, api.createCalls)
+    }
+
+    @Test fun leavingFlowDiscardsNameSelectionsAndRetainsAvailableContacts() {
+        val vm = CreateGroupViewModel()
+        vm.setContacts(listOf(GroupMemberUiModel(2, "Synthetic")))
+        vm.onGroupNameChanged("Unsubmitted"); vm.toggleMemberSelection(2); vm.toggleMemberSelection(3)
+        vm.discardDraft()
+        assertEquals("", vm.uiState.value.groupName)
+        assertTrue(vm.uiState.value.selectedMemberIds.isEmpty())
+        assertEquals(1, vm.uiState.value.availableContacts.size)
     }
 
     @Test
@@ -119,6 +176,9 @@ class CreateGroupViewModelTest {
     }
 
     private class FakeGroupChatApiService : ChatApiService {
+        var createGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        var createFailure: Throwable? = null
+        var createCalls = 0
         var lastMemberIds: List<Long> = emptyList()
         private val members = mutableListOf(
             GroupMemberUiModel(1L, "Owner", GroupRole.OWNER),
@@ -147,6 +207,9 @@ class CreateGroupViewModelTest {
             name: String,
             memberIds: List<Long>
         ): Result<ConversationUiModel> {
+            createCalls++
+            createGate?.await()
+            createFailure?.let { return Result.failure(it) }
             lastMemberIds = memberIds
             return Result.success(
                 ConversationUiModel(

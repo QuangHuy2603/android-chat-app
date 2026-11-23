@@ -42,7 +42,8 @@ data class ConversationUiModel(
     val isPinned: Boolean = false,
     val isOnline: Boolean = false,
     val peerUserId: Long? = null,
-    val peerLastSeenAt: String? = null
+    val peerLastSeenAt: String? = null,
+    val avatarUrl:String?=null
 )
 
 data class MessageUiModel(
@@ -67,6 +68,8 @@ data class MessageUiModel(
 )
 
 data class ChatListUiState(
+    val isOpeningDirect: Boolean = false,
+    val directOpenError: String? = null,
     val isLoading: Boolean = false,
     val conversations: List<ConversationUiModel> = emptyList(),
     val searchQuery: String = "",
