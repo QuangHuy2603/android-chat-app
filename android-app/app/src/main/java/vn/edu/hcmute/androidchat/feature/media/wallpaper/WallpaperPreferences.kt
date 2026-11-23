@@ -16,7 +16,7 @@ enum class ChatWallpaper(
     fun toComposeColor(): Color = Color(backgroundColorHex)
 }
 
-class WallpaperPreferences(context: Context) {
+class WallpaperPreferences(context: Context, private val ownerId:Long?=null) {
     private val preferences = context.getSharedPreferences("chat_wallpaper", Context.MODE_PRIVATE)
 
     fun get(conversationId: Long): ChatWallpaper =
@@ -34,5 +34,5 @@ class WallpaperPreferences(context: Context) {
         preferences.edit().remove(key(conversationId)).apply()
     }
 
-    private fun key(conversationId: Long) = "conversation:$conversationId"
+    private fun key(conversationId: Long) = if(ownerId!=null) "owner:$ownerId:conversation:$conversationId" else "conversation:$conversationId"
 }

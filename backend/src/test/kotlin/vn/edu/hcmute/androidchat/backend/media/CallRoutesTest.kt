@@ -23,6 +23,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class CallRoutesTest {
+    @Test fun directInviteAndAcceptanceUseSharedBlockPolicyWithoutBlockingCleanup() = kotlinx.coroutines.runBlocking {
+        var blocked = true
+        val registry = CallSessionRegistry(isBlockedBetween = { _, _ -> blocked })
+        val rejected = runCatching { registry.invite(1,CallInviteRequest(2,"audio",55)) }
+        assertTrue(rejected.isFailure)
+        blocked = false
+        val call = registry.invite(1,CallInviteRequest(2,"audio",55))
+        blocked = true
+        assertTrue(runCatching { registry.answer(2,call.callId,true) }.isFailure)
+        assertEquals("ENDED",registry.end(1,call.callId).state)
+    }
+
     private val config = AppConfig("test", 8080, null, null, null, "call-test-key", "call-test", "call-client")
 
     @Test

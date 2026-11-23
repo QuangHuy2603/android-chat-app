@@ -1,5 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.media.wallpaper
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -111,13 +112,13 @@ private fun WallpaperPreviewCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val borderColor = if (isSelected) ChatStitchTokens.BrandBlue else Color(0xFFE0E4EE)
+    val borderColor = if (isSelected) ChatStitchTokens.BrandBlue else MaterialTheme.colorScheme.outlineVariant
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
-        color = wallpaper.toComposeColor(),
+        color = ChatStitchTokens.wallpaperBackground(wallpaper.takeUnless { it == ChatWallpaper.DEFAULT }?.backgroundColorHex),
         border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor)
     ) {
         Column(
@@ -149,7 +150,7 @@ private fun WallpaperPreviewCard(
                         modifier = Modifier
                             .size(16.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.85f))
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f))
                     )
                 }
             }
@@ -161,7 +162,7 @@ private fun WallpaperPreviewCard(
                         .width(68.dp)
                         .height(14.dp)
                         .clip(RoundedCornerShape(7.dp))
-                        .background(Color.White.copy(alpha = 0.92f))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f))
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),

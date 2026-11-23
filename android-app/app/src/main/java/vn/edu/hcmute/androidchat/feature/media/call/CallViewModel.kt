@@ -39,6 +39,7 @@ class CallViewModel(
     private val timerScope = CoroutineScope(SupervisorJob() + timerDispatcher)
     private var timerJob: Job? = null
 
+    private val mediaGeneration = java.util.concurrent.atomic.AtomicLong()
     private var webRtcClient: WebRtcCallClient? = null
     private var audioFocus: CallAudioFocus? = null
     private var pendingOfferSdp: String? = null
@@ -46,6 +47,8 @@ class CallViewModel(
 
     val eglBaseContext: EglBase.Context?
         get() = webRtcClient?.eglBaseContext
+
+    val isAvailableForCall: Boolean get() = state.value.phase in setOf(CallPhase.IDLE, CallPhase.ENDED, CallPhase.DECLINED, CallPhase.ERROR)
 
     fun attachSignaling(sender: CallSignalSender?) {
         signalSender = sender
@@ -59,6 +62,7 @@ class CallViewModel(
         peerName: String? = null
     ) {
         require(calleeId > 0L)
+        if (!isAvailableForCall) return
         stopTimer()
         state.value = CallUiState(
             callId = callId,
@@ -100,6 +104,7 @@ class CallViewModel(
         peerName: String? = null
     ) {
         require(calleeId > 0L)
+        if (!isAvailableForCall || !hasCallPermissions(context,media)) return
         releaseMediaResources()
         startOutgoing(
             calleeId = calleeId,
@@ -112,13 +117,17 @@ class CallViewModel(
         sendSignal(conversationId, callId, CallSignalTypes.INVITE, calleeId, media.name)
 
         val client = ensureWebRtcClient(context, media == CallMedia.VIDEO)
-        if (client != null) {
+        if (client == null) {
+            sendSignal(conversationId, callId, CallSignalTypes.END, calleeId, null)
+            releaseMediaResources()
+            state.update { it.copy(phase = CallPhase.ERROR, error = "WebRTC initialization failed") }
+        } else {
             client.createOffer(
                 onSdp = { sdp ->
                     sendSignal(conversationId, callId, CallSignalTypes.OFFER, calleeId, sdp)
                 },
                 onError = { err ->
-                    state.update { it.copy(phase = CallPhase.ERROR, error = err) }
+                    if(state.value.callId == callId) onSignalingFailure(err)
                 }
             )
         }
@@ -126,18 +135,18 @@ class CallViewModel(
 
     fun acceptIncoming() {
         if (state.value.phase == CallPhase.INCOMING_RINGING) {
-            state.update { it.copy(phase = CallPhase.CONNECTED, error = null) }
-            startTimerIfNeeded()
+            state.update { it.copy(phase = CallPhase.CONNECTING, error = null) }
         }
     }
 
     fun acceptWebRtcCall(context: Context) {
         val current = state.value
-        if (current.phase != CallPhase.INCOMING_RINGING) return
+        if (current.phase != CallPhase.INCOMING_RINGING || !hasCallPermissions(context,current.media)) return
 
         requestAudioFocusSafely(context)
         val isVideo = current.media == CallMedia.VIDEO
         val client = ensureWebRtcClient(context, isVideo)
+        if(client == null) { releaseMediaResources();state.update { it.copy(phase=CallPhase.ERROR,error="WebRTC initialization failed") };return }
 
         val convId = current.conversationId
         val callId = current.callId
@@ -168,7 +177,7 @@ class CallViewModel(
                     )
                 },
                 onError = { err ->
-                    state.update { it.copy(phase = CallPhase.ERROR, error = err) }
+                    if(state.value.callId == callId) onSignalingFailure(err)
                 }
             )
         }
@@ -182,8 +191,13 @@ class CallViewModel(
         fromUserId: Long,
         sdpOrCandidate: String?
     ) {
+        if (fromUserId <= 0L) return
+        val active = state.value
+        if (!isAvailableForCall && (active.callId != callId || active.peerId != fromUserId || active.conversationId != conversationId)) return
+        if (isAvailableForCall && signalType.uppercase() !in setOf(CallSignalTypes.INVITE,CallSignalTypes.OFFER)) return
         when (signalType.uppercase()) {
             CallSignalTypes.INVITE -> {
+                if (!isAvailableForCall) return // Duplicate invite must not reset an active negotiation/media session.
                 val media = if (sdpOrCandidate.equals(CallMedia.VIDEO.name, ignoreCase = true)) {
                     CallMedia.VIDEO
                 } else {
@@ -198,7 +212,7 @@ class CallViewModel(
             }
 
             CallSignalTypes.OFFER -> {
-                if (state.value.phase == CallPhase.IDLE) {
+                if (isAvailableForCall) {
                     val detectedMedia = if (sdpOrCandidate?.contains("m=video") == true) {
                         CallMedia.VIDEO
                     } else {
@@ -212,7 +226,7 @@ class CallViewModel(
                     )
                 }
                 val activeClient = webRtcClient
-                if (activeClient != null && sdpOrCandidate != null && state.value.phase == CallPhase.CONNECTED) {
+                if (activeClient != null && sdpOrCandidate != null && state.value.phase in setOf(CallPhase.CONNECTING, CallPhase.CONNECTED)) {
                     activeClient.setRemoteDescription(
                         type = SessionDescription.Type.OFFER,
                         sdp = sdpOrCandidate,
@@ -229,22 +243,20 @@ class CallViewModel(
 
             CallSignalTypes.ACCEPT -> {
                 if (state.value.callId == callId && state.value.phase == CallPhase.OUTGOING_RINGING) {
-                    markConnected()
+                    state.update { it.copy(phase = CallPhase.CONNECTING) }
                 }
             }
 
             CallSignalTypes.ANSWER -> {
                 if (state.value.callId != null && state.value.callId != callId) return
-                val client = webRtcClient ?: context?.let { ensureWebRtcClient(it, state.value.media == CallMedia.VIDEO) }
+                val client = webRtcClient // Never acquire media because an unsolicited ANSWER arrived.
                 if (client != null && sdpOrCandidate != null) {
                     client.setRemoteDescription(
                         type = SessionDescription.Type.ANSWER,
                         sdp = sdpOrCandidate,
-                        onDone = { markConnected() },
-                        onError = { err -> state.update { it.copy(phase = CallPhase.ERROR, error = err) } }
+                        onDone = { /* Native connection-state callback is the only media-connected signal. */ },
+                        onError = { err -> if(state.value.callId == callId) onSignalingFailure(err) }
                     )
-                } else {
-                    markConnected()
                 }
             }
 
@@ -296,12 +308,17 @@ class CallViewModel(
     }
 
     fun markConnected() {
-        if (state.value.phase == CallPhase.OUTGOING_RINGING ||
+        if (state.value.phase in setOf(CallPhase.OUTGOING_RINGING, CallPhase.CONNECTING, CallPhase.INCOMING_RINGING) ||
             state.value.phase == CallPhase.RECONNECTING
         ) {
             state.value = state.value.copy(phase = CallPhase.CONNECTED, error = null)
             startTimerIfNeeded()
         }
+    }
+
+    fun onSignalingFailure(message: String) {
+        stopTimer();releaseMediaResources()
+        state.update { it.copy(phase=CallPhase.ERROR,error=message) }
     }
 
     fun onTransportLost() {
@@ -368,10 +385,12 @@ class CallViewModel(
 
     private fun ensureWebRtcClient(context: Context, isVideo: Boolean): WebRtcCallClient? {
         webRtcClient?.let { return it }
+        val generation = mediaGeneration.get()
         val created = runCatching {
             webRtcFactory?.invoke(context, this) ?: WebRtcCallClient(
                 context = context,
                 onLocalIceCandidate = { candidate ->
+                    if (generation != mediaGeneration.get()) return@WebRtcCallClient
                     val current = state.value
                     val convId = current.conversationId
                     val callId = current.callId
@@ -386,21 +405,17 @@ class CallViewModel(
                     }
                 },
                 onLocalVideoTrack = { track ->
-                    _localVideoTrack.value = track
+                    if (generation == mediaGeneration.get()) _localVideoTrack.value = track
                 },
                 onRemoteVideoTrack = { track ->
-                    _remoteVideoTrack.value = track
+                    if (generation == mediaGeneration.get()) _remoteVideoTrack.value = track
                 },
                 onConnectionStateChanged = { peerState ->
+                    if (generation != mediaGeneration.get()) return@WebRtcCallClient
                     when (peerState) {
                         PeerConnection.PeerConnectionState.CONNECTED -> markConnected()
                         PeerConnection.PeerConnectionState.DISCONNECTED -> onTransportLost()
-                        PeerConnection.PeerConnectionState.FAILED -> {
-                            stopTimer()
-                            state.update {
-                                it.copy(phase = CallPhase.ERROR, error = "WebRTC connection failed")
-                            }
-                        }
+                        PeerConnection.PeerConnectionState.FAILED -> onSignalingFailure("WebRTC connection failed")
                         else -> Unit
                     }
                 }
@@ -441,6 +456,8 @@ class CallViewModel(
         targetUserId: Long?,
         sdpOrCandidate: String?
     ) {
+        if(state.value.callId != callId) return
+        if(state.value.phase in setOf(CallPhase.IDLE,CallPhase.ENDED,CallPhase.DECLINED,CallPhase.ERROR) && signalType !in setOf(CallSignalTypes.END,CallSignalTypes.DECLINE)) return
         signalSender?.invoke(conversationId, callId, signalType, targetUserId, sdpOrCandidate)
     }
 
@@ -462,6 +479,7 @@ class CallViewModel(
     }
 
     private fun releaseMediaResources() {
+        mediaGeneration.incrementAndGet()
         pendingOfferSdp = null
         pendingRemoteIceCandidates.clear()
         runCatching { webRtcClient?.close() }

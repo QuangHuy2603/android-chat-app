@@ -143,6 +143,7 @@ class GroupCallViewModel(
             }
 
             CallSignalTypes.OFFER -> {
+                if (current.localUserId == null || current.phase != GroupCallPhase.JOINED) return // An incoming offer is not user consent to capture media.
                 val activeCallId = current.callId ?: callId
                 controller.join(activeCallId, fromUserId)
                 syncState()
@@ -226,6 +227,7 @@ class GroupCallViewModel(
         peerId: Long,
         isVideo: Boolean
     ): WebRtcCallClient? {
+        if (!hasCallPermissions(context,if(isVideo) CallMedia.VIDEO else CallMedia.AUDIO)) return null
         peerClients[peerId]?.let { return it }
 
         val client = runCatching {

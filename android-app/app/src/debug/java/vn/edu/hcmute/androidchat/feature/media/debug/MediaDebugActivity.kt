@@ -13,7 +13,6 @@ import vn.edu.hcmute.androidchat.feature.media.data.AndroidMediaSource
 import vn.edu.hcmute.androidchat.feature.media.data.StreamMediaRepository
 import vn.edu.hcmute.androidchat.feature.media.ui.MediaPickerScreen
 import vn.edu.hcmute.androidchat.feature.media.viewmodel.MediaViewModel
-import vn.edu.hcmute.androidchat.ui.theme.AndroidChatTheme
 
 /** Debug-only host for exercising the SAF picker without changing the app's CHAT navigation. */
 class MediaDebugActivity : ComponentActivity() {
@@ -37,7 +36,7 @@ class MediaDebugActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            AndroidChatTheme {
+            DebugAppTheme {
                 MediaPickerScreen(
                     viewModel = mediaViewModel,
                     modifier = Modifier.fillMaxSize()
