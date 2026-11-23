@@ -1,5 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.groups.ui
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -150,7 +151,7 @@ fun CreateGroupScreen(
                         .padding(bottom = 10.dp)
                 ) {
                     Text(
-                        text = uiState.errorMessage,
+                        text = if (uiState.outcomeUncertain) stringResource(R.string.group_outcome_uncertain) else uiState.errorMessage,
                         color = ChatStitchTokens.AlertRed,
                         fontSize = 13.sp,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -165,7 +166,7 @@ fun CreateGroupScreen(
             ) {
                 if (uiState.isSubmitting) {
                     CircularProgressIndicator(
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onPrimary,
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(18.dp)
                     )

@@ -110,6 +110,7 @@ interface ChatRepository {
     ): GroupOpResult<PinnedMessageDto>
     suspend fun unpinMessage(userId: Long, conversationId: Long, messageId: Long): GroupOpResult<Unit>
     suspend fun listMessages(userId: Long, conversationId: Long, cursor: Long? = null, limit: Int = 30): CursorPage<MessageDto>?
+    suspend fun directPeerUserId(conversationId: Long, userId: Long): Long?
     suspend fun saveMessage(senderId: Long, payload: MessageSendPayload, nowIso: String): SaveMessageResult
     suspend fun activeMemberIds(conversationId: Long): Set<Long>
     suspend fun peerUserIdsFor(userId: Long): Set<Long>
@@ -275,6 +276,28 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                     nextCursor = nextCursor,
                     hasMore = hasMore
                 )
+            }
+        }
+
+    override suspend fun directPeerUserId(conversationId: Long, userId: Long): Long? =
+        withContext(Dispatchers.IO) {
+            dataSource.connection.use { conn ->
+                val sql = """
+                    SELECT peer.user_id
+                    FROM conversations c
+                    JOIN conversation_members caller
+                      ON caller.conversation_id = c.id AND caller.user_id = ? AND caller.status = 'ACTIVE'
+                    JOIN conversation_members peer
+                      ON peer.conversation_id = c.id AND peer.status = 'ACTIVE' AND peer.user_id <> ?
+                    WHERE c.id = ? AND c.type = 'DIRECT'
+                    LIMIT 1
+                """.trimIndent()
+                conn.prepareStatement(sql).use { stmt ->
+                    stmt.setLong(1, userId)
+                    stmt.setLong(2, userId)
+                    stmt.setLong(3, conversationId)
+                    stmt.executeQuery().use { rs -> if (rs.next()) rs.getLong(1) else null }
+                }
             }
         }
 
@@ -1250,7 +1273,17 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
     ): List<ConversationSummaryDto> {
         ensureSchema(conn)
         val sql = """
-            SELECT c.id, c.type, c.name, c.avatar_url, cm.is_pinned, c.updated_at,
+            SELECT c.id, c.type,
+                   CASE WHEN c.type = 'DIRECT' THEN (
+                       SELECT u.display_name
+                       FROM conversation_members peer
+                       JOIN users u ON u.id = peer.user_id AND u.status = 'ACTIVE'
+                       WHERE peer.conversation_id = c.id AND peer.status = 'ACTIVE'
+                         AND peer.user_id <> cm.user_id
+                       ORDER BY peer.user_id
+                       LIMIT 1
+                   ) ELSE c.name END AS name,
+                   c.avatar_url, cm.is_pinned, c.updated_at,
                    CASE WHEN c.type = 'DIRECT' THEN (
                        SELECT cm2.user_id
                        FROM conversation_members cm2
@@ -1526,10 +1559,11 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
         val placeholders = ids.joinToString(",") { "?" }
         val sql = """
             SELECT mr.message_id,
-                   BOOL_OR(mr.read_at IS NOT NULL) AS any_read,
+                   BOOL_OR(mr.read_at IS NOT NULL AND COALESCE((recipient.privacy_settings->>'readReceipts')::boolean,true)) AS any_read,
                    BOOL_OR(mr.delivered_at IS NOT NULL) AS any_delivered
             FROM message_receipts mr
             JOIN messages m ON m.id = mr.message_id
+            JOIN users recipient ON recipient.id=mr.recipient_id
             WHERE mr.message_id IN ($placeholders)
               AND mr.recipient_id <> m.sender_id
             GROUP BY mr.message_id
@@ -1718,6 +1752,14 @@ class InMemoryChatRepository : ChatRepository {
             nextCursor = nextCursor,
             hasMore = hasMore
         )
+    }
+
+    override suspend fun directPeerUserId(conversationId: Long, userId: Long): Long? {
+        val conversation = conversations[conversationId] ?: return null
+        if (conversation.type != "DIRECT") return null
+        val members = membersByConversation[conversationId] ?: return null
+        if (userId !in members) return null
+        return members.firstOrNull { it != userId }
     }
 
     override suspend fun saveMessage(

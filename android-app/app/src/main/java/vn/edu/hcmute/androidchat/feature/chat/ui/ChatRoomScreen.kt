@@ -1,5 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.chat.ui
 
+import androidx.compose.material3.MaterialTheme
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -91,6 +92,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -176,7 +178,11 @@ fun ChatRoomScreen(
     onVoiceCallClick: () -> Unit = {},
     onVideoCallClick: () -> Unit = {},
     onGroupMembersClick: () -> Unit = {},
-    onWallpaperClick: () -> Unit = {}
+    onWallpaperClick: () -> Unit = {},
+    onPeerProfileClick: (() -> Unit)? = null,
+    onConversationInfoClick: () -> Unit = {},
+    openSearchOnEntry:Boolean=false,
+    onSearchEntryConsumed:()->Unit={}
 ) {
     val context = LocalContext.current
     @Suppress("DEPRECATION")
@@ -189,11 +195,12 @@ fun ChatRoomScreen(
     )
 
     var showSearchBar by rememberSaveable(uiState.conversationId) { mutableStateOf(false) }
+    LaunchedEffect(openSearchOnEntry) {if(openSearchOnEntry){showSearchBar=true;onSearchEntryConsumed()}}
     var selectedActionMessage by remember { mutableStateOf<MessageUiModel?>(null) }
     var forwardingMessage by remember { mutableStateOf<MessageUiModel?>(null) }
     var showAttachmentSheet by remember { mutableStateOf(false) }
 
-    val roomBackgroundColor = wallpaperColorArgb?.let { Color(it) } ?: ChatStitchTokens.ChatSurfaceBackground
+    val roomBackgroundColor = ChatStitchTokens.wallpaperBackground(wallpaperColorArgb)
 
     LaunchedEffect(uiState.errorMessage) {
         val err = uiState.errorMessage
@@ -220,114 +227,15 @@ fun ChatRoomScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = ChatStitchTokens.CardWhite
-                    ),
-                    navigationIcon = {
-                        IconButton(onClick = onBackClick) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.chat_back),
-                                tint = ChatStitchTokens.TextPrimary
-                            )
-                        }
-                    },
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(contentAlignment = Alignment.BottomEnd) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(ChatStitchTokens.SoftBlueContainer),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = uiState.conversationTitle.firstOrNull()?.uppercase() ?: "?",
-                                        color = ChatStitchTokens.BrandBlue,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                if (!uiState.isGroup && uiState.isPeerOnline) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(10.dp)
-                                            .clip(CircleShape)
-                                            .background(ChatStitchTokens.OnlineGreen)
-                                            .border(1.5.dp, ChatStitchTokens.CardWhite, CircleShape)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = uiState.conversationTitle,
-                                    color = ChatStitchTokens.TextPrimary,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 16.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                val subtitleInfo = roomSubtitleInfo(uiState)
-                                Text(
-                                    text = subtitleInfo.first,
-                                    color = subtitleInfo.second,
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = onVoiceCallClick) {
-                            Icon(
-                                imageVector = Icons.Filled.Call,
-                                contentDescription = "Gọi thoại",
-                                tint = ChatStitchTokens.BrandBlue
-                            )
-                        }
-                        IconButton(onClick = onVideoCallClick) {
-                            Icon(
-                                imageVector = Icons.Filled.Videocam,
-                                contentDescription = "Gọi video",
-                                tint = ChatStitchTokens.BrandBlue
-                            )
-                        }
-                        if (uiState.isGroup) {
-                            IconButton(onClick = onGroupMembersClick) {
-                                Icon(
-                                    imageVector = Icons.Filled.Group,
-                                    contentDescription = "Thành viên nhóm",
-                                    tint = ChatStitchTokens.BrandBlue
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = {
-                                if (showSearchBar) {
-                                    showSearchBar = false
-                                    onClearSearch()
-                                } else {
-                                    showSearchBar = true
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Search,
-                                contentDescription = "Tìm kiếm tin nhắn",
-                                tint = ChatStitchTokens.TextPrimary
-                            )
-                        }
-                        IconButton(onClick = onWallpaperClick) {
-                            Icon(
-                                imageVector = Icons.Filled.Wallpaper,
-                                contentDescription = "Hình nền chat",
-                                tint = ChatStitchTokens.TextPrimary
-                            )
-                        }
-                    }
+                // Group title and menu deliberately share the exact existing group destination callback.
+                val infoAction = if(uiState.isGroup) onGroupMembersClick else onConversationInfoClick
+                ChatRoomTopBar(
+                    title=uiState.conversationTitle,
+                    isGroup=uiState.isGroup,
+                    onBack=onBackClick,
+                    onVoice=onVoiceCallClick,
+                    onVideo=onVideoCallClick,
+                    onInfo=infoAction
                 )
 
                 if (showSearchBar) {
@@ -374,7 +282,7 @@ fun ChatRoomScreen(
                     if (!voiceStatusMessage.isNullOrBlank()) {
                         Text(
                             text = voiceStatusMessage,
-                            color = Color(0xFFB3261E),
+                            color = MaterialTheme.colorScheme.error,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                         )
@@ -449,7 +357,7 @@ fun ChatRoomScreen(
                                 placeholder = { Text(stringResource(R.string.chat_input_hint)) },
                                 shape = RoundedCornerShape(24.dp),
                                 maxLines = 4,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).testTag("chat_composer")
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Button(
@@ -494,7 +402,7 @@ fun ChatRoomScreen(
                 val yesterdayLabel = stringResource(R.string.chat_date_yesterday)
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().testTag("chat_messages"),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -727,7 +635,7 @@ private fun InRoomSearchBar(
                     placeholder = { Text("Tìm trong cuộc trò chuyện…") },
                     singleLine = true,
                     shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).testTag("in_room_search")
                 )
                 IconButton(onClick = onCloseClick) {
                     Icon(
@@ -1077,12 +985,12 @@ private fun MessageBubble(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Forward,
                                 contentDescription = null,
-                                tint = if (isMine) Color.White.copy(alpha = 0.85f) else ChatStitchTokens.TextMuted,
+                                tint = if (isMine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else ChatStitchTokens.TextMuted,
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
                                 text = "Đã chuyển tiếp",
-                                color = if (isMine) Color.White.copy(alpha = 0.85f) else ChatStitchTokens.TextMuted,
+                                color = if (isMine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else ChatStitchTokens.TextMuted,
                                 fontSize = 11.sp,
                                 fontStyle = FontStyle.Italic
                             )
@@ -1096,7 +1004,7 @@ private fun MessageBubble(
                             else -> ChatMessageFormatter.sanitizePreview(replyTargetMessage.content)
                         }
                         Surface(
-                            color = if (isMine) Color.White.copy(alpha = 0.16f) else ChatStitchTokens.SoftBlueContainer,
+                            color = if (isMine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f) else ChatStitchTokens.SoftBlueContainer,
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1112,14 +1020,14 @@ private fun MessageBubble(
                                         .width(3.dp)
                                         .height(24.dp)
                                         .background(
-                                            if (isMine) Color.White else ChatStitchTokens.BrandBlue,
+                                            if (isMine) MaterialTheme.colorScheme.onPrimary else ChatStitchTokens.BrandBlue,
                                             RoundedCornerShape(2.dp)
                                         )
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = quotedPreview,
-                                    color = if (isMine) Color.White.copy(alpha = 0.92f) else ChatStitchTokens.TextPrimary,
+                                    color = if (isMine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.92f) else ChatStitchTokens.TextPrimary,
                                     fontSize = 12.sp,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -1147,7 +1055,7 @@ private fun MessageBubble(
                     ) {
                         val timeColor = when {
                             isSticker -> ChatStitchTokens.TextMuted
-                            isMine -> Color.White.copy(alpha = 0.8f)
+                            isMine -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
                             else -> ChatStitchTokens.TextMuted
                         }
                         Text(
@@ -1167,7 +1075,7 @@ private fun MessageBubble(
                             Text(
                                 text = statusLabel(message.deliveryStatus),
                                 color = if (message.deliveryStatus == MessageDeliveryStatus.FAILED) {
-                                    if (isSticker) ChatStitchTokens.AlertRed else Color(0xFFFFDAD6)
+                                    if (isSticker) ChatStitchTokens.AlertRed else MaterialTheme.colorScheme.onPrimary
                                 } else {
                                     timeColor
                                 },
@@ -1252,8 +1160,8 @@ private fun MessageTypeBody(
     onOpenLocationClick: (() -> Unit)?,
     mediaPreviewLoader: (@Composable (Long, Modifier) -> Unit)?
 ) {
-    val contentColor = if (isMine) Color.White else ChatStitchTokens.TextPrimary
-    val secondaryColor = if (isMine) Color.White.copy(alpha = 0.85f) else ChatStitchTokens.TextSecondary
+    val contentColor = if (isMine) MaterialTheme.colorScheme.onPrimary else ChatStitchTokens.TextPrimary
+    val secondaryColor = if (isMine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else ChatStitchTokens.TextSecondary
     val meta = remember(message.metadataJson) { parseMetadataObject(message.metadataJson) }
 
     when (message.type) {
@@ -1290,14 +1198,14 @@ private fun MessageTypeBody(
                             contentDescription = stringResource(
                                 if (isPlayingVoice) R.string.chat_voice_pause else R.string.chat_voice_play
                             ),
-                            tint = if (isMine) Color.White else ChatStitchTokens.BrandBlue
+                            tint = if (isMine) MaterialTheme.colorScheme.onPrimary else ChatStitchTokens.BrandBlue
                         )
                     }
                 } else {
                     Icon(
                         imageVector = Icons.Filled.Mic,
                         contentDescription = null,
-                        tint = if (isMine) Color.White else ChatStitchTokens.BrandBlue,
+                        tint = if (isMine) MaterialTheme.colorScheme.onPrimary else ChatStitchTokens.BrandBlue,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -1311,9 +1219,9 @@ private fun MessageTypeBody(
                         Spacer(modifier = Modifier.height(6.dp))
                         LinearProgressIndicator(
                             progress = { playbackProgress },
-                            color = if (isMine) Color.White else ChatStitchTokens.BrandBlue,
+                            color = if (isMine) MaterialTheme.colorScheme.onPrimary else ChatStitchTokens.BrandBlue,
                             trackColor = if (isMine) {
-                                Color.White.copy(alpha = 0.3f)
+                                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.3f)
                             } else {
                                 ChatStitchTokens.SoftBlueContainer
                             },
@@ -1448,7 +1356,7 @@ private fun AttachmentCard(
     onClick: (() -> Unit)?
 ) {
     Surface(
-        color = if (isMine) Color.White.copy(alpha = 0.16f) else ChatStitchTokens.SoftBlueContainer,
+        color = if (isMine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f) else ChatStitchTokens.SoftBlueContainer,
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -1462,13 +1370,13 @@ private fun AttachmentCard(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (isMine) Color.White else ChatStitchTokens.BrandBlue,
+                tint = if (isMine) MaterialTheme.colorScheme.onPrimary else ChatStitchTokens.BrandBlue,
                 modifier = Modifier.size(28.dp)
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    color = if (isMine) Color.White else ChatStitchTokens.TextPrimary,
+                    color = if (isMine) MaterialTheme.colorScheme.onPrimary else ChatStitchTokens.TextPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -1476,7 +1384,7 @@ private fun AttachmentCard(
                 )
                 Text(
                     text = subtitle,
-                    color = if (isMine) Color.White.copy(alpha = 0.85f) else ChatStitchTokens.TextSecondary,
+                    color = if (isMine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else ChatStitchTokens.TextSecondary,
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1832,7 +1740,7 @@ private fun VoiceComposerBar(
                 Icon(
                     imageVector = Icons.Filled.Mic,
                     contentDescription = null,
-                    tint = Color(0xFFD32F2F)
+                    tint = MaterialTheme.colorScheme.error
                 )
                 Text(
                     text = stringResource(R.string.chat_voice_recording, durationLabel),
@@ -1938,7 +1846,7 @@ private fun VoiceComposerBar(
                 }
                 Text(
                     text = errorText,
-                    color = Color(0xFFB3261E),
+                    color = MaterialTheme.colorScheme.error,
                     fontSize = 13.sp,
                     modifier = Modifier.weight(1f)
                 )
