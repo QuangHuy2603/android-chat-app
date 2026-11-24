@@ -17,12 +17,15 @@ import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.pingPeriod
 import io.ktor.server.websocket.timeout
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.slf4j.event.Level
 import java.sql.SQLException
 import java.time.Instant
 import kotlin.time.Duration.Companion.seconds
 import vn.edu.hcmute.androidchat.backend.auth.AuthRepository
 import vn.edu.hcmute.androidchat.backend.auth.AuthService
+import vn.edu.hcmute.androidchat.backend.auth.PhoneVerificationService
 import vn.edu.hcmute.androidchat.backend.auth.PostgresAuthRepository
 import vn.edu.hcmute.androidchat.backend.auth.installAuthSessionValidation
 import vn.edu.hcmute.androidchat.backend.auth.registerAuthAndUserRoutes
@@ -110,13 +113,14 @@ internal fun Application.module(
     install(WebSockets) {
         pingPeriod = 25.seconds
         timeout = 30.seconds
-        maxFrameSize = Long.MAX_VALUE
+        maxFrameSize = 256L * 1024L
         masking = false
     }
 
     val authService = AuthService(authRepositoryOverride ?: PostgresAuthRepository(dbManager), config)
+    val phoneVerificationService = PhoneVerificationService(authService, config)
     configureJwtAuth(config)
-    if (authRepositoryOverride != null || dbManager.dataSource != null) {
+    if (authRepositoryOverride != null || dbManager.dataSource != null || config.env !in setOf("dev", "test")) {
         installAuthSessionValidation(config, authService)
     }
     val pushTokenRegistry = PushTokenRegistry(dbManager.dataSource)
@@ -132,8 +136,38 @@ internal fun Application.module(
             dispatchOfflinePushEvent(pushNotificationSender, offlineIds, type, payload)
         }
     )
+    val isBlockedBetween: suspend (Long, Long) -> Boolean = { firstUserId, secondUserId ->
+            if (
+                authRepositoryOverride == null && dbManager.dataSource == null &&
+                (config.env == "dev" || config.env == "test")
+            ) {
+                false
+            } else {
+                withContext(Dispatchers.IO) { authService.isBlockedBetween(firstUserId, secondUserId) }
+            }
+        }
+    val usesPrivacyStorage = authRepositoryOverride != null || dbManager.dataSource != null
+    val canMessage: suspend(Long,Long)->Boolean = { sender,target ->
+        !usesPrivacyStorage || withContext(Dispatchers.IO) {authService.privacy.canMessage(sender,target)}
+    }
+    val canCall: suspend(Long,Long)->Boolean = { caller,target ->
+        !usesPrivacyStorage || withContext(Dispatchers.IO) {authService.privacy.canCall(caller,target)}
+    }
+    val sharesReadReceipts: suspend(Long)->Boolean = { owner ->
+        !usesPrivacyStorage || withContext(Dispatchers.IO) {authService.privacy.settings(owner).readReceipts}
+    }
+    val callSignalPolicy=vn.edu.hcmute.androidchat.backend.auth.CallSignalPolicy(dbManager,authService.privacy)
+    val authorizeSignal: suspend(Long,vn.edu.hcmute.androidchat.backend.chat.CallSignalPayload)->Boolean = { actor,signal ->
+        if(!usesPrivacyStorage) true
+        else if(dbManager.dataSource==null && authRepositoryOverride!=null) {
+            // Explicit unit-test seam; live/integration runs always use PostgreSQL.
+            val peer=chatRepository.directPeerUserId(signal.conversationId,actor)
+            peer==null || canCall(actor,peer)
+        } else callSignalPolicy.authorize(actor,signal)
+    }
     configureMediaFoundation(
         config = config,
+        isBlockedBetween = { caller,target -> !canCall(caller,target) },
         pushTokenRegistry = pushTokenRegistry,
         dataSource = dbManager.dataSource,
         isConversationMember = { convId, uid -> uid in chatRepository.activeMemberIds(convId) },
@@ -160,9 +194,9 @@ internal fun Application.module(
             )
         }
 
-        registerChatRoutes(chatRepository, chatSessions)
-        registerChatWebSocketRoutes(chatRepository, chatSessions)
+        registerChatRoutes(chatRepository, chatSessions, {a,b -> usesPrivacyStorage && withContext(Dispatchers.IO) {authService.privacy.blocked(a,b,vn.edu.hcmute.androidchat.backend.auth.BlockChannel.MESSAGES)}}, canMessage)
+        registerChatWebSocketRoutes(chatRepository, chatSessions, {a,b -> usesPrivacyStorage && withContext(Dispatchers.IO) {authService.privacy.blocked(a,b,vn.edu.hcmute.androidchat.backend.auth.BlockChannel.MESSAGES)}}, canMessage, canCall, sharesReadReceipts, authorizeSignal)
         registerGroupRoutes()
-        registerAuthAndUserRoutes(authService)
+        registerAuthAndUserRoutes(authService, phoneVerificationService)
     }
 }

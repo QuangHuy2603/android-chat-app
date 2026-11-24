@@ -40,3 +40,18 @@ dependencies {
     testImplementation(libs.ktor.client.websockets)
     testImplementation(libs.kotlin.test.junit)
 }
+
+// Explicit real-PostgreSQL regression suite; fails if the isolated QA URL is absent.
+val integrationTest = sourceSets.create("integrationTest") {
+    compileClasspath += sourceSets.main.get().output + sourceSets.test.get().compileClasspath
+    runtimeClasspath += output + compileClasspath + sourceSets.test.get().runtimeClasspath
+}
+// Repository integration tests exercise internal AUTH APIs without widening production visibility.
+kotlin.target.compilations.getByName("integrationTest").associateWith(kotlin.target.compilations.getByName("main"))
+tasks.register<Test>("integrationTest") {
+    description = "Runs real PostgreSQL QA repository regressions (QA_DB_URL required)."
+    group = "verification"
+    testClassesDirs = integrationTest.output.classesDirs
+    classpath = integrationTest.runtimeClasspath
+    shouldRunAfter(tasks.test)
+}

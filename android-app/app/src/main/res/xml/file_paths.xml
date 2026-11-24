@@ -2,4 +2,5 @@
 <paths>
     <cache-path name="shared_media" path="media_cache/" />
     <files-path name="app_media" path="media/" />
+    <cache-path name="avatar_capture" path="avatar_capture/" />
 </paths>

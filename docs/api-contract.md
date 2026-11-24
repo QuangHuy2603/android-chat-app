@@ -183,13 +183,15 @@ All times are UTC ISO-8601. Private routes require a valid access JWT and an act
 | `GET /users/search?q=...&cursor=...&limit=30` | → `CursorPage<PublicUser>` | Authenticated. Search display name/username only; query 2–80 chars; limit 1–100; excludes caller. Cursor is opaque URL-safe Base64 of the last returned numeric id. No email or phone in results. |
 | `GET /users/by-phone?phone=+...` | → `PublicUser` | Authenticated. Normalize visual spaces/parentheses/dashes and require E.164. Return the same `404 NOT_FOUND` for an absent or non-discoverable account. |
 
-#### Phone discovery, friends and blocks (AUTH proposal for D11–D19 — pending group review)
+#### Phone discovery, friends and blocks (AUTH routes)
 
-These routes are authenticated and always derive the acting user from the validated JWT `sub`/`sid`; caller-supplied owner IDs are not accepted. `phoneVerifiedAt` is written only by a trusted provider integration. No phone verification route is available until the group selects an OTP provider. Phone-number enrollment remains blocked pending that provider decision; enabling discovery is rejected unless the account has both a phone number and provider-backed verification metadata. Discovery is opt-in and phone numbers are never included in search, friend-request, friends or block-list responses. If either party has blocked the other, phone lookup, user search and friends-list responses hide that pair. Creating a block cancels pending friend requests in either direction; an already accepted friendship remains stored but hidden while the block is active. Only the user who created a block can remove that row.
+These routes are authenticated and always derive the acting user from the validated JWT `sub`/`sid`; caller-supplied owner IDs are not accepted. Production SMS delivery is not configured. A test/development-only OTP adapter is available only when `APP_ENV=dev|test` and `PHONE_VERIFICATION_DEV_ENABLED=true`; it returns a development code in that mode only, expires after five minutes, allows five attempts, and limits requests to three per user per 15 minutes. Production remains unavailable until an SMS provider is configured, and the dev code must never be enabled in production. Phone lookup is limited to 60 requests per authenticated user per minute and returns the same `404 NOT_FOUND` for absent and non-discoverable accounts. Phone numbers never appear in search, friend-request, friends or block-list responses. If either party has blocked the other, phone lookup, user search and friends-list responses hide that pair. Creating a block cancels pending friend requests in either direction; an already accepted friendship remains stored but hidden while the block is active. Only the user who created a block can remove that row.
 
 | Method & Path | Request / response | Access and behavior |
 |---|---|---|
 | `GET /users/me/phone-discovery` | → `{ "phoneVerified": boolean, "discoverable": boolean }` | Authenticated; returns only the caller's verification state and discovery preference. |
+| `POST /users/me/phone-verification` | `{ "phone": "+..." }` → `{ "verificationSent": true, "developmentCode"?: "000000" }` | Authenticated; development code appears only in explicit dev/test mode. Production returns `503 PHONE_VERIFICATION_UNAVAILABLE` until an SMS provider is configured. |
+| `POST /users/me/phone-verification/verify` | `{ "phone": "+...", "code": "000000" }` → phone-discovery settings | Authenticated; successful verification stores the normalized unique phone, marks it verified, and leaves discovery OFF. |
 | `PATCH /users/me/phone-discovery` | `{ "discoverable": boolean }` → same settings object | Authenticated; only the caller's preference changes. Enabling requires `normalizedPhone` and non-null `phoneVerifiedAt`; otherwise return `409 CONFLICT`. Disabling is always allowed. |
 | `POST /friend-requests` | `{ "targetUserId": number }` → `FriendRequest` (`201`) | Authenticated. Reject self-target, missing users, existing friendship, or any pending request for the same unordered pair. A pending reverse-direction request must be accepted by its recipient instead. |
 | `GET /friend-requests?direction=incoming\|outgoing` | → `{ "items": [FriendRequest] }` | Authenticated; lists requests addressed to or created by the caller. The nested profiles use `PublicUser` without email or phone. |
@@ -201,7 +203,7 @@ These routes are authenticated and always derive the acting user from the valida
 | `POST /users/{targetUserId}/block` | → `204 No Content` | Authenticated; creates an idempotent caller-owned block. Reject self-block and missing users. Cancels pending friend requests for the pair. |
 | `DELETE /users/{targetUserId}/block` | → `204 No Content` | Authenticated; removes only the caller's block. A missing block is idempotent; a missing user returns `404`. |
 
-`FriendRequest` is `{ "id": string, "sender": PublicUser, "recipient": PublicUser, "status": "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELED", "createdAt": ISO-8601, "respondedAt": ISO-8601 | null }`. Public request IDs are decimal strings so clients do not lose 64-bit precision. Invalid bodies/directions return `400 VALIDATION_ERROR`; duplicate or already-friends requests return `409 CONFLICT`; a request between blocked users returns `403 BLOCKED`. Request ownership is enforced in SQL predicates; friend acceptance stores both state changes atomically. `V003__auth_phone_discovery_and_friends.sql` and `V004__auth_user_blocks.sql` follow V001/V002 without editing earlier migrations. **CHAT integration is required before claiming message/WebSocket delivery enforcement; this AUTH proposal does not itself block chat events.**
+`FriendRequest` is `{ "id": string, "sender": PublicUser, "recipient": PublicUser, "status": "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELED", "createdAt": ISO-8601, "respondedAt": ISO-8601 | null }`. Public request IDs are decimal strings so clients do not lose 64-bit precision. Invalid bodies/directions return `400 VALIDATION_ERROR`; duplicate or already-friends requests return `409 CONFLICT`; a request between blocked users returns `403 BLOCKED`. Request ownership is enforced in SQL predicates; friend acceptance stores both state changes atomically. `V003__auth_phone_discovery_and_friends.sql` and `V004__auth_user_blocks.sql` follow V001/V002 without editing earlier migrations. CHAT checks active blocks before direct conversation creation, forwarding, and WebSocket message persistence; group messages remain allowed.
 
 `AuthTokenResponse` contains `user`, `sessionId`, `accessToken`, `accessTokenExpiresAt`, `refreshToken`, `refreshTokenExpiresAt`, and `tokenType: "Bearer"`. Passwords, access tokens and refresh tokens are never persisted in Android preferences as plaintext. Validation errors use `400 VALIDATION_ERROR`; duplicate accounts use `409 CONFLICT`; unavailable PostgreSQL uses `503 SERVICE_UNAVAILABLE`.
 
@@ -373,3 +375,79 @@ Cập nhật trạng thái đã nhận (`DELIVERED`) hoặc đã đọc (`READ`)
 1. Khi gửi tin lúc offline/mạng yếu: client lưu tin tạm vào Room với `clientMessageId` và trạng thái `SENDING` / `PENDING`.
 2. Khi kết nối WebSocket lại: client gửi lại các tin chưa nhận `message.ack` giữ nguyên `clientMessageId`; server trả `message.ack` (`ACCEPTED` hoặc `DUPLICATE`).
 3. Đồng thời client gọi `GET /conversations/{id}/messages?cursor=...` để kéo bù các tin nhắn bị lỡ trong khoảng thời gian mất kết nối và hợp nhất theo `id` / `clientMessageId`.
+
+
+### Conversation summary title — DEV-04
+
+Trong API conversation summary, `name` của DIRECT được resolve từ `display_name` của peer ACTIVE theo viewer đang đăng nhập và active membership. GROUP tiếp tục trả tên nhóm. Không đổi schema lưu trữ: `conversations.name` của DIRECT vẫn có thể NULL. Khi peer không còn ACTIVE/không tồn tại, API `name` NULL và client dùng fallback cũ `Chat #id`. Không thêm trường bắt buộc hoặc đổi kiểu DTO; việc resolve chỉ áp dụng trên các conversation viewer có quyền liệt kê.
+
+
+### Android Login/Register UX (16/11/2026)
+
+Backend POST /auth/register giữ nguyên response để tương thích. Android đăng ký không cài session vào AUTH store và không phát authenticated state: revoke riêng session response theo best effort, hiện thành công, chuyển về Login, prefill email và xóa password. Chỉ thao tác Sign in tường minh mới gọi login và lưu session. Nếu cleanup logout mất mạng sau khi account đã tạo, client vẫn không lưu credentials đăng ký; không báo thất bại đăng ký để tránh duplicate retry. Server session chưa revoke khi đó vẫn chịu expiry/server policy; không thêm bypass hoặc endpoint mới.
+
+
+## UI-04 — Additive friendship removal and search integration
+
+`DELETE /friends/{targetUserId}` requires an active authenticated session. Actor is taken only from JWT; a positive peer ID distinct from actor is required. Removes only the canonical actor-peer row in friend_relationships atomically. Returns 204 on removal, 400 for invalid/self target, 401 without valid auth, 404 when this actor-peer relationship does not exist. It cannot delete a pair belonging to two other users. No block is added and no conversation, messages or media are deleted. The other side sees removal on next GET /friends (Android refreshes on entry/resume).
+
+Existing `/users/search` remains public name/username search with active/block filters and literal wildcard escaping. Unified Android search routes valid normalized phone queries through existing `/users/by-phone`, preserving verified/discoverable/block/rate-limit rules and public DTO redaction. No schema change or new search endpoint.
+
+
+## UI-07 — Call history read API
+
+Authenticated GET `/calls/history?limit=30&cursor=...&missed=false` returns participant-scoped `items`, `nextCursor`, `hasMore`, `missedSupported=false`. Limit1..100; cursor is opaque keyset over last-update timestamp/call ID. GET `/calls/history/{callId}` uses the same participant scope and returns404 outside that scope. Records expose callId/media/mode/state/direction/updatedAt and nullable displayName/username/avatarUrl only. Group metadata requires current active membership; inactive peer metadata is omitted. No phone/email/participant-list fields. The current state machine does not record MISSED or reliable duration/start timestamps: missed=true returns empty/unsupported; ENDED/DECLINED are never reclassified. Existing call signaling endpoints/schema are unchanged.
+
+UI-07 scope note: these read endpoints do not persist existing WebSocket `call.signal` events. The current WS handler relays signals without recording call_sessions; integrating that write path remains OPEN and must not be claimed as call-history E2E.
+
+
+### UI-11 call authorization clarification (2026-11-17)
+
+Existing `call.signal` payload/event shape is unchanged. Sender must be an active member of an existing conversation. An explicit target must be another active member, never the sender; invalid/missing conversation membership returns `FORBIDDEN`. Direct conversation signals between blocked peers return `BLOCKED`; existing group conversation policy is preserved. Android uses `callId` as the call frame `requestId` to correlate signaling rejection with the active call. ACCEPT/ANSWER acknowledge negotiation, not WebRTC media connectivity.
+
+Existing REST direct call invite and accepted answer also consult the shared direct block policy and reject blocked interaction with HTTP403. End/decline cleanup remains available. No call-session schema/history deletion or new endpoint is introduced. Android Contacts continues to use existing direct authorization context plus WebSocket/WebRTC flow; legacy REST call registry and WebSocket call signaling remain separate lifecycle paths, so relayed WebSocket signals must not be described as persisted REST call-session history.
+
+
+## UI-14 additive personal information contract
+
+Authenticated `GET /users/me/personal-information`, `PATCH /users/me/personal-information`, and `GET /users/{userId}/personal-information` return seven named objects: `livingPlace`, `hometown`, `birthDate`, `relationshipStatus`, `gender`, `workplace`, `occupation`. Each object contains nullable `value` and `visibility` (`PUBLIC`, `FRIENDS`, `ONLY_ME`, default `ONLY_ME`). PATCH replaces the entire seven-field form atomically. Missing fields reset to empty/private. An empty value clears a field. Dates use ISO YYYY-MM-DD, 1900 through today; relationship values are SINGLE/IN_RELATIONSHIP/MARRIED/OTHER, gender MALE/FEMALE/OTHER, or null. Text is trimmed and limited to 160 printable characters.
+
+Owner identity comes exclusively from validated JWT/session. Hidden field values are null, and hidden visibility is reset to ONLY_ME. Pending invitations do not grant FRIENDS access. Current block rules deny the non-owner request. Search/token/other existing PublicUser responses never include these fields. Responses use Cache-Control: no-store. Existing profile PATCH remains unchanged. V007 adds users.personal_information JSONB; apply V007 before deploying the new backend. Production deployment requires a separately approved backup/migration rollout.
+
+
+## UI-15 read-only peer profile
+
+`GET /users/{userId}/profile` requires an active authenticated session. Response is `{user: PublicUser, personalInformation: PersonalInformation}`; identity does not include email/normalizedPhone. Uses the UI-14 field-level authorization and current block/friendship policies. Inactive/missing or blocked targets are unavailable. `Cache-Control: no-store`. No mutation endpoint or schema change is introduced; existing contracts remain unchanged.
+
+
+## UI17 — profile fields, avatar history and communication privacy (2026-11-22)
+
+All new endpoints below require the existing JWT **and active session**. Profile/privacy/history responses are account scoped. Old full personal-information PATCH remains for compatibility; the Android editor uses `PATCH /users/me/personal-information/{field}` with `{value,visibility}` and atomically updates only that JSON field. Fields: livingPlace, hometown, birthDate (ISO local date), relationshipStatus, gender, workplace, occupation. Visibility: PUBLIC / FRIENDS / ONLY_ME; unset defaults ONLY_ME. Null value removes that field after Save.
+
+- `GET /users/me/privacy`: readReceipts (boolean), messages (FRIENDS/EVERYONE), calls (FRIENDS/CONTACTS/EVERYONE), qrRequests/commonGroupRequests/contactCardRequests (booleans).
+- `PATCH /users/me/privacy`: merge only provided non-null supported preferences; invalid enum/body => 400. Defaults retain existing behavior: receipts ON, messages/calls EVERYONE, sources ON.
+- `GET /users/me/blocks/{messages|calls}`: `{items:[public user...]}` owned channel list.
+- `POST|DELETE /users/{targetUserId}/block/{messages|calls}`: 204; changes only selected channel. Legacy global block sets both flags. Existing global rows migrate to both true. A call-only block preserves friends/search/profile/messaging; message blocks retain the previous profile/discovery protections. Generic `/users/blocked` represents message blocks; call blocks use the typed list.
+- `GET /users/me/avatar-history`: `{items:[avatar URL...]}`, newest first, maximum 50; no other-user history route. POST avatar records successful official uploads atomically with profile update. PATCH me avatarUrl may select only an owner-uploaded existing file or owner history URL. A failed upload/profile write cleans up its new file.
+- `POST /users/resolve-profile`: `{payload:"androidchat://profile/<positive user ID>"}` resolves active, unblocked profile; returns `{user,source,discoveryToken}`. QR contains only stable ID, never session credentials. Null proof means profile may be viewed but this source cannot issue a friend request. Receiver must explicitly request friendship.
+- `POST /users/me/contact-card`: creates an owner-signed, expiring contact-card payload. Resolver verifies card signature/audience/expiry. This is separate from the public QR payload.
+- `GET /users/{targetUserId}/common-group-proof`: verifies current active common-group membership and source preference; returns verified discovery result.
+- Search/by-phone public-user DTOs add optional `discoveryToken`; friend-request POST accepts optional `source` and `discoveryToken`. Server-issued proof binds viewer, target, source and expiry; current source rules are rechecked when creating a request. A self-declared source is insufficient. Legacy no-proof requests work only while all new source switches remain enabled. Existing pending requests are not silently deleted when a source preference changes.
+
+Messages: current recipient policy and message blocks apply to direct creation, new WS sends in existing direct conversations and forwards. Existing history is retained. Group message authorization is unchanged.
+
+Read receipts: save internal READ/unread markers normally, but suppress peer disclosure when the reader turns receipts off. Evaluate the **saved** status, including DELIVERED replays after a stored READ. Sender history derives public READ only from recipients currently sharing receipts; internal markers remain intact.
+
+Calls: current callee policy is checked for REST invite/accept and direct WS negotiation. CONTACTS means friendship or a prior valid, nondeleted direct message **sent by the callee** to the caller. Caller spam does not create this permission. A group-call API cannot use a DIRECT conversation to bypass policy.
+
+The shipped Android client is WS-first: valid DIRECT INVITE with a UUID call ID and AUDIO/VIDEO initializes a durable call session, then caller/callee roles, conversation binding and current policy authorize OFFER/ACCEPT/ANSWER/ICE_CANDIDATE. ACCEPT/DECLINE/END update durable state. Cleanup signals carry no arbitrary SDP payload. Ended/forged/unbound sessions cannot negotiate. REST-created calls use the same durable state; registry reads PostgreSQL instead of stale cached state. The existing `group-<conversation ID>` mesh signaling contract remains limited to real GROUP conversations and active members. Actual audio/video quality is a separate real-device QA gate.
+
+
+## UI19 — Current-password verification (implemented)
+
+`POST /auth/verify-password` requires the existing Bearer JWT and an active server-managed session. JSON body: `{"password":"<current account password>"}`. Identity comes only from JWT; no target user/email parameter. Uses the existing BCrypt hash/encoder and does not create a login session, modify password policy, profile or conversation data.
+
+- 200: `{"verified":true}` or `{"verified":false}`. Wrong password is false (not a session-expiry 401). `Cache-Control: no-store`.
+- 401: no valid active JWT/session. 400: malformed request. 429: more than five checks per owner within five minutes (in-process limiter; resets on server restart).
+- Clients must keep password ephemeral and never log/store it. Production uses the existing HTTPS transport policy.
+- Android consumes this for enabling device-local hidden conversation. OFF requires no password. This is a local display preference, not server-side access control or encryption.
