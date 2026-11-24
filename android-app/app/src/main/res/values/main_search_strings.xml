@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_new_action">New action</string>
+    <string name="calls_filter_history">Filter call history</string>
+    <string name="calls_close_filter">Close call history filter</string>
+    <string name="ui09_friend_requests">Friend requests</string>
+</resources>
