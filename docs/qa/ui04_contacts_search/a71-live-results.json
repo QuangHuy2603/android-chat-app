@@ -1,0 +1,13 @@
+{
+  "demo01_search_demo10_logout_demo02": "PASS",
+  "demo02_logout_demo01": "PASS",
+  "backgroundForeground": "PASS",
+  "globalNameUsernamePhoneSearch": "PASS",
+  "fixtureDirectOpenRepeatBack": "PASS",
+  "fixtureUnfriendCancelConfirm": "PASS",
+  "directId": 45,
+  "originalSessionActive": true,
+  "originalCredentialsRestored": true,
+  "languageRestored": true,
+  "themeRestored": true
+}

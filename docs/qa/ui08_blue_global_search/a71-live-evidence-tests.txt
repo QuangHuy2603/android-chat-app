@@ -1,0 +1,38 @@
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=
+vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest:
+INSTRUMENTATION_STATUS: test=bothEntriesRealResultsRecentsBackFiltersAndAccountBoundary
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=bothEntriesRealResultsRecentsBackFiltersAndAccountBoundary
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.ThemeRootDeviceTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=
+vn.edu.hcmute.androidchat.ThemeRootDeviceTest:
+INSTRUMENTATION_STATUS: test=liveSwitchAndRecreatedRootRetainPreferenceAndSession
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.ThemeRootDeviceTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=liveSwitchAndRecreatedRootRetainPreferenceAndSession
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 75,453
+
+OK (2 tests)
+
+
+INSTRUMENTATION_CODE: -1

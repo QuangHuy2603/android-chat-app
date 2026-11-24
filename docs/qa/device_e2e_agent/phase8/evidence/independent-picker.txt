@@ -1,0 +1,16 @@
+11-16 21:40:49.605 10318 15747 E AndroidRuntime: Process: com.google.android.documentsui, PID: 10318
+11-16 21:40:49.605 10318 15747 E AndroidRuntime: Caused by: java.lang.SecurityException: Permission Denial: opening provider com.android.externalstorage.ExternalStorageProvider from ProcessRecord{b454702 10318:com.google.android.documentsui/u0a76} (pid=10318, uid=10076) requires that you obtain access using ACTION_OPEN_DOCUMENT or related APIs
+11-16 21:40:49.605 10318 15747 E AndroidRuntime: 	at com.android.documentsui.roots.ProvidersCache.loadRootsForAuthority(ProvidersCache.java:330)
+11-16 21:40:49.605 10318 15747 E AndroidRuntime: 	at com.android.documentsui.roots.ProvidersCache.access$1400(ProvidersCache.java:81)
+11-16 21:40:49.605 10318 15747 E AndroidRuntime: 	at com.android.documentsui.roots.ProvidersCache$UpdateTask.handleDocumentsProvider(ProvidersCache.java:573)
+11-16 21:40:49.605 10318 15747 E AndroidRuntime: 	at com.android.documentsui.roots.ProvidersCache$UpdateTask.doInBackground(ProvidersCache.java:529)
+11-16 21:40:49.605 10318 15747 E AndroidRuntime: 	at com.android.documentsui.roots.ProvidersCache$UpdateTask.doInBackground(ProvidersCache.java:488)
+11-16 22:13:25.659 14048 14048 I Phase8QA: Independent caller=vn.edu.hcmute.androidchat.test action=android.intent.action.OPEN_DOCUMENT mime=*/* categories={android.intent.category.OPENABLE}
+11-16 22:13:25.862 26628 27888 E AndroidRuntime: Process: com.google.android.documentsui, PID: 26628
+11-16 22:13:25.862 26628 27888 E AndroidRuntime: Caused by: java.lang.SecurityException: Permission Denial: opening provider com.android.externalstorage.ExternalStorageProvider from ProcessRecord{115835b 26628:com.google.android.documentsui/u0a76} (pid=26628, uid=10076) requires that you obtain access using ACTION_OPEN_DOCUMENT or related APIs
+11-16 22:13:25.862 26628 27888 E AndroidRuntime: 	at com.android.documentsui.roots.ProvidersCache.loadRootsForAuthority(ProvidersCache.java:330)
+11-16 22:13:25.862 26628 27888 E AndroidRuntime: 	at com.android.documentsui.roots.ProvidersCache.access$1400(ProvidersCache.java:81)
+11-16 22:13:25.862 26628 27888 E AndroidRuntime: 	at com.android.documentsui.roots.ProvidersCache$UpdateTask.handleDocumentsProvider(ProvidersCache.java:573)
+11-16 22:13:25.862 26628 27888 E AndroidRuntime: 	at com.android.documentsui.roots.ProvidersCache$UpdateTask.doInBackground(ProvidersCache.java:529)
+11-16 22:13:25.862 26628 27888 E AndroidRuntime: 	at com.android.documentsui.roots.ProvidersCache$UpdateTask.doInBackground(ProvidersCache.java:488)
+11-16 22:13:25.911 14048 14048 I Phase8QA: Independent picker result=0 uriReturned=false

@@ -1,0 +1,10 @@
+
+vn.edu.hcmute.androidchat.ThemeConsistencyDeviceTest:.
+vn.edu.hcmute.androidchat.ThemeRootDeviceTest:.
+vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest:....
+
+Time: 44,973
+
+OK (6 tests)
+
+

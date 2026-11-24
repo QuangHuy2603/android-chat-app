@@ -1,0 +1,34 @@
+[
+  {
+    "file": "direct_topbar_three_icons.png",
+    "sha256": "9bb537c16987da85c5928c3d7352e81e38660a26f14bf580bb4f96fbeb9350e0"
+  },
+  {
+    "file": "direct_conversation_info.png",
+    "sha256": "9170f5ab188374fa52118c7cc45589bee0f5befcbbf0bd0cb49a72db67ab801d"
+  },
+  {
+    "file": "group_topbar_three_icons.png",
+    "sha256": "b42f9bcd7df495c94884e63557584cf2e2afa5302073783aeaa8d64ea1d0fe8a"
+  },
+  {
+    "file": "group_info_top.png",
+    "sha256": "e998f343b138d8c3ea7b3250164a6f33c6d2b5abd036d4b54aee486d002a52b8"
+  },
+  {
+    "file": "group_info_media.png",
+    "sha256": "e998f343b138d8c3ea7b3250164a6f33c6d2b5abd036d4b54aee486d002a52b8"
+  },
+  {
+    "file": "group_info_bottom.png",
+    "sha256": "d5fee8186a001a6dcedd1c514841ad39238334c52734597dba40025a02ffe517"
+  },
+  {
+    "file": "group_members_from_info.png",
+    "sha256": "25b7e981a681b8f2e946c9daf3e9ff092fe2f5ced42e8664d190a86a95a07b30"
+  },
+  {
+    "file": "group_info_dark.png",
+    "sha256": "411881c7996aa80bb097e10c65380e9787fb57755b7a1f75a33ac77bd0cf0b92"
+  }
+]

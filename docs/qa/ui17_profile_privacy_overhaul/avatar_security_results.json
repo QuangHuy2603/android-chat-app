@@ -1,0 +1,16 @@
+[
+  {
+    "test": "Owner-only history and cross-owner avatar URL rejection",
+    "result": "PASS"
+  },
+  {
+    "test": "Non-image upload",
+    "result": "PASS",
+    "status": 400
+  },
+  {
+    "test": "Oversize avatar",
+    "result": "PASS",
+    "status": 413
+  }
+]

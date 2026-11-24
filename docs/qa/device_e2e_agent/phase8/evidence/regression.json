@@ -1,0 +1,25 @@
+{
+  "related_media_unit_suites": [
+    {
+      "name": "vn.edu.hcmute.androidchat.feature.media.batch.BatchMediaViewModelTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "vn.edu.hcmute.androidchat.feature.media.MediaFoundationTest",
+      "tests": "11",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  ],
+  "lint": {
+    "Warning": 59,
+    "Hint": 2
+  },
+  "test_apk_build": "PASS",
+  "production_source_changed": false,
+  "backend_regression": "NOT RERUN: no backend or production source changes in Phase 8"
+}

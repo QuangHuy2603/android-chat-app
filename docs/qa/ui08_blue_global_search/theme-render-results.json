@@ -1,0 +1,422 @@
+[
+  {
+    "screen": "chat_list_light",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "direct_chat_light",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "attachment_sheet_light",
+    "dark": false,
+    "medianLuma": 0.6616439215686275,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "message_menu_light",
+    "dark": false,
+    "medianLuma": 0.6616439215686275,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "group_chat_light",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "create_group_light",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "group_members_light",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "group_add_sheet_light",
+    "dark": false,
+    "medianLuma": 0.6616439215686275,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "group_member_menu_light",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "group_leave_dialog_light",
+    "dark": false,
+    "medianLuma": 0.3907725490196078,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "contacts_light",
+    "dark": false,
+    "medianLuma": 0.8451239215686274,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "profile_light",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "logout_dialog_light",
+    "dark": false,
+    "medianLuma": 0.3907725490196078,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "settings_light",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "wallpaper_room_light",
+    "dark": false,
+    "medianLuma": 0.9384705882352942,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "media_light",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "batch_light",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "sticker_light",
+    "dark": false,
+    "medianLuma": 0.9611192156862745,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "location_light",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "wallpaper_light",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "voice_light",
+    "dark": false,
+    "medianLuma": 0.9999999999999999,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "call_light",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "group_call_light",
+    "dark": false,
+    "medianLuma": 0.9233396078431372,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "call_permission_light",
+    "dark": false,
+    "medianLuma": 0.9999999999999999,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "chat_list_light_font13",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "direct_chat_light_font13",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "contacts_light_font13",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "profile_light_font13",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "media_light_font13",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "call_light_font13",
+    "dark": false,
+    "medianLuma": 0.9748188235294116,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "chat_list_dark",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "direct_chat_dark",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "attachment_sheet_dark",
+    "dark": true,
+    "medianLuma": 0.06786666666666666,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "message_menu_dark",
+    "dark": true,
+    "medianLuma": 0.14161019607843137,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "group_chat_dark",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "create_group_dark",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "group_members_dark",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "group_add_sheet_dark",
+    "dark": true,
+    "medianLuma": 0.09702117647058824,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "group_member_menu_dark",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "group_leave_dialog_dark",
+    "dark": true,
+    "medianLuma": 0.04066745098039215,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "contacts_dark",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "profile_dark",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "logout_dialog_dark",
+    "dark": true,
+    "medianLuma": 0.04066745098039215,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "settings_dark",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "wallpaper_room_dark",
+    "dark": true,
+    "medianLuma": 0.20320235294117647,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "media_dark",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "batch_dark",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "sticker_dark",
+    "dark": true,
+    "medianLuma": 0.14161019607843137,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "location_dark",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "wallpaper_dark",
+    "dark": true,
+    "medianLuma": 0.14161019607843137,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "voice_dark",
+    "dark": true,
+    "medianLuma": 0.16010117647058825,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "call_dark",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "group_call_dark",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "call_permission_dark",
+    "dark": true,
+    "medianLuma": 0.16010117647058825,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "chat_list_dark_font13",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "direct_chat_dark_font13",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "contacts_dark_font13",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "profile_dark_font13",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "media_dark_font13",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  },
+  {
+    "screen": "call_dark_font13",
+    "dark": true,
+    "medianLuma": 0.10124156862745097,
+    "result": "DEVICE_RENDER_PASS",
+    "evidenceType": "production composables with synthetic UI state"
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "source": "Real MainActivity Samsung A71, saved QA demo01 profile, no demo profile mutation",
+  "sha256": {
+    "profile_v1_dark.png": "b7a2b2bc7d42537471ed32fba47530f760c2f2ea2a07123f8204517bf2e9fae0",
+    "profile_v1_light.png": "80970d30d58216648ae156944879798736ae4c934e9776ea26e634c39b802193",
+    "profile_v1_personal_info.png": "51a94a580c6ef5af90f4831bc8248abb8d3c020bc719d42b83a27f8cdeee7ecf",
+    "profile_v1_top.png": "80970d30d58216648ae156944879798736ae4c934e9776ea26e634c39b802193",
+    "profile_v1_work.png": "1eb734419956bab3b6518f517199a0b8cb85f245d413999c73dc11020725d1a7",
+    "settings_from_gear.png": "c17fce1a6f46c7dd3742dec18469569eb1b13c0085a9834968db4edd569f52f9"
+  }
+}

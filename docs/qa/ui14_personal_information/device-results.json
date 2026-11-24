@@ -1,0 +1,6 @@
+{
+  "result": "PASS",
+  "fixtureUserId": 111,
+  "postgresAfterAndroidSave": "PASS",
+  "sevenFieldsNonEmpty": "PASS"
+}

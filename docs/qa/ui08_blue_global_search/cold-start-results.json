@@ -1,0 +1,32 @@
+{
+  "original": "LIGHT",
+  "restored": "LIGHT",
+  "probes": [
+    {
+      "probe": "set_light",
+      "expected": "LIGHT",
+      "PASS": true
+    },
+    {
+      "probe": "verify_light_after_force_stop",
+      "expected": "LIGHT",
+      "PASS": true
+    },
+    {
+      "probe": "set_dark",
+      "expected": "DARK",
+      "PASS": true
+    },
+    {
+      "probe": "verify_dark_after_force_stop",
+      "expected": "DARK",
+      "PASS": true
+    },
+    {
+      "probe": "restore_original",
+      "expected": "LIGHT",
+      "PASS": true
+    }
+  ],
+  "systemSettingsChanged": false
+}

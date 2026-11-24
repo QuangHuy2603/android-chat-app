@@ -1,0 +1,15 @@
+id|bigint
+email|character varying
+username|character varying
+display_name|character varying
+password_hash|character varying
+normalized_phone|character varying
+phone_discoverable|boolean
+avatar_url|text
+bio|character varying
+privacy_settings|jsonb
+status|character varying
+created_at|timestamp with time zone
+updated_at|timestamp with time zone
+phone_verified_at|timestamp with time zone
+last_seen_at|timestamp with time zone

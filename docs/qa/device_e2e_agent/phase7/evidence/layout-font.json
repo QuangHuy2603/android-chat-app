@@ -1,0 +1,15 @@
+{
+  "checks": [
+    {
+      "font_scale": "1.0",
+      "peer_title_present": true,
+      "send_semantics_present": true
+    },
+    {
+      "font_scale": "1.3",
+      "peer_title_present": true,
+      "send_semantics_present": true
+    }
+  ],
+  "restored_font": "0.8"
+}

@@ -1,0 +1,8 @@
+
+vn.edu.hcmute.androidchat.Phase7LongMessageDeviceTest:.
+
+Time: 7,157
+
+OK (1 test)
+
+

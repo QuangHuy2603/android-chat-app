@@ -1,0 +1,1 @@
+Active version: versionName=16 Active requests MANAGE_DOCUMENTS: True Active install grant MANAGE_DOCUMENTS: False Factory grant MANAGE_DOCUMENTS: True

@@ -1,0 +1,11 @@
+{
+  "source": "Real A71 MainActivity, UI11 synthetic accounts; no media call started",
+  "sha256": {
+    "contacts_call_icons.png": "25a609979c8985acb6e248e6fff4d4c6cc5e95e22034f99ffca54c63a66720c5",
+    "contacts_dark.png": "e5d14271dee6bf2a6413d8107f079dcb0140754657ee1b29f94da40a15767af5",
+    "contacts_light.png": "25a609979c8985acb6e248e6fff4d4c6cc5e95e22034f99ffca54c63a66720c5",
+    "contacts_long_press.png": "385f2a40bc006d4dfcea764401d00fd537aafc6a6f3aa0825b3a66fb178bafc5",
+    "contacts_swipe_left.png": "932e70c5ba82bbc77a929f59dbe4f4bad20db951559142457916209b95ce567c",
+    "three_tab_footer.png": "25a609979c8985acb6e248e6fff4d4c6cc5e95e22034f99ffca54c63a66720c5"
+  }
+}

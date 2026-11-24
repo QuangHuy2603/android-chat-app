@@ -1,0 +1,42 @@
+{
+  "androidApkSha256": "2388dfb0f175d0ebbb82ba924dde1dfb845bdb8076426e497256083a08318c1c",
+  "installedApkMatches": true,
+  "testResults": {
+    "android": {
+      "tests": 199,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "backend": {
+      "tests": 80,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "postgres": {
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "lint": {
+    "Warning": 82,
+    "Hint": 4
+  },
+  "a71Tests": 10,
+  "a71Failures": 0,
+  "originalSessionAndThemeRestoredByTestFinally": true,
+  "qaPorts": [
+    18080,
+    55484
+  ],
+  "newBackendEndpoint": "POST /auth/verify-password",
+  "mediaUiVerified": [
+    "PNG",
+    "TXT",
+    "PDF"
+  ],
+  "screenshots": 15
+}

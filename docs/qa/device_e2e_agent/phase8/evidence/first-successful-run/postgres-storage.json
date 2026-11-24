@@ -1,0 +1,86 @@
+[
+  {
+    "id": 720956455191336344,
+    "owner_id": 11,
+    "conversation_id": 6,
+    "file_name": "QA7_test_image.jpg",
+    "mime_type": "image/jpeg",
+    "byte_size": 46268,
+    "upload_state": "READY",
+    "storage_key": "5f91941e-612d-4e77-87f9-ae52f22ff808.blob",
+    "message_id": 78,
+    "sender_id": 11,
+    "type": "IMAGE",
+    "media_ref": 720956455191336344,
+    "metadata": {
+      "byteSize": 46268,
+      "fileName": "QA7_test_image.jpg",
+      "mimeType": "image/jpeg"
+    },
+    "storageSha256": "8328633c972393c60d67fce2b7c1bae28e63b65c841cd816bc6a651d74207d0f",
+    "verified": true
+  },
+  {
+    "id": 8157360657791475098,
+    "owner_id": 11,
+    "conversation_id": 6,
+    "file_name": "QA7_test_image.png",
+    "mime_type": "image/png",
+    "byte_size": 12604,
+    "upload_state": "READY",
+    "storage_key": "6648e469-91bc-4c4e-887b-8b3dabeaba3f.blob",
+    "message_id": 79,
+    "sender_id": 11,
+    "type": "IMAGE",
+    "media_ref": 8157360657791475098,
+    "metadata": {
+      "byteSize": 12604,
+      "fileName": "QA7_test_image.png",
+      "mimeType": "image/png"
+    },
+    "storageSha256": "778c7d83f5394484b3f656d2dac657f756d68927f0500d298527d44361c1a36c",
+    "verified": true
+  },
+  {
+    "id": 6945601154610943758,
+    "owner_id": 11,
+    "conversation_id": 6,
+    "file_name": "QA7_test_document.pdf",
+    "mime_type": "application/pdf",
+    "byte_size": 704,
+    "upload_state": "READY",
+    "storage_key": "f8071f11-3b63-4119-8d6f-2541ce68350d.blob",
+    "message_id": 80,
+    "sender_id": 11,
+    "type": "FILE",
+    "media_ref": 6945601154610943758,
+    "metadata": {
+      "byteSize": 704,
+      "fileName": "QA7_test_document.pdf",
+      "mimeType": "application/pdf"
+    },
+    "storageSha256": "c976275f0082bf974caae862f67f204cd48ffb256dfb38435f0de2141cc0b563",
+    "verified": true
+  },
+  {
+    "id": 6188573126415958599,
+    "owner_id": 11,
+    "conversation_id": 6,
+    "file_name": "QA7_test_document.txt",
+    "mime_type": "text/plain",
+    "byte_size": 2220,
+    "upload_state": "READY",
+    "storage_key": "966ed80a-5262-4bbf-b6d6-5fdf58a0af40.blob",
+    "message_id": 81,
+    "sender_id": 11,
+    "type": "FILE",
+    "media_ref": 6188573126415958599,
+    "metadata": {
+      "byteSize": 2220,
+      "fileName": "QA7_test_document.txt",
+      "mimeType": "text/plain"
+    },
+    "storageSha256": "df36a3859b43db7d4ffe1c9acaf32deb3ffd26f162bdb6e716c445c39f2802df",
+    "verified": true
+  }
+]

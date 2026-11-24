@@ -1,0 +1,18 @@
+{
+  "ownerProfilesDemo01Demo02": "PASS",
+  "profileSettingsPrivacyBack": "PASS",
+  "unsubmittedDraftDiscard": "PASS",
+  "landscapeWorkAndFixedChrome": "PASS",
+  "lightDark": "PASS",
+  "chatContactsSearchPreserved": "PASS",
+  "nonDemoFixtureSaveAndHomeRecreate": "PASS",
+  "fixtureUserId": 71,
+  "fixtureAvatarDeferredSave": "PASS",
+  "fixtureBioSave": "PASS",
+  "fixtureAvatarUrl": "/users/avatars/avatar-71-1795012232818.png",
+  "fixtureSavedDisplayName": "UI13 QA saved 230912",
+  "fixtureSavedBio": "UI13 QA saved bio\nSecond line 230912",
+  "fixtureAvatarSha256": "778c7d83f5394484b3f656d2dac657f756d68927f0500d298527d44361c1a36c",
+  "originalSessionRestored": true,
+  "themeLanguageRestored": true
+}

@@ -1,0 +1,13 @@
+{
+  "beforeRestart": {
+    "/users/me": "052e67b80293402c16ed1120dbce9e017f3af3c82a01155a6bd12b1dbc1ce034",
+    "/users/me/privacy": "956fa568801687835b0a48ca6b3cbe796a2e09ff92287ffe6993a4e97ccd8b9e",
+    "/users/me/personal-information": "39b805aabae22b1ccb79e5549b7948e0eee54a2c5204379c094a7fccd0ec96d0",
+    "/users/me/avatar-history": "5a22cecbad89ddd8e1ba3a2b015926e23ce15122713e271b23c49cec8d3d07f4",
+    "/users/me/blocks/messages": "eeb85c2675888473ec64b7580aa0c76c6fd6b2bd51828870286ef202ad89dae2",
+    "/users/me/blocks/calls": "a9326586047c2a981d5bdeac59f55178703013be33ec8be4e22cb244d3a10b6b"
+  },
+  "freshLoginReadback": "PASS",
+  "afterRestart": "PASS",
+  "matchingEndpoints": 6
+}

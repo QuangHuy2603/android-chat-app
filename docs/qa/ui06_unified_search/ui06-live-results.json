@@ -1,0 +1,12 @@
+{
+  "existingConversationResult": "PASS",
+  "livePhoneLookup": "PASS",
+  "bothEntriesImeBackFilter": "PASS",
+  "resultsAndExplicitRecentOrdering": "PASS",
+  "existingDirectId": 57,
+  "liveAccountHistoryIsolation": "PASS",
+  "ownHistoryAfterRelogin": "PASS",
+  "originalSessionActive": true,
+  "themeAndLanguageRestored": true,
+  "originalRecentKeysRestored": true
+}

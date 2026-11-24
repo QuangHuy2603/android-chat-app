@@ -1,0 +1,96 @@
+call_sessions
+conversation_members
+conversations
+device_push_tokens
+friend_relationships
+friend_requests
+media_objects
+message_hidden
+message_reactions
+message_receipts
+messages
+pinned_messages
+sessions
+user_blocks
+users
+call_sessions_pkey
+conversation_members_pkey
+conversations_direct_pair_key_key
+conversations_pkey
+device_push_tokens_pkey
+friend_relationships_pkey
+friend_requests_pkey
+idx_call_sessions_conversation_id
+idx_friend_relationships_high_user
+idx_friend_requests_incoming
+idx_friend_requests_outgoing
+idx_media_objects_conversation_id
+idx_media_objects_owner_id
+idx_message_hidden_user_id
+idx_messages_conversation_id_id
+idx_sessions_user_active
+idx_user_blocks_blocked_user
+idx_users_active_search
+media_objects_pkey
+message_hidden_pkey
+message_reactions_pkey
+message_receipts_pkey
+messages_pkey
+messages_sender_id_client_message_id_key
+pinned_messages_pkey
+sessions_pkey
+sessions_refresh_token_hash_key
+uq_friend_requests_pending_pair
+uq_users_email
+uq_users_normalized_phone
+uq_users_username
+user_blocks_pkey
+users_pkey
+conversations|conversations_direct_pair_key_key|UNIQUE (direct_pair_key)
+conversations|conversations_pkey|PRIMARY KEY (id)
+conversations|conversations_type_check|CHECK (((type)::text = ANY ((ARRAY['DIRECT'::character varying, 'GROUP'::character varying])::text[])))
+conversation_members|conversation_members_conversation_id_fkey|FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+conversation_members|conversation_members_pkey|PRIMARY KEY (conversation_id, user_id)
+conversation_members|conversation_members_role_check|CHECK (((role)::text = ANY ((ARRAY['OWNER'::character varying, 'ADMIN'::character varying, 'MEMBER'::character varying])::text[])))
+conversation_members|conversation_members_status_check|CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'LEFT'::character varying, 'REMOVED'::character varying])::text[])))
+messages|messages_conversation_id_fkey|FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+messages|messages_forwarded_from_id_fkey|FOREIGN KEY (forwarded_from_id) REFERENCES messages(id) ON DELETE SET NULL
+messages|messages_pkey|PRIMARY KEY (id)
+messages|messages_reply_to_id_fkey|FOREIGN KEY (reply_to_id) REFERENCES messages(id) ON DELETE SET NULL
+messages|messages_sender_id_client_message_id_key|UNIQUE (sender_id, client_message_id)
+message_receipts|message_receipts_message_id_fkey|FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE
+message_receipts|message_receipts_pkey|PRIMARY KEY (message_id, recipient_id)
+message_reactions|message_reactions_message_id_fkey|FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE
+message_reactions|message_reactions_pkey|PRIMARY KEY (message_id, user_id, emoji)
+pinned_messages|pinned_messages_conversation_id_fkey|FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+pinned_messages|pinned_messages_message_id_fkey|FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE
+pinned_messages|pinned_messages_pkey|PRIMARY KEY (conversation_id, message_id)
+users|users_email_normalized|CHECK (((email)::text = lower(btrim((email)::text))))
+users|users_phone_e164|CHECK (((normalized_phone IS NULL) OR ((normalized_phone)::text ~ '^\+[1-9][0-9]{7,14}$'::text)))
+users|users_pkey|PRIMARY KEY (id)
+users|users_status_check|CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'SUSPENDED'::character varying, 'DELETED'::character varying])::text[])))
+users|users_username_format|CHECK (((username)::text ~ '^[a-z0-9_]{3,24}$'::text))
+users|users_username_normalized|CHECK (((username)::text = lower((username)::text)))
+sessions|sessions_expiry_order|CHECK ((refresh_token_expires_at >= access_token_expires_at))
+sessions|sessions_pkey|PRIMARY KEY (id)
+sessions|sessions_refresh_token_hash_key|UNIQUE (refresh_token_hash)
+sessions|sessions_revocation_clears_token|CHECK ((((revoked_at IS NULL) AND (refresh_token_hash IS NOT NULL)) OR ((revoked_at IS NOT NULL) AND (refresh_token_hash IS NULL))))
+sessions|sessions_user_id_fkey|FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+friend_requests|friend_requests_distinct_users|CHECK ((sender_user_id <> recipient_user_id))
+friend_requests|friend_requests_pkey|PRIMARY KEY (id)
+friend_requests|friend_requests_recipient_user_id_fkey|FOREIGN KEY (recipient_user_id) REFERENCES users(id) ON DELETE CASCADE
+friend_requests|friend_requests_response_time|CHECK (((((status)::text = 'PENDING'::text) AND (responded_at IS NULL)) OR (((status)::text <> 'PENDING'::text) AND (responded_at IS NOT NULL))))
+friend_requests|friend_requests_sender_user_id_fkey|FOREIGN KEY (sender_user_id) REFERENCES users(id) ON DELETE CASCADE
+friend_requests|friend_requests_status_check|CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'ACCEPTED'::character varying, 'REJECTED'::character varying, 'CANCELED'::character varying])::text[])))
+friend_relationships|friend_relationships_ordered_pair|CHECK ((user_low_id < user_high_id))
+friend_relationships|friend_relationships_pkey|PRIMARY KEY (user_low_id, user_high_id)
+friend_relationships|friend_relationships_user_high_id_fkey|FOREIGN KEY (user_high_id) REFERENCES users(id) ON DELETE CASCADE
+friend_relationships|friend_relationships_user_low_id_fkey|FOREIGN KEY (user_low_id) REFERENCES users(id) ON DELETE CASCADE
+user_blocks|user_blocks_blocked_user_id_fkey|FOREIGN KEY (blocked_user_id) REFERENCES users(id) ON DELETE CASCADE
+user_blocks|user_blocks_blocker_user_id_fkey|FOREIGN KEY (blocker_user_id) REFERENCES users(id) ON DELETE CASCADE
+user_blocks|user_blocks_distinct_users|CHECK ((blocker_user_id <> blocked_user_id))
+user_blocks|user_blocks_pkey|PRIMARY KEY (blocker_user_id, blocked_user_id)
+media_objects|media_objects_pkey|PRIMARY KEY (id)
+device_push_tokens|device_push_tokens_pkey|PRIMARY KEY (user_id, device_id)
+call_sessions|call_sessions_pkey|PRIMARY KEY (call_id)
+message_hidden|message_hidden_pkey|PRIMARY KEY (message_id, user_id)

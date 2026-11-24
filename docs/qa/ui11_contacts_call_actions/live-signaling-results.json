@@ -1,0 +1,20 @@
+{
+  "AUDIO_INVITE_ACCEPT_END": "PASS",
+  "VIDEO_INVITE_ACCEPT_END": "PASS",
+  "SELF_DENIED": "PASS",
+  "MISSING_CONVERSATION_DENIED": "PASS",
+  "OUTSIDER_DENIED": "PASS",
+  "BLOCKED_DENIED": "PASS",
+  "REST_BLOCKED_DENIED": "PASS",
+  "UNBLOCK_SIGNALING": "PASS",
+  "REVOKED_SESSION_DENIED": "PASS",
+  "fixtureUserIds": [
+    83,
+    84,
+    85
+  ],
+  "conversationId": 105,
+  "mediaStarted": false,
+  "deviceUsed": false,
+  "status": "CALL_SIGNALING_PASS"
+}

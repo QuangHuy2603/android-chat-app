@@ -1,0 +1,33 @@
+Reusing configuration cache.
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:processDebugGoogleServices UP-TO-DATE
+> Task :app:generateDebugResources
+> Task :app:processDebugNavigationResources
+> Task :app:packageDebugResources
+> Task :app:parseDebugLocalResources
+> Task :app:generateDebugRFile
+
+> Task :app:compileDebugKotlin
+e: file:///D:/HCMUTE/LapTrinhDiDong/mobile-main/android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/chat/ui/ChatListScreen.kt:576:13 No parameter with name 'onSearchQueryChange' found.
+e: file:///D:/HCMUTE/LapTrinhDiDong/mobile-main/android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/chat/ui/ChatListScreen.kt:578:13 No value passed for parameter 'onSearchClick'.
+
+> Task :app:compileDebugKotlin FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 8s
+8 actionable tasks: 6 executed, 2 up-to-date
+Configuration cache entry reused.

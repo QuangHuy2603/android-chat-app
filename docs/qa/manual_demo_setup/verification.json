@@ -1,0 +1,238 @@
+{
+  "status": "PASS",
+  "newAccountsCreated": 10,
+  "loginPass": 10,
+  "conflicts": [],
+  "accounts": [
+    {
+      "username": "demo01",
+      "email": "demo01@example.invalid",
+      "displayName": "Demo User 01",
+      "userId": 17,
+      "creationStatus": "CREATED",
+      "loginVerification": "PASS",
+      "verifiedAt": "2026-11-16T15:54:02.012121+00:00"
+    },
+    {
+      "username": "demo02",
+      "email": "demo02@example.invalid",
+      "displayName": "Demo User 02",
+      "userId": 18,
+      "creationStatus": "CREATED",
+      "loginVerification": "PASS",
+      "verifiedAt": "2026-11-16T15:54:02.592087+00:00"
+    },
+    {
+      "username": "demo03",
+      "email": "demo03@example.invalid",
+      "displayName": "Demo User 03",
+      "userId": 19,
+      "creationStatus": "CREATED",
+      "loginVerification": "PASS",
+      "verifiedAt": "2026-11-16T15:54:03.144868+00:00"
+    },
+    {
+      "username": "demo04",
+      "email": "demo04@example.invalid",
+      "displayName": "Demo User 04",
+      "userId": 20,
+      "creationStatus": "CREATED",
+      "loginVerification": "PASS",
+      "verifiedAt": "2026-11-16T15:54:03.715357+00:00"
+    },
+    {
+      "username": "demo05",
+      "email": "demo05@example.invalid",
+      "displayName": "Demo User 05",
+      "userId": 21,
+      "creationStatus": "CREATED",
+      "loginVerification": "PASS",
+      "verifiedAt": "2026-11-16T15:54:04.337388+00:00"
+    },
+    {
+      "username": "demo06",
+      "email": "demo06@example.invalid",
+      "displayName": "Demo User 06",
+      "userId": 22,
+      "creationStatus": "CREATED",
+      "loginVerification": "PASS",
+      "verifiedAt": "2026-11-16T15:54:04.862711+00:00"
+    },
+    {
+      "username": "demo07",
+      "email": "demo07@example.invalid",
+      "displayName": "Demo User 07",
+      "userId": 23,
+      "creationStatus": "CREATED",
+      "loginVerification": "PASS",
+      "verifiedAt": "2026-11-16T15:54:05.381951+00:00"
+    },
+    {
+      "username": "demo08",
+      "email": "demo08@example.invalid",
+      "displayName": "Demo User 08",
+      "userId": 24,
+      "creationStatus": "CREATED",
+      "loginVerification": "PASS",
+      "verifiedAt": "2026-11-16T15:54:05.942363+00:00"
+    },
+    {
+      "username": "demo09",
+      "email": "demo09@example.invalid",
+      "displayName": "Demo User 09",
+      "userId": 25,
+      "creationStatus": "CREATED",
+      "loginVerification": "PASS",
+      "verifiedAt": "2026-11-16T15:54:06.488648+00:00"
+    },
+    {
+      "username": "demo10",
+      "email": "demo10@example.invalid",
+      "displayName": "Demo User 10",
+      "userId": 26,
+      "creationStatus": "CREATED",
+      "loginVerification": "PASS",
+      "verifiedAt": "2026-11-16T15:54:07.032003+00:00"
+    }
+  ],
+  "postgresProfiles": [
+    {
+      "id": 17,
+      "username": "demo01",
+      "email": "demo01@example.invalid",
+      "display_name": "Demo User 01",
+      "status": "ACTIVE",
+      "normalized_phone": null,
+      "phone_discoverable": false,
+      "phone_verified_at": null,
+      "bcrypt_hash_present": true
+    },
+    {
+      "id": 18,
+      "username": "demo02",
+      "email": "demo02@example.invalid",
+      "display_name": "Demo User 02",
+      "status": "ACTIVE",
+      "normalized_phone": null,
+      "phone_discoverable": false,
+      "phone_verified_at": null,
+      "bcrypt_hash_present": true
+    },
+    {
+      "id": 19,
+      "username": "demo03",
+      "email": "demo03@example.invalid",
+      "display_name": "Demo User 03",
+      "status": "ACTIVE",
+      "normalized_phone": null,
+      "phone_discoverable": false,
+      "phone_verified_at": null,
+      "bcrypt_hash_present": true
+    },
+    {
+      "id": 20,
+      "username": "demo04",
+      "email": "demo04@example.invalid",
+      "display_name": "Demo User 04",
+      "status": "ACTIVE",
+      "normalized_phone": null,
+      "phone_discoverable": false,
+      "phone_verified_at": null,
+      "bcrypt_hash_present": true
+    },
+    {
+      "id": 21,
+      "username": "demo05",
+      "email": "demo05@example.invalid",
+      "display_name": "Demo User 05",
+      "status": "ACTIVE",
+      "normalized_phone": null,
+      "phone_discoverable": false,
+      "phone_verified_at": null,
+      "bcrypt_hash_present": true
+    },
+    {
+      "id": 22,
+      "username": "demo06",
+      "email": "demo06@example.invalid",
+      "display_name": "Demo User 06",
+      "status": "ACTIVE",
+      "normalized_phone": null,
+      "phone_discoverable": false,
+      "phone_verified_at": null,
+      "bcrypt_hash_present": true
+    },
+    {
+      "id": 23,
+      "username": "demo07",
+      "email": "demo07@example.invalid",
+      "display_name": "Demo User 07",
+      "status": "ACTIVE",
+      "normalized_phone": null,
+      "phone_discoverable": false,
+      "phone_verified_at": null,
+      "bcrypt_hash_present": true
+    },
+    {
+      "id": 24,
+      "username": "demo08",
+      "email": "demo08@example.invalid",
+      "display_name": "Demo User 08",
+      "status": "ACTIVE",
+      "normalized_phone": null,
+      "phone_discoverable": false,
+      "phone_verified_at": null,
+      "bcrypt_hash_present": true
+    },
+    {
+      "id": 25,
+      "username": "demo09",
+      "email": "demo09@example.invalid",
+      "display_name": "Demo User 09",
+      "status": "ACTIVE",
+      "normalized_phone": null,
+      "phone_discoverable": false,
+      "phone_verified_at": null,
+      "bcrypt_hash_present": true
+    },
+    {
+      "id": 26,
+      "username": "demo10",
+      "email": "demo10@example.invalid",
+      "display_name": "Demo User 10",
+      "status": "ACTIVE",
+      "normalized_phone": null,
+      "phone_discoverable": false,
+      "phone_verified_at": null,
+      "bcrypt_hash_present": true
+    }
+  ],
+  "beforeRelatedCounts": {
+    "friend_requests": 10,
+    "friend_relationships": 7,
+    "user_blocks": 0,
+    "conversations": 11,
+    "conversation_members": 27,
+    "messages": 92,
+    "media_objects": 12,
+    "call_sessions": 0
+  },
+  "afterRelatedCounts": {
+    "friend_requests": 10,
+    "friend_relationships": 7,
+    "user_blocks": 0,
+    "conversations": 11,
+    "conversation_members": 27,
+    "messages": 92,
+    "media_objects": 12,
+    "call_sessions": 0
+  },
+  "activeVerificationSessionsRemaining": 0,
+  "health": {
+    "status": "UP",
+    "service": "android-chat-backend",
+    "database": "UP",
+    "timestamp": "2026-11-16T15:54:07.998433500Z"
+  },
+  "credentialsPath": "C:\\Users\\huy\\AppData\\Local\\AndroidChatQA\\manual-demo-accounts\\credentials.json"
+}

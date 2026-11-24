@@ -1,0 +1,25 @@
+{
+  "androidUnit": {
+    "suites": 27,
+    "tests": 169,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 57,
+    "Hint": 2
+  },
+  "apkSha256": "aa04fe2e73a42d06356089dc8e2f57986ca65df7b1c6140500685ba9ba2d1cec",
+  "a71Device": {
+    "distinctTests": 15,
+    "failures": 0,
+    "seconds": 135.755,
+    "liveEvidenceRerunTests": 2,
+    "liveEvidenceRerunFailures": 0,
+    "liveEvidenceRerunSeconds": 75.453,
+    "coldStartProbes": 5,
+    "syntheticGalleryFrames": 60
+  }
+}

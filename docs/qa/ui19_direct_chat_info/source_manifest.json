@@ -1,0 +1,78 @@
+[
+  {
+    "file": "android-app/app/src/main/AndroidManifest.xml",
+    "sha256": "a8b466260f307b70f69eb026a0f79efc797a0782385e138674dff6e3c4511010"
+  },
+  {
+    "file": "android-app/app/src/main/java/vn/edu/hcmute/androidchat/MainActivity.kt",
+    "sha256": "99c2c0b95b1cc7a3ad98b9a6456bc44b59a7a2a24c1b6774638d7507b40ce7f7"
+  },
+  {
+    "file": "android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/chat/data/DirectConversationPreferences.kt",
+    "sha256": "f992ac9e29f364c9cdcfa6483a1c03fa602a3e23ffdab362676b805dc1f7c484"
+  },
+  {
+    "file": "android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/chat/viewmodel/DirectInfoViewModel.kt",
+    "sha256": "4322b55d1de3064d8f781458ef6b3a6d3e1b3930f9b7a59e161a4abfb4761c28"
+  },
+  {
+    "file": "android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/chat/viewmodel/ChatRoomViewModel.kt",
+    "sha256": "fe8dc6e7be7ac2d54e90bece762f6fc9bd1f0d530f2693859e704f2b82cd4e0f"
+  },
+  {
+    "file": "android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/chat/ui/DirectInfoScreen.kt",
+    "sha256": "b83025add3e3ee9551a33f347d95016c857745f4693030672cd10770a774c833"
+  },
+  {
+    "file": "android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/media/wallpaper/WallpaperPreferences.kt",
+    "sha256": "8ae9aebfb607e91cafb07c6d08f4a322fc088bef959360fcf4e0fbb5eea5b64b"
+  },
+  {
+    "file": "android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/media/push/ChatNotificationManager.kt",
+    "sha256": "4e1c74b73ec0454ede978097e4439a823965af560e437d395988d9283c6e7087"
+  },
+  {
+    "file": "android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/media/MediaImagePreviewActivity.kt",
+    "sha256": "e73de31341732b7db2b1887087688daecc618e4a636c70e5f388a645ca567887"
+  },
+  {
+    "file": "android-app/app/src/main/res/values/strings_ui19.xml",
+    "sha256": "e1b5e86d61816babb2a207c38fd7fcdccf8d566fd077e22164a9e7737cf434f0"
+  },
+  {
+    "file": "android-app/app/src/main/res/values-vi/strings_ui19.xml",
+    "sha256": "14b91ffc6c26ad4dec3d489da3de3a45f720b6f327dd1b1079be3587c67ddd94"
+  },
+  {
+    "file": "backend/src/main/kotlin/vn/edu/hcmute/androidchat/backend/auth/AuthService.kt",
+    "sha256": "fe338553265770837099945bdc80eed230e7fd728554ce3324399df6fe4114bb"
+  },
+  {
+    "file": "backend/src/main/kotlin/vn/edu/hcmute/androidchat/backend/auth/AuthRoutes.kt",
+    "sha256": "da4ac2a540e24d0362ac99d30b13248623824ff7f443a7fb60da7f9caa2783d1"
+  },
+  {
+    "file": "backend/src/test/kotlin/vn/edu/hcmute/androidchat/backend/AuthRoutesTest.kt",
+    "sha256": "c23f0cd6445e86e4859116ff4c6e84a92bb73a14971ad24e9f3d75e45925335c"
+  },
+  {
+    "file": "android-app/app/src/test/java/vn/edu/hcmute/androidchat/feature/chat/DirectConversationSettingsTest.kt",
+    "sha256": "a075c6802c3449fcb843bde56691018f1fd0beb92a02c44477879b2e23cfa11a"
+  },
+  {
+    "file": "android-app/app/src/test/java/vn/edu/hcmute/androidchat/feature/chat/DirectInfoViewModelTest.kt",
+    "sha256": "7dfd16b7e32b928d21e6f18ccc230f52289908e1763ca35832b4484db1c3f3ac"
+  },
+  {
+    "file": "android-app/app/src/androidTest/java/vn/edu/hcmute/androidchat/Ui19DirectInfoLiveTest.kt",
+    "sha256": "ba57965f97734dcba0d738412696a94e0d83b2c6bb9139e55619a2b633e3536d"
+  },
+  {
+    "file": "android-app/app/src/androidTest/java/vn/edu/hcmute/androidchat/Ui19DirectInfoRenderTest.kt",
+    "sha256": "477a9b8344a0f0b16d6a5f21479766aa3045d90e7aa11baa85e04cf63cb2ce54"
+  },
+  {
+    "file": "docs/api-contract.md",
+    "sha256": "45268e0b8019cad7098e8ac0522105880c3b30b2ef624885d2f999c4cc0983d1"
+  }
+]

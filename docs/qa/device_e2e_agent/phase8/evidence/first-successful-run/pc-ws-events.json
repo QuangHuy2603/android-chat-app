@@ -1,0 +1,86 @@
+[
+  {
+    "id": 78,
+    "clientMessageId": "ca5e58b1-7108-4aef-a303-86e7033267b3",
+    "conversationId": 6,
+    "senderId": 11,
+    "type": "IMAGE",
+    "content": "QA8-MEDIA-QA7_test_image.jpg",
+    "mediaRef": 720956455191336344,
+    "replyToId": null,
+    "forwardedFromId": null,
+    "metadata": {
+      "fileName": "QA7_test_image.jpg",
+      "mimeType": "image/jpeg",
+      "byteSize": 46268
+    },
+    "createdAt": "2026-11-16T15:16:29.528740Z",
+    "editedAt": null,
+    "deletedAt": null,
+    "reactions": {},
+    "deliveryStatus": "ACCEPTED"
+  },
+  {
+    "id": 79,
+    "clientMessageId": "9f5a1f86-82a6-451c-b851-310c646c85e8",
+    "conversationId": 6,
+    "senderId": 11,
+    "type": "IMAGE",
+    "content": "QA8-MEDIA-QA7_test_image.png",
+    "mediaRef": 8157360657791475098,
+    "replyToId": null,
+    "forwardedFromId": null,
+    "metadata": {
+      "fileName": "QA7_test_image.png",
+      "mimeType": "image/png",
+      "byteSize": 12604
+    },
+    "createdAt": "2026-11-16T15:16:29.694619Z",
+    "editedAt": null,
+    "deletedAt": null,
+    "reactions": {},
+    "deliveryStatus": "ACCEPTED"
+  },
+  {
+    "id": 80,
+    "clientMessageId": "29914da3-3e61-4c3d-aa49-3109d7c6adba",
+    "conversationId": 6,
+    "senderId": 11,
+    "type": "FILE",
+    "content": "QA8-MEDIA-QA7_test_document.pdf",
+    "mediaRef": 6945601154610943758,
+    "replyToId": null,
+    "forwardedFromId": null,
+    "metadata": {
+      "fileName": "QA7_test_document.pdf",
+      "mimeType": "application/pdf",
+      "byteSize": 704
+    },
+    "createdAt": "2026-11-16T15:16:29.802487Z",
+    "editedAt": null,
+    "deletedAt": null,
+    "reactions": {},
+    "deliveryStatus": "ACCEPTED"
+  },
+  {
+    "id": 81,
+    "clientMessageId": "c25519b2-077f-41d4-a126-e20a09c846ef",
+    "conversationId": 6,
+    "senderId": 11,
+    "type": "FILE",
+    "content": "QA8-MEDIA-QA7_test_document.txt",
+    "mediaRef": 6188573126415958599,
+    "replyToId": null,
+    "forwardedFromId": null,
+    "metadata": {
+      "fileName": "QA7_test_document.txt",
+      "mimeType": "text/plain",
+      "byteSize": 2220
+    },
+    "createdAt": "2026-11-16T15:16:29.908799Z",
+    "editedAt": null,
+    "deletedAt": null,
+    "reactions": {},
+    "deliveryStatus": "ACCEPTED"
+  }
+]

@@ -1,0 +1,42 @@
+
+vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest:......
+vn.edu.hcmute.androidchat.Ui05HeaderRenderTest:
+Error in profileFlowUpdatesHeaderAndLongNameEllipsizesInBothThemes(vn.edu.hcmute.androidchat.Ui05HeaderRenderTest):
+java.lang.AssertionError: Failed to assert the following: (Text + EditableText = [Nguyễn Quang Huy Nguyễn Quang Huy Nguyễn Quang Huy Nguyễn Quang Huy Nguyễn Quang Huy Nguyễn Quang Huy])
+Semantics of the node:
+Node #704 at (l=153.0, t=91.0, r=448.0, b=178.0)px, Tag: 'chat_account_header'
+Text = '[QA Header]'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+Has 2 siblings
+Selector used: (TestTag = 'chat_account_header')
+
+	at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:264)
+	at androidx.compose.ui.test.AssertionsKt.assert$default(Assertions.kt:254)
+	at androidx.compose.ui.test.AssertionsKt.assertTextEquals(Assertions.kt:185)
+	at androidx.compose.ui.test.AssertionsKt.assertTextEquals$default(Assertions.kt:181)
+	at vn.edu.hcmute.androidchat.Ui05HeaderRenderTest.profileFlowUpdatesHeaderAndLongNameEllipsizesInBothThemes(Ui05HeaderRenderTest.kt:47)
+
+vn.edu.hcmute.androidchat.Ui05LiveHeaderDeviceTest:.
+vn.edu.hcmute.androidchat.ThemeRootDeviceTest:.
+
+Time: 26,765
+There was 1 failure:
+1) profileFlowUpdatesHeaderAndLongNameEllipsizesInBothThemes(vn.edu.hcmute.androidchat.Ui05HeaderRenderTest)
+java.lang.AssertionError: Failed to assert the following: (Text + EditableText = [Nguyễn Quang Huy Nguyễn Quang Huy Nguyễn Quang Huy Nguyễn Quang Huy Nguyễn Quang Huy Nguyễn Quang Huy])
+Semantics of the node:
+Node #704 at (l=153.0, t=91.0, r=448.0, b=178.0)px, Tag: 'chat_account_header'
+Text = '[QA Header]'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+Has 2 siblings
+Selector used: (TestTag = 'chat_account_header')
+
+	at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:264)
+	at androidx.compose.ui.test.AssertionsKt.assert$default(Assertions.kt:254)
+	at androidx.compose.ui.test.AssertionsKt.assertTextEquals(Assertions.kt:185)
+	at androidx.compose.ui.test.AssertionsKt.assertTextEquals$default(Assertions.kt:181)
+	at vn.edu.hcmute.androidchat.Ui05HeaderRenderTest.profileFlowUpdatesHeaderAndLongNameEllipsizesInBothThemes(Ui05HeaderRenderTest.kt:47)
+
+FAILURES!!!
+Tests run: 9,  Failures: 1
+
+

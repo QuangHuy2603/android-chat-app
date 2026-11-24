@@ -1,0 +1,31 @@
+{
+  "results": {
+    "register_a": "PASS",
+    "register_b": "PASS",
+    "register_c": "PASS",
+    "default_private": "PASS",
+    "save_seven_fields": "PASS",
+    "owner_read_after_save": "PASS",
+    "stranger_filtered": "PASS",
+    "request_created": "PASS",
+    "pending_not_friend": "PASS",
+    "friend_accept": "PASS",
+    "friend_fields_only": "PASS",
+    "unfriend": "PASS",
+    "unfriend_revokes_field": "PASS",
+    "block": "PASS",
+    "block_denies_profile": "PASS",
+    "anonymous_denied": "PASS",
+    "other_profile_write_not_supported": "PASS",
+    "search_no_fields": "PASS",
+    "future_date_rejected": "PASS",
+    "failed_save_atomic": "PASS",
+    "account_isolation": "PASS",
+    "postgres_row_matches": "PASS"
+  },
+  "fixtureUserIds": [
+    95,
+    96,
+    97
+  ]
+}

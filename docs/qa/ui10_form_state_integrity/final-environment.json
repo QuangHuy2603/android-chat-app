@@ -1,0 +1,23 @@
+{
+  "health": {
+    "status": "UP",
+    "service": "android-chat-backend",
+    "database": "UP",
+    "timestamp": "2026-11-17T15:07:10.631389400Z"
+  },
+  "originalSessionActive": true,
+  "themeAndLanguageRestored": true,
+  "themeRoot": {
+    "originalObserved": "LIGHT",
+    "restored": "LIGHT",
+    "languagePreserved": true,
+    "sessionPreserved": true
+  },
+  "recentKeysRestored": true,
+  "privateInputsDeleted": true,
+  "qaDemoDataUnchanged": true,
+  "adbReverse18080": true,
+  "mainActivityOpened": true,
+  "database": "android_chat_qa",
+  "databasePort": 55484
+}

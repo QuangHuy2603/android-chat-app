@@ -1,0 +1,38 @@
+[
+  {
+    "test": "unfriend removes both viewers",
+    "pass": true
+  },
+  {
+    "test": "unfriend is not block",
+    "pass": true
+  },
+  {
+    "test": "direct preserved after unfriend",
+    "pass": true
+  },
+  {
+    "test": "direct preserved after unfriend",
+    "pass": true
+  },
+  {
+    "test": "outsider cannot unfriend another pair",
+    "pass": true
+  },
+  {
+    "test": "username literal underscore matching and public fields",
+    "pass": true
+  },
+  {
+    "test": "undiscoverable phone cannot be found",
+    "pass": true
+  },
+  {
+    "test": "verified discoverable phone searchable without disclosing phone",
+    "pass": true
+  },
+  {
+    "test": "block hides phone and username in both directions",
+    "pass": true
+  }
+]

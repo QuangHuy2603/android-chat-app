@@ -1,0 +1,35 @@
+{
+  "androidUnit": {
+    "tests": 191,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "backend": {
+    "tests": 79,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "postgresIntegration": {
+    "tests": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Warning": 78,
+    "Hint": 3
+  },
+  "lintErrors": 0,
+  "liveApiGroups": 21,
+  "avatarSecurityGroups": 3,
+  "latestDeviceRun": "PASS",
+  "deviceTests": 3,
+  "requiredScreenshots": 15,
+  "independentQrDecode": "PASS",
+  "persistenceAfterBackendRestart": "PASS",
+  "apkSha256": "2c6463c5eadd742c1467307c956af747d62da0021b1a595fdbe056b7e81e92cb",
+  "deviceSeconds": 48.026,
+  "previousAvatarDifferentUrl": "PASS"
+}

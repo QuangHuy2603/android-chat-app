@@ -1,0 +1,14 @@
+{
+  "checked_at": "2026-11-16T21:44:31+07:00",
+  "device": "Samsung Galaxy A71 / API 30",
+  "foreground": "vn.edu.hcmute.androidchat/.MainActivity",
+  "adb_reverse": "tcp:18080 -> tcp:18080",
+  "font_scale": "0.8",
+  "accelerometer_rotation": "0",
+  "user_rotation": "0",
+  "backend": "UP",
+  "database": "UP",
+  "qa_postgres_bind": "127.0.0.1:55484",
+  "documentsui": "factory restored; post-reboot provider SecurityException persists",
+  "media_e2e": "BLOCKED at SAF selection"
+}

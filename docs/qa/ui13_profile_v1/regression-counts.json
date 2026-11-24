@@ -1,0 +1,21 @@
+{
+  "androidUnit": {
+    "tests": 181,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 62,
+    "Hint": 2
+  },
+  "a71": {
+    "uniqueTests": 14,
+    "failures": 0,
+    "seconds": 143.994,
+    "finalProfileRerunTests": 3,
+    "finalProfileRerunSeconds": 27.777
+  },
+  "apkSha256": "6b3241f4fca60c1892cdb9b70a69f6ea485bd3cd3fcdc08961ad852486a6ef82"
+}

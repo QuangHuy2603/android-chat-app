@@ -1,0 +1,14 @@
+{
+  "unit": {
+    "tests": 155,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "suites": 26,
+  "lint": {
+    "Warning": 59,
+    "Hint": 2
+  },
+  "apkSha256": "9b468741a86cf0ce532c04f2f963ee04eb1c6d481cde4e516dcbd0d28a405b97"
+}

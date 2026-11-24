@@ -1,0 +1,4 @@
+
+vn.edu.hcmute.androidchat.ThemeConsistencyDeviceTest:.
+vn.edu.hcmute.androidchat.ThemeRootDeviceTest:INSTRUMENTATION_RESULT: shortMsg=Process crashed.
+INSTRUMENTATION_CODE: 0

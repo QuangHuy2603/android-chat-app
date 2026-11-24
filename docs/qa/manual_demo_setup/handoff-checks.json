@@ -1,0 +1,23 @@
+{
+  "accounts": 10,
+  "uniquePasswords": 10,
+  "loginVerified": 10,
+  "passwordsLeakedIntoSetupFiles": false,
+  "requiredReports": [
+    "DEMO_ACCOUNTS_REPORT.md",
+    "DEMO_ACCOUNTS_VERIFICATION.md",
+    "DEMO_LOGIN_GUIDE.md",
+    "MANUAL_QA_ACCOUNT_ROLES.md",
+    "PC_PEER_SETUP_GUIDE.md"
+  ],
+  "pythonSyntax": "PASS",
+  "pcPeerHelp": "PASS",
+  "pcPeerInteractive": "NOT_RUN per preparation-only scope",
+  "health": {
+    "status": "UP",
+    "service": "android-chat-backend",
+    "database": "UP",
+    "timestamp": "2026-11-16T15:59:50.426752400Z"
+  },
+  "a71Login": "NOT_RUN by request; device not attached at last ADB check"
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "id": 6,
+    "type": "DIRECT",
+    "name": "QA PC Peer",
+    "peerUserId": 9
+  },
+  {
+    "id": 7,
+    "type": "GROUP",
+    "name": "QA6B-Managed-Group",
+    "peerUserId": null
+  }
+]

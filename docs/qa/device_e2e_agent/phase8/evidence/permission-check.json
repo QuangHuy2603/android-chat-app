@@ -1,0 +1,8 @@
+{
+  "com.google.android.documentsui": "-1",
+  "com.android.documentsui": "-1",
+  "com.android.externalstorage": "-1",
+  "android": "-1",
+  "permission_usage": "Permissions:\n  Permission [android.permission.MANAGE_DOCUMENTS] (1fa5d17):\n    sourcePackage=android\n    uid=1000 gids=null type=0 prot=signature|documenter\n    perm=Permission{6c0d504 android.permission.MANAGE_DOCUMENTS}\n",
+  "get_content_resolution": "priority=105 preferredOrder=0 match=0x608000 specificIndex=-1 isDefault=true\ncom.google.android.providers.media.module/com.android.providers.media.photopicker.PhotoPickerGetContentActivity"
+}

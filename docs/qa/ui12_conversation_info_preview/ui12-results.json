@@ -1,0 +1,12 @@
+{
+  "directId": 57,
+  "peerId": 19,
+  "topbarAndPreviewLightDark": "PASS",
+  "previewRowsDisabledNoAction": "PASS",
+  "headerHardwareBackDraftMessages": "PASS",
+  "infoRecreate": "PASS",
+  "logoutToOtherAccountIsolation": "PASS",
+  "callMediaStarted": false,
+  "originalSessionRestored": true,
+  "themeLanguageRestored": true
+}

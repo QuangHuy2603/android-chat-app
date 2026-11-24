@@ -1,0 +1,26 @@
+Calculating task graph as no cached configuration is available for tasks: compileDebugKotlin
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:processDebugGoogleServices UP-TO-DATE
+> Task :app:generateDebugResources
+> Task :app:processDebugNavigationResources
+> Task :app:packageDebugResources
+> Task :app:parseDebugLocalResources
+> Task :app:generateDebugRFile
+
+> Task :app:compileDebugKotlin
+w: file:///D:/HCMUTE/LapTrinhDiDong/mobile-main/android-app/app/src/main/java/vn/edu/hcmute/androidchat/MainActivity.kt:359:38 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///D:/HCMUTE/LapTrinhDiDong/mobile-main/android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/chat/ui/ChatRoomScreen.kt:1399:37 'val Icons.Filled.InsertDriveFile: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.InsertDriveFile.
+w: file:///D:/HCMUTE/LapTrinhDiDong/mobile-main/android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/chat/ui/ChatRoomScreen.kt:1561:41 'val Icons.Filled.Undo: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Undo.
+w: file:///D:/HCMUTE/LapTrinhDiDong/mobile-main/android-app/app/src/main/java/vn/edu/hcmute/androidchat/ui/theme/Theme.kt:97:28 'var statusBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///D:/HCMUTE/LapTrinhDiDong/mobile-main/android-app/app/src/main/java/vn/edu/hcmute/androidchat/ui/theme/Theme.kt:98:28 'var navigationBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///D:/HCMUTE/LapTrinhDiDong/mobile-main/android-app/app/src/main/java/vn/edu/hcmute/androidchat/MainActivity.kt:359:38 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///D:/HCMUTE/LapTrinhDiDong/mobile-main/android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/chat/ui/ChatRoomScreen.kt:1399:37 'val Icons.Filled.InsertDriveFile: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.InsertDriveFile.
+w: file:///D:/HCMUTE/LapTrinhDiDong/mobile-main/android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/chat/ui/ChatRoomScreen.kt:1561:41 'val Icons.Filled.Undo: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Undo.
+w: file:///D:/HCMUTE/LapTrinhDiDong/mobile-main/android-app/app/src/main/java/vn/edu/hcmute/androidchat/ui/theme/Theme.kt:97:28 'var statusBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///D:/HCMUTE/LapTrinhDiDong/mobile-main/android-app/app/src/main/java/vn/edu/hcmute/androidchat/ui/theme/Theme.kt:98:28 'var navigationBarColor: Int' is deprecated. Deprecated in Java.
+
+BUILD SUCCESSFUL in 25s
+8 actionable tasks: 6 executed, 2 up-to-date
+Configuration cache entry stored.

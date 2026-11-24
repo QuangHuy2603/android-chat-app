@@ -1,0 +1,35 @@
+{
+  "profile": {
+    "id": 71,
+    "displayName": "UI10 QA Peer 0",
+    "bio": null,
+    "avatarUrl": "/users/avatars/avatar-71-1794927817227.jpg"
+  },
+  "conversation": {
+    "id": 88,
+    "type": "GROUP",
+    "name": "UI10 QA commit 1794927803",
+    "createdBy": 71
+  },
+  "activeMembers": [
+    {
+      "userId": 71,
+      "role": "OWNER"
+    },
+    {
+      "userId": 72,
+      "role": "MEMBER"
+    },
+    {
+      "userId": 73,
+      "role": "MEMBER"
+    }
+  ],
+  "sameNameGroupCount": 1,
+  "unsubmittedDraftGroups": 0,
+  "database": "android_chat_qa",
+  "port": 55484,
+  "avatarDownloadSha256": "c6e5693e014ac6382d4987c8872d7533e4229e8a8189237f109a35ce328b62a4",
+  "avatarIntegrityPass": true,
+  "status": "PASS"
+}

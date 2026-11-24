@@ -1,0 +1,26 @@
+{
+  "results": [
+    {
+      "test": "PostgreSQL password verification: JWT owner, wrong/correct, no new sessions/profile change",
+      "result": "PASS"
+    },
+    {
+      "test": "UI19_QA_image.png recipient integrity + outsider/unauth denial",
+      "result": "PASS"
+    },
+    {
+      "test": "UI19_QA_notes.txt recipient integrity + outsider/unauth denial",
+      "result": "PASS"
+    },
+    {
+      "test": "UI19_QA_document.pdf recipient integrity + outsider/unauth denial",
+      "result": "PASS"
+    },
+    {
+      "test": "PC recipient sees actual media messages/metadata",
+      "result": "PASS"
+    }
+  ],
+  "qaDatabase": "android_chat_qa:55484",
+  "noProfileChanges": true
+}

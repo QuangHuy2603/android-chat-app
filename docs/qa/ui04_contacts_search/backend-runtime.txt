@@ -1,0 +1,8 @@
+2026-11-17 00:57:13.589 [main] INFO  io.ktor.server.Application - Autoreload is disabled because the development mode is off.
+2026-11-17 00:57:13.648 [main] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-11-17 00:57:13.661 [main] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed.
+2026-11-17 00:57:13.661 [main] INFO  v.e.h.a.b.common.DatabaseManager - PostgreSQL HikariDataSource initialized.
+2026-11-17 00:57:14.181 [main] INFO  io.ktor.server.Application - Application started in 0.788 seconds.
+2026-11-17 00:57:14.350 [DefaultDispatcher-worker-1] INFO  io.ktor.server.Application - Responding at http://127.0.0.1:18080
+2026-11-17 00:57:14.711 [eventLoopGroupProxy-3-5] INFO  ChatWebSocket - WebSocket connected for userId=17
+2026-11-17 00:57:14.772 [eventLoopGroupProxy-3-2] INFO  io.ktor.server.Application - 401 Unauthorized: GET - /conversations in 31ms

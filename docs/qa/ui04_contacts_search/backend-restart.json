@@ -1,0 +1,10 @@
+{
+  "currentQaPid": 28556,
+  "qaPort": 18080,
+  "qaDatabase": "android_chat_qa",
+  "qaDatabasePort": 55484,
+  "mediaStorage": "existing isolated QA storage",
+  "jwtCompatibility": "existing QA token signature verified; key value not recorded",
+  "launcher": "Start-Process -WindowStyle Hidden",
+  "initialHelperChildNoLongerRunning": true
+}

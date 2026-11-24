@@ -1,0 +1,34 @@
+{
+  "health": {
+    "status": "UP",
+    "service": "android-chat-backend",
+    "database": "UP",
+    "timestamp": "2026-11-17T13:07:39.750611600Z"
+  },
+  "adbReverse": "UsbFfs tcp:18080 tcp:18080",
+  "apkInstalledOnA71": true,
+  "appRelaunched": true,
+  "mainTabSceneChecks": 8,
+  "mainSearchPlusBackScroll": "PASS for four tabs in Light/Dark",
+  "originalSessionThemeLanguageRecentRestored": true,
+  "qaDataDigestsUnchanged": true,
+  "screenshotsSha256": {
+    "calls_dark.png": "931280102c16663e3c5831c17305d5af8b15be3690726c710a2ced92b8e89941",
+    "calls_light.png": "bd9afecf782d3bbc3a6d89b2e530b2a6b6ef5592a6b4f2669a6a5893d95fd6c5",
+    "chat_dark.png": "71553011246029c30d74b2a290b4ec310dcf23e4e25eee681f12f60abcab1628",
+    "chat_light.png": "c936c6e8aaddc28f2ec94e064ad813ef0d4adb4ed50300ed6c69b77155498bdf",
+    "cold_start_dark.png": "1bbfd0169946959015f1b9b043ceabaff3e8159cd8d6a8b1ab543a4b2977917a",
+    "cold_start_light.png": "b8257875c0d8d41852ab915d85eb34214d91a773f2956aedcbfd8aecee8f36a7",
+    "contacts_dark.png": "24a5d9b2ebd2e5427f5bac1f6a1e9b5fc341231e17f8b9c83dc6fb1ada10b37c",
+    "contacts_light.png": "37a2721344c78586ff57ccf018957d43912a16fd11383af7e623e207de90db07",
+    "plus_menu.png": "dc367e2b39de1ce32a1a6722555d86945655b970439ed1d2cbee8ebe4eec792d",
+    "plus_menu_dark.png": "3abeed3fde77052f202ddbb21f0d8b76dcfb9734013723b0b29f178bbc3677d1",
+    "profile_dark.png": "86a635b30e4229fee4b9cabe8b40cc90c18da3a7de56ebcbba4a36534ca688dd",
+    "profile_light.png": "e8768a32387c9fe0239a123fa26beadd650cdc21402018aa3fe47b66b06e0778",
+    "search_open.png": "de05b824da7bfaf43b1625282b4b1ce0f975254de61b75edb0c884e813523452",
+    "synthetic_contacts_dark.png": "ba5ea4ef59ac5ad1d88ea7e6bb1b00df16cda82049e789d4015123dcb9b2574b",
+    "synthetic_contacts_light.png": "4a23587c891110309e63e95736ea0915bb2f1ace6b31ff9cfbff3879466b18bf",
+    "synthetic_profile_dark.png": "2587876ca082a74baaf333dbbfd22d3610b9930df11cb9832abb897e6f8b0ddc",
+    "synthetic_profile_light.png": "c60e7d924273079aae11dc9138eebc1b56eb246b67d099dcf866a3bf27199663"
+  }
+}

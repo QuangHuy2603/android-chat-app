@@ -1,0 +1,94 @@
+{
+  "results": [
+    {
+      "test": "Authentication and enum validation",
+      "result": "PASS"
+    },
+    {
+      "test": "Atomic field updates and private-field filtering",
+      "result": "PASS"
+    },
+    {
+      "test": "No-proof, spoofed source, wrong viewer, disabled QR and disabled common-group source denied",
+      "result": "PASS"
+    },
+    {
+      "test": "Stable public QR resolves under authentication with safe payload validation",
+      "result": "PASS"
+    },
+    {
+      "test": "WS existing direct send denied by FRIENDS policy",
+      "result": "PASS"
+    },
+    {
+      "test": "DELIVERED replay cannot disclose a stored READ while receipts are disabled",
+      "result": "PASS"
+    },
+    {
+      "test": "WS READ suppressed for peers and REST history; internal receipt acknowledged",
+      "result": "PASS"
+    },
+    {
+      "test": "WS READ publishes when enabled",
+      "result": "PASS"
+    },
+    {
+      "test": "REST call invite respects FRIENDS",
+      "result": "PASS"
+    },
+    {
+      "test": "Authorized signaling bound to real call",
+      "result": "PASS"
+    },
+    {
+      "test": "Policy change denies answer and existing signaling",
+      "result": "PASS"
+    },
+    {
+      "test": "Ended call cannot signal",
+      "result": "PASS"
+    },
+    {
+      "test": "Forged call identifier cannot signal",
+      "result": "PASS"
+    },
+    {
+      "test": "Shipped Android WS-first INVITE/OFFER/ACCEPT/ANSWER/END protocol persists and enforces roles",
+      "result": "PASS"
+    },
+    {
+      "test": "Call-only block denies calls and preserves message channel",
+      "result": "PASS"
+    },
+    {
+      "test": "Forward cannot bypass message block",
+      "result": "PASS"
+    },
+    {
+      "test": "CONTACTS requires callee-initiated direct history, not caller spam",
+      "result": "PASS"
+    },
+    {
+      "test": "Group-call endpoint cannot bypass privacy with a DIRECT conversation",
+      "result": "PASS"
+    },
+    {
+      "test": "Actual common group issues proof; current disabled policy rejects older proof",
+      "result": "PASS"
+    },
+    {
+      "test": "Signed owner contact card resolves and authorizes actual request; tampering denied",
+      "result": "PASS"
+    },
+    {
+      "test": "Synthetic device fixture ready",
+      "result": "PASS"
+    }
+  ],
+  "passed": 21,
+  "qaUserIds": [
+    138,
+    139,
+    140
+  ]
+}

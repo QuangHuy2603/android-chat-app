@@ -1,0 +1,12 @@
+{
+  "result": "PASS_BEFORE_ORIGINAL_APP_REOPEN",
+  "protectedUsers": 99,
+  "usersHash": "e17230a352fa69403793a0f2ebbbddde",
+  "protectedBlocks": 12,
+  "blocksHash": "10979097b70ac92ddda18b67fdba650b",
+  "legacyBlocksWithLostProtection": 0,
+  "publicTables": 16,
+  "finalUsersHashAfterOriginalAppReopen": "d81ec62de038ac9a4e5cfbb34c25b11c",
+  "presenceNote": "Reopening the restored original session can update users.last_seen_at via the existing ChatRepository presence path. The full users hash matched before reopen; it is not asserted byte-identical afterward. No original user updated_at changed after migration.",
+  "finalBlocksHash": "10979097b70ac92ddda18b67fdba650b"
+}

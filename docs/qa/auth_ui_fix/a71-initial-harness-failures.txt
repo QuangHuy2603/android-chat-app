@@ -1,0 +1,67 @@
+
+vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest:..
+Error in textLinksReplaceModeButtonsAndBackReturnsToLogin(vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest):
+java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRule ran. If setContent is called by the Activity, make sure the Activity is launched after the ComposeTestRule runs
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:106)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNodes$ui_test(SemanticsNodeInteraction.kt:64)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNodes$ui_test$default(SemanticsNodeInteraction.kt:59)
+	at androidx.compose.ui.test.AndroidAssertions_androidKt.checkIsDisplayed(AndroidAssertions.android.kt:29)
+	at androidx.compose.ui.test.AssertionsKt.isDisplayed(Assertions.kt:351)
+	at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:33)
+	at vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest.textLinksReplaceModeButtonsAndBackReturnsToLogin(AuthEntryScreenTest.kt:49)
+.
+vn.edu.hcmute.androidchat.feature.auth.QaAuthRegistrationDeviceTest:
+Error in initializationError(vn.edu.hcmute.androidchat.feature.auth.QaAuthRegistrationDeviceTest):
+java.lang.RuntimeException: Failed loading specified test class 'vn.edu.hcmute.androidchat.feature.auth.QaAuthRegistrationDeviceTest'
+	at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:50)
+	at androidx.test.internal.runner.TestLoader.getRunnersFor(TestLoader.java:64)
+	at androidx.test.internal.runner.TestRequestBuilder.build(TestRequestBuilder.java:842)
+	at androidx.test.runner.AndroidJUnitRunner.buildRequest(AndroidJUnitRunner.java:672)
+	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:453)
+	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2218)
+Caused by: java.lang.ClassNotFoundException: vn.edu.hcmute.androidchat.feature.auth.QaAuthRegistrationDeviceTest
+	at java.lang.Class.classForName(Native Method)
+	at java.lang.Class.forName(Class.java:454)
+	at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:44)
+	... 5 more
+Caused by: java.lang.ClassNotFoundException: Didn't find class "vn.edu.hcmute.androidchat.feature.auth.QaAuthRegistrationDeviceTest" on path: DexPathList[[zip file "/data/app/~~wcMBCDgG5EgYKtuyMPq4hQ==/vn.edu.hcmute.androidchat.test-GT7xCt9DqmqlVM9JD1DQug==/base.apk", zip file "/data/app/~~3TOlXE9DUpLe3vd3BPQz4A==/vn.edu.hcmute.androidchat-_5eNW3Be7FSYO5WqkPQTYg==/base.apk"],nativeLibraryDirectories=[/data/app/~~wcMBCDgG5EgYKtuyMPq4hQ==/vn.edu.hcmute.androidchat.test-GT7xCt9DqmqlVM9JD1DQug==/lib/arm64, /data/app/~~3TOlXE9DUpLe3vd3BPQz4A==/vn.edu.hcmute.androidchat-_5eNW3Be7FSYO5WqkPQTYg==/lib/arm64, /data/app/~~wcMBCDgG5EgYKtuyMPq4hQ==/vn.edu.hcmute.androidchat.test-GT7xCt9DqmqlVM9JD1DQug==/base.apk!/lib/arm64-v8a, /data/app/~~3TOlXE9DUpLe3vd3BPQz4A==/vn.edu.hcmute.androidchat-_5eNW3Be7FSYO5WqkPQTYg==/base.apk!/lib/arm64-v8a, /system/lib64, /system/system_ext/lib64]]
+	at dalvik.system.BaseDexClassLoader.findClass(BaseDexClassLoader.java:207)
+	at java.lang.ClassLoader.loadClass(ClassLoader.java:379)
+	at java.lang.ClassLoader.loadClass(ClassLoader.java:312)
+	... 8 more
+
+
+Time: 8,749
+There were 2 failures:
+1) textLinksReplaceModeButtonsAndBackReturnsToLogin(vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest)
+java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRule ran. If setContent is called by the Activity, make sure the Activity is launched after the ComposeTestRule runs
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:106)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNodes$ui_test(SemanticsNodeInteraction.kt:64)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNodes$ui_test$default(SemanticsNodeInteraction.kt:59)
+	at androidx.compose.ui.test.AndroidAssertions_androidKt.checkIsDisplayed(AndroidAssertions.android.kt:29)
+	at androidx.compose.ui.test.AssertionsKt.isDisplayed(Assertions.kt:351)
+	at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:33)
+	at vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest.textLinksReplaceModeButtonsAndBackReturnsToLogin(AuthEntryScreenTest.kt:49)
+2) initializationError(vn.edu.hcmute.androidchat.feature.auth.QaAuthRegistrationDeviceTest)
+java.lang.RuntimeException: Failed loading specified test class 'vn.edu.hcmute.androidchat.feature.auth.QaAuthRegistrationDeviceTest'
+	at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:50)
+	at androidx.test.internal.runner.TestLoader.getRunnersFor(TestLoader.java:64)
+	at androidx.test.internal.runner.TestRequestBuilder.build(TestRequestBuilder.java:842)
+	at androidx.test.runner.AndroidJUnitRunner.buildRequest(AndroidJUnitRunner.java:672)
+	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:453)
+	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2218)
+Caused by: java.lang.ClassNotFoundException: vn.edu.hcmute.androidchat.feature.auth.QaAuthRegistrationDeviceTest
+	at java.lang.Class.classForName(Native Method)
+	at java.lang.Class.forName(Class.java:454)
+	at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:44)
+	... 5 more
+Caused by: java.lang.ClassNotFoundException: Didn't find class "vn.edu.hcmute.androidchat.feature.auth.QaAuthRegistrationDeviceTest" on path: DexPathList[[zip file "/data/app/~~wcMBCDgG5EgYKtuyMPq4hQ==/vn.edu.hcmute.androidchat.test-GT7xCt9DqmqlVM9JD1DQug==/base.apk", zip file "/data/app/~~3TOlXE9DUpLe3vd3BPQz4A==/vn.edu.hcmute.androidchat-_5eNW3Be7FSYO5WqkPQTYg==/base.apk"],nativeLibraryDirectories=[/data/app/~~wcMBCDgG5EgYKtuyMPq4hQ==/vn.edu.hcmute.androidchat.test-GT7xCt9DqmqlVM9JD1DQug==/lib/arm64, /data/app/~~3TOlXE9DUpLe3vd3BPQz4A==/vn.edu.hcmute.androidchat-_5eNW3Be7FSYO5WqkPQTYg==/lib/arm64, /data/app/~~wcMBCDgG5EgYKtuyMPq4hQ==/vn.edu.hcmute.androidchat.test-GT7xCt9DqmqlVM9JD1DQug==/base.apk!/lib/arm64-v8a, /data/app/~~3TOlXE9DUpLe3vd3BPQz4A==/vn.edu.hcmute.androidchat-_5eNW3Be7FSYO5WqkPQTYg==/base.apk!/lib/arm64-v8a, /system/lib64, /system/system_ext/lib64]]
+	at dalvik.system.BaseDexClassLoader.findClass(BaseDexClassLoader.java:207)
+	at java.lang.ClassLoader.loadClass(ClassLoader.java:379)
+	at java.lang.ClassLoader.loadClass(ClassLoader.java:312)
+	... 8 more
+
+FAILURES!!!
+Tests run: 5,  Failures: 2
+
+
