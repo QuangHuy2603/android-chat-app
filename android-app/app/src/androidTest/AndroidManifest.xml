@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="com.google.android.documentsui" />
+        <package android:name="com.android.documentsui" />
+        <package android:name="com.android.externalstorage" />
+        <package android:name="android" />
+    </queries>
+    <application>
+        <provider
+            android:name="vn.edu.hcmute.androidchat.qa.Phase8FixtureProvider"
+            android:authorities="vn.edu.hcmute.androidchat.test.phase8.fixtures"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <activity
+            android:name="vn.edu.hcmute.androidchat.qa.Phase8QaActivity"
+            android:exported="true"
+            android:label="Phase 8 QA only"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+    </application>
+</manifest>

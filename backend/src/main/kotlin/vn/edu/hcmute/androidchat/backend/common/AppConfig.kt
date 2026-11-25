@@ -13,8 +13,15 @@ data class AppConfig(
     val jwtSecret: String,
     val jwtIssuer: String,
     val jwtAudience: String,
-    val jwtRealm: String = "android-chat"
+    val jwtRealm: String = "android-chat",
+    val phoneVerificationDevEnabled: Boolean = false
 ) {
+    init {
+        require(!phoneVerificationDevEnabled || env == "dev" || env == "test") {
+            "PHONE_VERIFICATION_DEV_ENABLED is only allowed when APP_ENV is dev or test"
+        }
+    }
+
     companion object {
         private const val DEV_FALLBACK_JWT_SECRET = "dev-only-local-jwt-secret-do-not-use-in-prod"
 
@@ -24,6 +31,11 @@ data class AppConfig(
             val dbUrl = envProvider("DB_URL")?.trim()?.takeIf { it.isNotEmpty() }
             val dbUser = envProvider("DB_USER")?.trim()?.takeIf { it.isNotEmpty() }
             val dbPassword = envProvider("DB_PASSWORD")?.takeIf { it.isNotEmpty() }
+            val devPhoneVerification = envProvider("PHONE_VERIFICATION_DEV_ENABLED")
+                ?.trim()?.equals("true", ignoreCase = true) == true
+            require(!devPhoneVerification || appEnv == "dev" || appEnv == "test") {
+                "PHONE_VERIFICATION_DEV_ENABLED is only allowed when APP_ENV is dev or test"
+            }
             val jwtSecretRaw = envProvider("JWT_SECRET")?.trim()?.takeIf { it.isNotEmpty() }
 
             val jwtSecret = when {
@@ -42,7 +54,8 @@ data class AppConfig(
                 jwtIssuer = envProvider("JWT_ISSUER")?.trim()?.takeIf { it.isNotEmpty() }
                     ?: "android-chat-backend",
                 jwtAudience = envProvider("JWT_AUDIENCE")?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: "android-chat-clients"
+                    ?: "android-chat-clients",
+                phoneVerificationDevEnabled = devPhoneVerification
             )
         }
     }

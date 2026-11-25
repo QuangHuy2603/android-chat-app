@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_new_action">Thao tác mới</string>
+    <string name="calls_filter_history">Lọc lịch sử cuộc gọi</string>
+    <string name="calls_close_filter">Đóng bộ lọc lịch sử cuộc gọi</string>
+    <string name="ui09_friend_requests">Lời mời kết bạn</string>
+</resources>
