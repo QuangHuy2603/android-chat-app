@@ -1,0 +1,28 @@
+{
+  "health": {
+    "status": "UP",
+    "service": "android-chat-backend",
+    "database": "UP",
+    "timestamp": "2026-11-17T12:18:57.543257600Z"
+  },
+  "adbReverse": "UsbFfs tcp:18080 tcp:18080",
+  "apkInstalledOnA71": true,
+  "deviceTests": "PASS 14 tests / 66.615s",
+  "fourMainTabsVerified": 4,
+  "originalSessionSettingsHistoryRestored": true,
+  "qaProfilesRelationsMessagesAndCallsUnchanged": true,
+  "appRelaunched": true,
+  "screenshotSha256": {
+    "calls_dark.png": "fa87d4d34f074bd9a644ecb9d7838a93dd25cc3efe913375a66fa2622c842128",
+    "calls_empty.png": "ddd3dd3fccdab6dde305db0eea6c4d632cb6ca9ebf6bad519cfa81866cc7b438",
+    "calls_light.png": "ddd3dd3fccdab6dde305db0eea6c4d632cb6ca9ebf6bad519cfa81866cc7b438",
+    "calls_tab.png": "d4e129ba78d533477471db08155724a3a210ffbe9daf660df603963914aa163f",
+    "chat_tab.png": "2819813ad7a34f01d81e9f68c742dd1c4ccbe8296dcb33203d17f6b3ff3e9dde",
+    "contacts_tab.png": "7250b32aeeb4418ef8b1c838e2f18e85b060150912d430e0c6aaa74d84f5a664",
+    "profile_tab.png": "0f63088d496d2fd28933b9323228adc1b49f45ca71ca3bc601296d2227364482",
+    "synthetic_calls_font1.0_dark.png": "0844a9c77f33f7f328db91d960b8f718fce5ecfb287e476cb793433d3b869b48",
+    "synthetic_calls_font1.0_light.png": "90b5ae5a8ca381d836caa585fcf0439f90d5dcd65f2997acf762013fbda51b71",
+    "synthetic_calls_font1.3_dark.png": "4c7564d38fa088af8aec1636af6414c244fb9881a68abac08932ab7341a03d31",
+    "synthetic_calls_font1.3_light.png": "b1008647b7854a34b3494f6d4ba73ae466410c054dfd21039811fd06393f33b1"
+  }
+}

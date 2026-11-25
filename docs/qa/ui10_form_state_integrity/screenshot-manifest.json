@@ -1,0 +1,12 @@
+{
+  "source": "Real MainActivity A71, synthetic QA accounts/Phase8 URI provider; not system picker UI",
+  "sha256": {
+    "avatar_after_cancel.png": "42d8c9eb07dccc753cfef9e216c43dd34682e64057cf907ef19d973f9c66ceec",
+    "avatar_after_save.png": "14e41821e8853f58814b22e606a5bf9fab1a8db1285c4479a1716152afc1e348",
+    "avatar_preview_before_save.png": "d23ea9c602d718ad166a3c8233cf9a2b10be7f3ba1618658866231673017b294",
+    "group_draft_before_cancel.png": "cf0f65c9293dd5d00fde58242f2282030bbfc12ac1b18dc66eb947daef2420b4",
+    "group_form_after_reopen.png": "4d0acb62bb4b586bc76e1cc762bbbc683ce99520998dd0033983e89dcf79f61a",
+    "topbar_dark_unchanged.png": "e291560172f66305ad2591395167ec95446f63316f033e9c3fb45d7ffc543de0",
+    "topbar_light_white_foreground.png": "78d2d20cac7aba019a0067c2ea22c084847fa0641213500465b6c207bef12c3e"
+  }
+}

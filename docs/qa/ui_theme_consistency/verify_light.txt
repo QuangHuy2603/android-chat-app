@@ -1,0 +1,8 @@
+
+vn.edu.hcmute.androidchat.ThemeColdStartProbeTest:.
+
+Time: 1,943
+
+OK (1 test)
+
+

@@ -1,0 +1,22 @@
+{
+  "health": {
+    "status": "UP",
+    "service": "android-chat-backend",
+    "database": "UP",
+    "timestamp": "2026-11-17T14:26:16.125960100Z"
+  },
+  "adbReverse18080": true,
+  "installed": true,
+  "mainActivityOpened": true,
+  "mainTabSceneChecks": 8,
+  "originalSessionActive": true,
+  "theme": {
+    "originalObserved": "LIGHT",
+    "restored": "LIGHT",
+    "languagePreserved": true,
+    "sessionPreserved": true
+  },
+  "recentKeysRestored": true,
+  "qaDigestsUnchanged": true,
+  "privateInputDeleted": true
+}

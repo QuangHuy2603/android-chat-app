@@ -1,0 +1,719 @@
+Starting a Gradle Daemon, 6 busy and 1 incompatible and 2 stopped Daemons could not be reused, use --status for details
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :processResources UP-TO-DATE
+> Task :processTestResources NO-SOURCE
+> Task :compileKotlin
+> Task :compileJava NO-SOURCE
+> Task :classes UP-TO-DATE
+> Task :jar
+> Task :startScripts
+> Task :distTar
+> Task :compileTestKotlin
+> Task :distZip
+> Task :compileTestJava NO-SOURCE
+> Task :testClasses UP-TO-DATE
+2026-11-17 23:20:02.429 [DefaultDispatcher-worker-4 @request#3] INFO  io.ktor.test - 400 Bad Request: POST - /conversations/direct in 111ms
+2026-11-17 23:20:02.457 [DefaultDispatcher-worker-4 @request#12] INFO  io.ktor.test - 200 OK: POST - /conversations/direct in 17ms
+2026-11-17 23:20:02.477 [DefaultDispatcher-worker-4 @request#16] INFO  io.ktor.test - 200 OK: POST - /conversations/direct in 2ms
+2026-11-17 23:20:02.479 [DefaultDispatcher-worker-4 @request#20] INFO  io.ktor.test - 403 Forbidden: GET - /conversations/1000/messages in 0ms
+2026-11-17 23:20:02.526 [DefaultDispatcher-worker-6 @call-context#29] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:02.527 [DefaultDispatcher-worker-6 @coroutine#30] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:02.529 [DefaultDispatcher-worker-6 @call-context#29] INFO  io.ktor.test - Application started in 0.003 seconds.
+2026-11-17 23:20:02.529 [DefaultDispatcher-worker-1 @coroutine#31] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:02.529 [DefaultDispatcher-worker-1 @coroutine#31] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:02.546 [DefaultDispatcher-worker-6 @coroutine#35] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 11ms
+2026-11-17 23:20:02.558 [DefaultDispatcher-worker-7 @raw-ws-handler#41] INFO  ChatWebSocket - WebSocket connected for userId=42
+2026-11-17 23:20:02.605 [DefaultDispatcher-worker-7 @raw-ws-handler#41] INFO  ChatWebSocket - WebSocket disconnected for userId=42
+2026-11-17 23:20:02.607 [DefaultDispatcher-worker-11 @call-context#57] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:02.607 [DefaultDispatcher-worker-11 @coroutine#58] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:02.616 [DefaultDispatcher-worker-11 @call-context#57] INFO  io.ktor.test - Application started in 0.008 seconds.
+2026-11-17 23:20:02.616 [DefaultDispatcher-worker-13 @coroutine#59] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:02.616 [DefaultDispatcher-worker-13 @coroutine#59] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:02.620 [DefaultDispatcher-worker-11 @request#57] INFO  io.ktor.test - 403 Forbidden: PATCH - /messages/1 in 4ms
+2026-11-17 23:20:02.627 [DefaultDispatcher-worker-5 @request#66] INFO  io.ktor.test - 200 OK: PATCH - /messages/1 in 7ms
+2026-11-17 23:20:02.640 [DefaultDispatcher-worker-15 @request#70] INFO  io.ktor.test - 200 OK: POST - /messages/1/reactions in 13ms
+2026-11-17 23:20:02.640 [DefaultDispatcher-worker-12 @request#74] INFO  io.ktor.test - 200 OK: POST - /messages/1/reactions in 0ms
+2026-11-17 23:20:02.647 [DefaultDispatcher-worker-16 @request#78] INFO  io.ktor.test - 403 Forbidden: POST - /messages/1/forward in 1ms
+2026-11-17 23:20:02.655 [DefaultDispatcher-worker-4 @request#82] INFO  io.ktor.test - 201 Created: POST - /messages/1/forward in 8ms
+2026-11-17 23:20:02.656 [DefaultDispatcher-worker-7 @request#86] INFO  io.ktor.test - 200 OK: POST - /messages/1/recall in 0ms
+2026-11-17 23:20:02.659 [DefaultDispatcher-worker-3 @request#90] INFO  io.ktor.test - 400 Bad Request: PATCH - /messages/1 in 0ms
+2026-11-17 23:20:02.668 [DefaultDispatcher-worker-3 @call-context#97] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:02.668 [DefaultDispatcher-worker-3 @coroutine#98] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:02.668 [DefaultDispatcher-worker-3 @call-context#97] INFO  io.ktor.test - Application started in 0.0 seconds.
+2026-11-17 23:20:02.668 [DefaultDispatcher-worker-1 @coroutine#99] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:02.668 [DefaultDispatcher-worker-1 @coroutine#99] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:02.672 [DefaultDispatcher-worker-3 @request#97] INFO  io.ktor.test - 200 OK: POST - /messages/1/reactions in 4ms
+2026-11-17 23:20:02.676 [DefaultDispatcher-worker-10 @request#106] INFO  io.ktor.test - 200 OK: POST - /messages/1/reactions in 1ms
+2026-11-17 23:20:02.676 [DefaultDispatcher-worker-13 @request#110] INFO  io.ktor.test - 201 Created: POST - /messages/1/forward in 0ms
+2026-11-17 23:20:02.676 [DefaultDispatcher-worker-18 @request#114] INFO  io.ktor.test - 201 Created: POST - /messages/1/forward in 0ms
+2026-11-17 23:20:02.687 [DefaultDispatcher-worker-18 @request#118] INFO  io.ktor.test - 200 OK: GET - /conversations/101/messages in 11ms
+2026-11-17 23:20:02.696 [DefaultDispatcher-worker-18 @request#122] INFO  io.ktor.test - 200 OK: GET - /messages/search in 1ms
+2026-11-17 23:20:02.701 [DefaultDispatcher-worker-15 @request#126] INFO  io.ktor.test - 200 OK: PATCH - /messages/1 in 1ms
+2026-11-17 23:20:02.706 [DefaultDispatcher-worker-4 @request#130] INFO  io.ktor.test - 200 OK: GET - /conversations in 5ms
+2026-11-17 23:20:02.706 [DefaultDispatcher-worker-17 @request#134] INFO  io.ktor.test - 200 OK: POST - /messages/1/recall in 0ms
+2026-11-17 23:20:02.706 [DefaultDispatcher-worker-13 @request#138] INFO  io.ktor.test - 409 Conflict: POST - /messages/1/reactions in 0ms
+2026-11-17 23:20:02.717 [DefaultDispatcher-worker-13 @call-context#145] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:02.717 [DefaultDispatcher-worker-13 @coroutine#146] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:02.717 [DefaultDispatcher-worker-13 @call-context#145] INFO  io.ktor.test - Application started in 0.0 seconds.
+2026-11-17 23:20:02.717 [DefaultDispatcher-worker-3 @coroutine#147] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:02.717 [DefaultDispatcher-worker-3 @coroutine#147] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:02.721 [DefaultDispatcher-worker-13 @request#145] INFO  io.ktor.test - 401 Unauthorized: GET - /conversations in 4ms
+2026-11-17 23:20:02.721 [DefaultDispatcher-worker-10 @request#154] INFO  io.ktor.test - 200 OK: GET - /conversations in 0ms
+2026-11-17 23:20:02.726 [DefaultDispatcher-worker-4 @request#158] INFO  io.ktor.test - 403 Forbidden: GET - /conversations/101/messages in 1ms
+2026-11-17 23:20:02.726 [DefaultDispatcher-worker-8 @call-context#165] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:02.732 [DefaultDispatcher-worker-8 @coroutine#166] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:02.732 [DefaultDispatcher-worker-8 @call-context#165] INFO  io.ktor.test - Application started in 0.006 seconds.
+2026-11-17 23:20:02.732 [DefaultDispatcher-worker-18 @coroutine#167] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:02.732 [DefaultDispatcher-worker-18 @coroutine#167] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:02.735 [DefaultDispatcher-worker-8 @request#165] INFO  io.ktor.test - 200 OK: GET - /messages/search in 3ms
+2026-11-17 23:20:02.737 [DefaultDispatcher-worker-4 @request#174] INFO  io.ktor.test - 403 Forbidden: GET - /messages/search in 1ms
+2026-11-17 23:20:02.737 [DefaultDispatcher-worker-17 @request#178] INFO  io.ktor.test - 200 OK: PATCH - /conversations/101/pin in 0ms
+2026-11-17 23:20:02.748 [DefaultDispatcher-worker-16 @request#182] INFO  io.ktor.test - 200 OK: POST - /conversations/101/pinned-messages/2 in 11ms
+2026-11-17 23:20:02.752 [DefaultDispatcher-worker-6 @request#186] INFO  io.ktor.test - 200 OK: GET - /conversations/101/pinned-messages in 0ms
+2026-11-17 23:20:02.757 [DefaultDispatcher-worker-8 @request#190] INFO  io.ktor.test - 204 No Content: DELETE - /conversations/101/pinned-messages/2 in 2ms
+2026-11-17 23:20:02.763 [DefaultDispatcher-worker-15 @call-context#194] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:02.764 [DefaultDispatcher-worker-15 @coroutine#195] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:02.765 [DefaultDispatcher-worker-15 @call-context#194] INFO  io.ktor.test - Application started in 0.008 seconds.
+2026-11-17 23:20:02.765 [DefaultDispatcher-worker-11 @coroutine#196] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:02.765 [DefaultDispatcher-worker-11 @coroutine#196] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:02.766 [DefaultDispatcher-worker-15 @coroutine#200] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 0ms
+2026-11-17 23:20:02.767 [DefaultDispatcher-worker-3 @raw-ws-handler#205] INFO  ChatWebSocket - WebSocket connected for userId=20
+2026-11-17 23:20:02.799 [DefaultDispatcher-worker-7 @raw-ws-handler#205] INFO  ChatWebSocket - WebSocket disconnected for userId=20
+2026-11-17 23:20:02.817 [DefaultDispatcher-worker-17 @coroutine#220] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 0ms
+2026-11-17 23:20:02.820 [DefaultDispatcher-worker-3 @raw-ws-handler#226] INFO  ChatWebSocket - WebSocket connected for userId=30
+2026-11-17 23:20:02.825 [DefaultDispatcher-worker-3 @coroutine#240] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 5ms
+2026-11-17 23:20:02.825 [DefaultDispatcher-worker-8 @raw-ws-handler#246] INFO  ChatWebSocket - WebSocket connected for userId=10
+2026-11-17 23:20:02.826 [DefaultDispatcher-worker-8 @raw-ws-handler#246] INFO  ChatWebSocket - WebSocket disconnected for userId=10
+2026-11-17 23:20:02.826 [DefaultDispatcher-worker-8 @raw-ws-handler#226] INFO  ChatWebSocket - WebSocket disconnected for userId=30
+2026-11-17 23:20:02.837 [DefaultDispatcher-worker-24 @call-context#262] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:02.837 [DefaultDispatcher-worker-24 @coroutine#263] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:02.837 [DefaultDispatcher-worker-24 @call-context#262] INFO  io.ktor.test - Application started in 0.001 seconds.
+2026-11-17 23:20:02.837 [DefaultDispatcher-worker-18 @coroutine#264] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:02.837 [DefaultDispatcher-worker-18 @coroutine#264] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:02.841 [DefaultDispatcher-worker-24 @request#262] INFO  io.ktor.test - 403 Forbidden: DELETE - /messages/2 in 4ms
+2026-11-17 23:20:02.841 [DefaultDispatcher-worker-19 @request#271] INFO  io.ktor.test - 404 Not Found: DELETE - /messages/9999 in 0ms
+2026-11-17 23:20:02.845 [DefaultDispatcher-worker-7 @coroutine#277] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 0ms
+2026-11-17 23:20:02.846 [DefaultDispatcher-worker-7 @raw-ws-handler#283] INFO  ChatWebSocket - WebSocket connected for userId=10
+2026-11-17 23:20:02.848 [DefaultDispatcher-worker-7 @request#296] INFO  io.ktor.test - 204 No Content: DELETE - /messages/2 in 2ms
+2026-11-17 23:20:02.848 [DefaultDispatcher-worker-7 @request#297] INFO  io.ktor.test - 204 No Content: DELETE - /messages/2 in 0ms
+2026-11-17 23:20:02.848 [DefaultDispatcher-worker-7 @request#298] INFO  io.ktor.test - 200 OK: GET - /conversations/101/messages in 0ms
+2026-11-17 23:20:02.854 [DefaultDispatcher-worker-7 @raw-ws-handler#283] INFO  ChatWebSocket - WebSocket disconnected for userId=10
+2026-11-17 23:20:02.857 [DefaultDispatcher-worker-7 @request#302] INFO  io.ktor.test - 200 OK: GET - /messages/search in 0ms
+2026-11-17 23:20:02.860 [DefaultDispatcher-worker-14 @request#306] INFO  io.ktor.test - 200 OK: GET - /conversations in 2ms
+2026-11-17 23:20:02.861 [DefaultDispatcher-worker-14 @request#310] INFO  io.ktor.test - 200 OK: GET - /conversations/101/messages in 0ms
+2026-11-17 23:20:02.863 [DefaultDispatcher-worker-8 @request#314] INFO  io.ktor.test - 200 OK: GET - /conversations in 1ms
+2026-11-17 23:20:02.869 [DefaultDispatcher-worker-9 @call-context#321] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:02.869 [DefaultDispatcher-worker-9 @coroutine#322] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:02.870 [DefaultDispatcher-worker-9 @call-context#321] INFO  io.ktor.test - Application started in 0.001 seconds.
+2026-11-17 23:20:02.870 [DefaultDispatcher-worker-13 @coroutine#323] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:02.871 [DefaultDispatcher-worker-13 @coroutine#323] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:02.872 [DefaultDispatcher-worker-9 @coroutine#327] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 1ms
+2026-11-17 23:20:02.872 [DefaultDispatcher-worker-11 @raw-ws-handler#333] INFO  ChatWebSocket - WebSocket connected for userId=99
+2026-11-17 23:20:02.876 [DefaultDispatcher-worker-11 @coroutine#347] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 1ms
+2026-11-17 23:20:02.876 [DefaultDispatcher-worker-11 @raw-ws-handler#352] INFO  ChatWebSocket - WebSocket connected for userId=42
+2026-11-17 23:20:02.882 [DefaultDispatcher-worker-26 @raw-ws-handler#352] INFO  ChatWebSocket - WebSocket disconnected for userId=42
+2026-11-17 23:20:02.887 [DefaultDispatcher-worker-14 @raw-ws-handler#333] INFO  ChatWebSocket - WebSocket disconnected for userId=99
+2026-11-17 23:20:02.895 [DefaultDispatcher-worker-11 @call-context#369] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:02.896 [DefaultDispatcher-worker-11 @coroutine#370] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:02.897 [DefaultDispatcher-worker-11 @call-context#369] INFO  io.ktor.test - Application started in 0.002 seconds.
+2026-11-17 23:20:02.897 [DefaultDispatcher-worker-26 @coroutine#371] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:02.897 [DefaultDispatcher-worker-26 @coroutine#371] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:02.898 [DefaultDispatcher-worker-11 @request#369] INFO  io.ktor.test - 200 OK: GET - /conversations/202/messages in 1ms
+2026-11-17 23:20:02.901 [DefaultDispatcher-worker-19 @request#378] INFO  io.ktor.test - 200 OK: GET - /conversations/202/messages in 1ms
+2026-11-17 23:20:02.903 [DefaultDispatcher-worker-5 @request#382] INFO  io.ktor.test - 200 OK: GET - /conversations/202/messages in 2ms
+2026-11-17 23:20:02.912 [DefaultDispatcher-worker-13 @call-context#389] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:02.912 [DefaultDispatcher-worker-13 @coroutine#390] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:02.913 [DefaultDispatcher-worker-13 @call-context#389] INFO  io.ktor.test - Application started in 0.001 seconds.
+2026-11-17 23:20:02.913 [DefaultDispatcher-worker-27 @coroutine#391] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:02.913 [DefaultDispatcher-worker-27 @coroutine#391] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:02.914 [DefaultDispatcher-worker-13 @coroutine#395] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 0ms
+2026-11-17 23:20:02.914 [DefaultDispatcher-worker-13 @raw-ws-handler#401] INFO  ChatWebSocket - WebSocket connected for userId=42
+2026-11-17 23:20:02.918 [DefaultDispatcher-worker-12 @coroutine#415] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 0ms
+2026-11-17 23:20:02.919 [DefaultDispatcher-worker-16 @raw-ws-handler#421] INFO  ChatWebSocket - WebSocket connected for userId=99
+2026-11-17 23:20:02.921 [DefaultDispatcher-worker-16 @request#434] INFO  io.ktor.test - 200 OK: POST - /conversations/direct in 1ms
+2026-11-17 23:20:02.923 [DefaultDispatcher-worker-16 @request#439] INFO  io.ktor.test - 200 OK: GET - /conversations in 2ms
+2026-11-17 23:20:02.925 [DefaultDispatcher-worker-16 @raw-ws-handler#421] INFO  ChatWebSocket - WebSocket disconnected for userId=99
+2026-11-17 23:20:02.927 [DefaultDispatcher-worker-16 @request#443] INFO  io.ktor.test - 200 OK: GET - /conversations in 1ms
+2026-11-17 23:20:02.937 [DefaultDispatcher-worker-17 @raw-ws-handler#401] INFO  ChatWebSocket - WebSocket disconnected for userId=42
+2026-11-17 23:20:02.939 [DefaultDispatcher-worker-16 @call-context#450] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:02.939 [DefaultDispatcher-worker-16 @coroutine#451] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:02.944 [DefaultDispatcher-worker-16 @call-context#450] INFO  io.ktor.test - Application started in 0.005 seconds.
+2026-11-17 23:20:02.944 [DefaultDispatcher-worker-1 @coroutine#452] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:02.944 [DefaultDispatcher-worker-1 @coroutine#452] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:02.945 [DefaultDispatcher-worker-16 @coroutine#456] INFO  io.ktor.test - 401 Unauthorized: GET - /ws/chat in 1ms
+2026-11-17 23:20:03.963 [DefaultDispatcher-worker-7 @coroutine#460] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 0ms
+2026-11-17 23:20:03.965 [DefaultDispatcher-worker-17 @raw-ws-handler#466] INFO  ChatWebSocket - WebSocket connected for userId=99
+2026-11-17 23:20:03.970 [DefaultDispatcher-worker-17 @coroutine#480] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 1ms
+2026-11-17 23:20:03.971 [DefaultDispatcher-worker-18 @raw-ws-handler#486] INFO  ChatWebSocket - WebSocket connected for userId=42
+2026-11-17 23:20:03.983 [DefaultDispatcher-worker-28 @raw-ws-handler#466] INFO  ChatWebSocket - WebSocket disconnected for userId=99
+2026-11-17 23:20:03.983 [DefaultDispatcher-worker-13 @raw-ws-handler#486] INFO  ChatWebSocket - WebSocket disconnected for userId=42
+2026-11-17 23:20:03.989 [DefaultDispatcher-worker-9 @call-context#502] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:03.989 [DefaultDispatcher-worker-9 @coroutine#503] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:03.990 [DefaultDispatcher-worker-9 @call-context#502] INFO  io.ktor.test - Application started in 0.002 seconds.
+2026-11-17 23:20:03.990 [DefaultDispatcher-worker-11 @coroutine#504] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:03.990 [DefaultDispatcher-worker-11 @coroutine#504] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:04.000 [DefaultDispatcher-worker-13 @call-context#514] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:04.001 [DefaultDispatcher-worker-13 @coroutine#515] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:04.003 [DefaultDispatcher-worker-13 @call-context#514] INFO  io.ktor.test - Application started in 0.003 seconds.
+2026-11-17 23:20:04.003 [DefaultDispatcher-worker-18 @coroutine#516] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:04.003 [DefaultDispatcher-worker-18 @coroutine#516] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:04.009 [DefaultDispatcher-worker-13 @request#514] INFO  io.ktor.test - 400 Bad Request: POST - /conversations/group in 6ms
+2026-11-17 23:20:04.011 [DefaultDispatcher-worker-1 @request#523] INFO  io.ktor.test - 201 Created: POST - /conversations/group in 1ms
+2026-11-17 23:20:04.017 [DefaultDispatcher-worker-9 @request#527] INFO  io.ktor.test - 403 Forbidden: POST - /conversations/1000/members in 5ms
+2026-11-17 23:20:04.028 [DefaultDispatcher-worker-25 @request#531] INFO  io.ktor.test - 200 OK: PATCH - /conversations/1000/members/2 in 11ms
+2026-11-17 23:20:04.034 [DefaultDispatcher-worker-9 @request#535] INFO  io.ktor.test - 200 OK: POST - /conversations/1000/members in 4ms
+2026-11-17 23:20:04.037 [DefaultDispatcher-worker-9 @request#539] INFO  io.ktor.test - 403 Forbidden: DELETE - /conversations/1000/members/1 in 1ms
+2026-11-17 23:20:04.039 [DefaultDispatcher-worker-27 @request#543] INFO  io.ktor.test - 204 No Content: DELETE - /conversations/1000/members/3 in 1ms
+2026-11-17 23:20:04.040 [DefaultDispatcher-worker-27 @request#544] INFO  io.ktor.test - 204 No Content: DELETE - /conversations/1000/members/4 in 0ms
+2026-11-17 23:20:04.047 [DefaultDispatcher-worker-4 @call-context#548] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:04.047 [DefaultDispatcher-worker-4 @coroutine#549] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:04.048 [DefaultDispatcher-worker-4 @call-context#548] INFO  io.ktor.test - Application started in 0.001 seconds.
+2026-11-17 23:20:04.048 [DefaultDispatcher-worker-18 @coroutine#550] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:04.049 [DefaultDispatcher-worker-18 @coroutine#550] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:04.050 [DefaultDispatcher-worker-4 @request#548] INFO  io.ktor.test - 404 Not Found: POST - /conversations/101/pinned-messages/9999 in 1ms
+2026-11-17 23:20:04.052 [DefaultDispatcher-worker-10 @request#557] INFO  io.ktor.test - 409 Conflict: POST - /conversations/101/pinned-messages/2 in 1ms
+2026-11-17 23:20:04.056 [DefaultDispatcher-worker-1 @coroutine#563] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 1ms
+2026-11-17 23:20:04.056 [DefaultDispatcher-worker-11 @raw-ws-handler#569] INFO  ChatWebSocket - WebSocket connected for userId=20
+2026-11-17 23:20:04.060 [DefaultDispatcher-worker-11 @coroutine#583] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 1ms
+2026-11-17 23:20:04.061 [DefaultDispatcher-worker-11 @raw-ws-handler#588] INFO  ChatWebSocket - WebSocket connected for userId=10
+2026-11-17 23:20:04.064 [DefaultDispatcher-worker-11 @request#602] INFO  io.ktor.test - 200 OK: POST - /conversations/101/pinned-messages/1 in 1ms
+2026-11-17 23:20:04.067 [DefaultDispatcher-worker-11 @request#606] INFO  io.ktor.test - 204 No Content: DELETE - /conversations/101/pinned-messages/1 in 1ms
+2026-11-17 23:20:04.070 [DefaultDispatcher-worker-11 @request#607] INFO  io.ktor.test - 200 OK: PATCH - /conversations/101/pin in 1ms
+2026-11-17 23:20:04.071 [DefaultDispatcher-worker-4 @raw-ws-handler#569] INFO  ChatWebSocket - WebSocket disconnected for userId=20
+2026-11-17 23:20:04.071 [DefaultDispatcher-worker-17 @raw-ws-handler#588] INFO  ChatWebSocket - WebSocket disconnected for userId=10
+2026-11-17 23:20:04.072 [DefaultDispatcher-worker-18 @request#611] INFO  io.ktor.test - 200 OK: GET - /conversations in 0ms
+2026-11-17 23:20:04.074 [DefaultDispatcher-worker-18 @request#615] INFO  io.ktor.test - 200 OK: GET - /conversations in 1ms
+2026-11-17 23:20:04.080 [DefaultDispatcher-worker-18 @call-context#622] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:04.081 [DefaultDispatcher-worker-18 @coroutine#623] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:04.082 [DefaultDispatcher-worker-18 @call-context#622] INFO  io.ktor.test - Application started in 0.002 seconds.
+2026-11-17 23:20:04.083 [DefaultDispatcher-worker-18 @request#622] INFO  io.ktor.test - 200 OK: POST - /conversations/direct in 1ms
+2026-11-17 23:20:04.084 [DefaultDispatcher-worker-18 @coroutine#624] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:04.084 [DefaultDispatcher-worker-18 @coroutine#624] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:04.086 [DefaultDispatcher-worker-18 @request#631] INFO  io.ktor.test - 400 Bad Request: POST - /conversations/1000/members in 2ms
+2026-11-17 23:20:04.088 [DefaultDispatcher-worker-18 @request#635] INFO  io.ktor.test - 201 Created: POST - /conversations/group in 1ms
+2026-11-17 23:20:04.090 [DefaultDispatcher-worker-18 @request#639] INFO  io.ktor.test - 200 OK: GET - /conversations/1001/members in 1ms
+2026-11-17 23:20:04.093 [DefaultDispatcher-worker-20 @coroutine#645] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 0ms
+2026-11-17 23:20:04.094 [DefaultDispatcher-worker-10 @raw-ws-handler#651] INFO  ChatWebSocket - WebSocket connected for userId=4
+2026-11-17 23:20:04.097 [DefaultDispatcher-worker-10 @coroutine#665] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 0ms
+2026-11-17 23:20:04.098 [DefaultDispatcher-worker-10 @raw-ws-handler#670] INFO  ChatWebSocket - WebSocket connected for userId=1
+2026-11-17 23:20:04.101 [DefaultDispatcher-worker-10 @request#684] INFO  io.ktor.test - 200 OK: POST - /conversations/1001/members in 2ms
+2026-11-17 23:20:04.104 [DefaultDispatcher-worker-19 @request#688] INFO  io.ktor.test - 200 OK: PATCH - /conversations/1001/members/4 in 1ms
+2026-11-17 23:20:04.106 [DefaultDispatcher-worker-2 @request#692] INFO  io.ktor.test - 204 No Content: DELETE - /conversations/1001/members/4 in 0ms
+2026-11-17 23:20:04.106 [DefaultDispatcher-worker-5 @request#693] INFO  io.ktor.test - 200 OK: POST - /conversations/1001/members in 0ms
+2026-11-17 23:20:04.110 [DefaultDispatcher-worker-30 @raw-ws-handler#670] INFO  ChatWebSocket - WebSocket disconnected for userId=1
+2026-11-17 23:20:04.110 [DefaultDispatcher-worker-29 @raw-ws-handler#651] INFO  ChatWebSocket - WebSocket disconnected for userId=4
+2026-11-17 23:20:04.117 [DefaultDispatcher-worker-5 @call-context#700] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:04.119 [DefaultDispatcher-worker-5 @coroutine#701] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:04.120 [DefaultDispatcher-worker-5 @call-context#700] INFO  io.ktor.test - Application started in 0.003 seconds.
+2026-11-17 23:20:04.120 [DefaultDispatcher-worker-20 @coroutine#702] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:04.120 [DefaultDispatcher-worker-20 @coroutine#702] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:04.122 [DefaultDispatcher-worker-5 @coroutine#706] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 2ms
+2026-11-17 23:20:04.122 [DefaultDispatcher-worker-5 @raw-ws-handler#712] INFO  ChatWebSocket - WebSocket connected for userId=42
+2026-11-17 23:20:04.126 [DefaultDispatcher-worker-5 @request#725] INFO  io.ktor.test - 200 OK: GET - /conversations/101/messages in 0ms
+2026-11-17 23:20:04.126 [DefaultDispatcher-worker-5 @request#730] INFO  io.ktor.test - 200 OK: GET - /conversations/101/messages in 0ms
+2026-11-17 23:20:04.136 [DefaultDispatcher-worker-5 @coroutine#735] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 1ms
+2026-11-17 23:20:04.136 [DefaultDispatcher-worker-5 @raw-ws-handler#741] INFO  ChatWebSocket - WebSocket connected for userId=99
+2026-11-17 23:20:04.140 [DefaultDispatcher-worker-5 @request#754] INFO  io.ktor.test - 200 OK: GET - /conversations/101/messages in 0ms
+2026-11-17 23:20:04.146 [DefaultDispatcher-worker-5 @request#758] INFO  io.ktor.test - 200 OK: GET - /conversations/101/messages in 1ms
+2026-11-17 23:20:04.151 [DefaultDispatcher-worker-10 @raw-ws-handler#712] INFO  ChatWebSocket - WebSocket disconnected for userId=42
+2026-11-17 23:20:04.151 [DefaultDispatcher-worker-18 @raw-ws-handler#741] INFO  ChatWebSocket - WebSocket disconnected for userId=99
+2026-11-17 23:20:04.168 [DefaultDispatcher-worker-5 @call-context#765] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:04.168 [DefaultDispatcher-worker-5 @coroutine#766] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:04.171 [DefaultDispatcher-worker-5 @call-context#765] INFO  io.ktor.test - Application started in 0.004 seconds.
+2026-11-17 23:20:04.171 [DefaultDispatcher-worker-10 @coroutine#767] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:04.171 [DefaultDispatcher-worker-10 @coroutine#767] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:04.476 [DefaultDispatcher-worker-5 @request#765] INFO  io.ktor.test - 201 Created: POST - /auth/register in 305ms
+2026-11-17 23:20:04.697 [DefaultDispatcher-worker-11 @request#774] INFO  io.ktor.test - 201 Created: POST - /auth/register in 219ms
+2026-11-17 23:20:04.716 [DefaultDispatcher-worker-25 @request#778] INFO  io.ktor.test - 200 OK: GET - /users/search in 19ms
+2026-11-17 23:20:04.717 [DefaultDispatcher-worker-25 @request#782] INFO  io.ktor.test - 200 OK: GET - /users/by-phone in 0ms
+2026-11-17 23:20:04.726 [DefaultDispatcher-worker-10 @request#786] INFO  io.ktor.test - 404 Not Found: GET - /users/by-phone in 9ms
+2026-11-17 23:20:04.731 [DefaultDispatcher-worker-5 @request#790] INFO  io.ktor.test - 400 Bad Request: GET - /users/by-phone in 2ms
+2026-11-17 23:20:04.746 [DefaultDispatcher-worker-31 @call-context#797] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:04.746 [DefaultDispatcher-worker-31 @coroutine#798] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:04.750 [DefaultDispatcher-worker-31 @call-context#797] INFO  io.ktor.test - Application started in 0.004 seconds.
+2026-11-17 23:20:04.750 [DefaultDispatcher-worker-25 @coroutine#799] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:04.750 [DefaultDispatcher-worker-25 @coroutine#799] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:04.979 [DefaultDispatcher-worker-31 @request#797] INFO  io.ktor.test - 201 Created: POST - /auth/register in 229ms
+2026-11-17 23:20:05.225 [DefaultDispatcher-worker-32 @request#806] INFO  io.ktor.test - 201 Created: POST - /auth/register in 246ms
+2026-11-17 23:20:05.233 [DefaultDispatcher-worker-31 @request#810] INFO  io.ktor.test - 200 OK: GET - /users/me/phone-discovery in 7ms
+2026-11-17 23:20:05.236 [DefaultDispatcher-worker-17 @request#814] INFO  io.ktor.test - 409 Conflict: PATCH - /users/me/phone-discovery in 1ms
+2026-11-17 23:20:05.236 [DefaultDispatcher-worker-3 @request#818] INFO  io.ktor.test - 200 OK: PATCH - /users/me/phone-discovery in 0ms
+2026-11-17 23:20:05.246 [DefaultDispatcher-worker-18 @request#822] INFO  io.ktor.test - 200 OK: GET - /users/by-phone in 1ms
+2026-11-17 23:20:05.247 [DefaultDispatcher-worker-21 @request#826] INFO  io.ktor.test - 400 Bad Request: PATCH - /users/me/phone-discovery in 0ms
+2026-11-17 23:20:05.249 [DefaultDispatcher-worker-21 @request#830] INFO  io.ktor.test - 401 Unauthorized: GET - /users/me/phone-discovery in 0ms
+2026-11-17 23:20:05.256 [DefaultDispatcher-worker-21 @call-context#837] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:05.256 [DefaultDispatcher-worker-21 @coroutine#838] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:05.256 [DefaultDispatcher-worker-21 @call-context#837] INFO  io.ktor.test - Application started in 0.0 seconds.
+2026-11-17 23:20:05.256 [DefaultDispatcher-worker-25 @coroutine#839] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:05.256 [DefaultDispatcher-worker-25 @coroutine#839] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:05.256 [DefaultDispatcher-worker-21 @request#837] INFO  io.ktor.test - 503 Service Unavailable: GET - /users/me in 0ms
+2026-11-17 23:20:05.266 [DefaultDispatcher-worker-18 @call-context#849] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:05.266 [DefaultDispatcher-worker-18 @coroutine#850] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:05.266 [DefaultDispatcher-worker-18 @call-context#849] INFO  io.ktor.test - Application started in 0.0 seconds.
+2026-11-17 23:20:05.266 [DefaultDispatcher-worker-10 @coroutine#851] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:05.266 [DefaultDispatcher-worker-10 @coroutine#851] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:05.503 [DefaultDispatcher-worker-18 @request#849] INFO  io.ktor.test - 201 Created: POST - /auth/register in 237ms
+2026-11-17 23:20:05.730 [DefaultDispatcher-worker-10 @request#858] INFO  io.ktor.test - 409 Conflict: POST - /auth/register in 224ms
+2026-11-17 23:20:05.991 [DefaultDispatcher-worker-32 @request#862] INFO  io.ktor.test - 409 Conflict: POST - /auth/register in 255ms
+2026-11-17 23:20:06.225 [DefaultDispatcher-worker-18 @request#866] INFO  io.ktor.test - 401 Unauthorized: POST - /auth/login in 232ms
+2026-11-17 23:20:06.228 [DefaultDispatcher-worker-31 @request#870] INFO  io.ktor.test - 401 Unauthorized: POST - /auth/login in 2ms
+2026-11-17 23:20:06.228 [DefaultDispatcher-worker-32 @request#874] INFO  io.ktor.test - 200 OK: GET - /users/me in 0ms
+2026-11-17 23:20:06.242 [DefaultDispatcher-worker-20 @request#878] INFO  io.ktor.test - 400 Bad Request: PATCH - /users/me in 14ms
+2026-11-17 23:20:06.244 [DefaultDispatcher-worker-20 @request#882] INFO  io.ktor.test - 200 OK: PATCH - /users/me in 2ms
+2026-11-17 23:20:06.246 [DefaultDispatcher-worker-10 @request#886] INFO  io.ktor.test - 200 OK: POST - /auth/refresh in 1ms
+2026-11-17 23:20:06.257 [DefaultDispatcher-worker-10 @request#890] INFO  io.ktor.test - 401 Unauthorized: POST - /auth/refresh in 3ms
+2026-11-17 23:20:06.266 [DefaultDispatcher-worker-26 @request#894] INFO  io.ktor.test - 200 OK: POST - /auth/logout in 9ms
+2026-11-17 23:20:06.266 [DefaultDispatcher-worker-26 @request#898] INFO  io.ktor.test - 401 Unauthorized: GET - /users/me in 0ms
+2026-11-17 23:20:06.272 [DefaultDispatcher-worker-10 @request#902] INFO  io.ktor.test - 401 Unauthorized: POST - /auth/refresh in 1ms
+2026-11-17 23:20:06.277 [DefaultDispatcher-worker-18 @call-context#909] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:06.277 [DefaultDispatcher-worker-18 @coroutine#910] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:06.277 [DefaultDispatcher-worker-18 @call-context#909] INFO  io.ktor.test - Application started in 0.0 seconds.
+2026-11-17 23:20:06.277 [DefaultDispatcher-worker-4 @coroutine#911] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:06.277 [DefaultDispatcher-worker-4 @coroutine#911] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:06.277 [DefaultDispatcher-worker-18 @request#909] INFO  io.ktor.test - 401 Unauthorized: GET - /users/me in 0ms
+2026-11-17 23:20:06.288 [DefaultDispatcher-worker-21 @call-context#921] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:06.289 [DefaultDispatcher-worker-21 @coroutine#922] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:06.290 [DefaultDispatcher-worker-21 @call-context#921] INFO  io.ktor.test - Application started in 0.002 seconds.
+2026-11-17 23:20:06.290 [DefaultDispatcher-worker-4 @coroutine#923] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:06.290 [DefaultDispatcher-worker-4 @coroutine#923] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:06.501 [DefaultDispatcher-worker-21 @request#921] INFO  io.ktor.test - 201 Created: POST - /auth/register in 211ms
+2026-11-17 23:20:06.721 [DefaultDispatcher-worker-4 @request#930] INFO  io.ktor.test - 201 Created: POST - /auth/register in 217ms
+2026-11-17 23:20:07.010 [DefaultDispatcher-worker-4 @request#934] INFO  io.ktor.test - 201 Created: POST - /auth/register in 287ms
+2026-11-17 23:20:07.027 [DefaultDispatcher-worker-29 @request#938] INFO  io.ktor.test - 401 Unauthorized: DELETE - /friends/2 in 0ms
+2026-11-17 23:20:07.040 [DefaultDispatcher-worker-25 @request#942] INFO  io.ktor.test - 404 Not Found: DELETE - /friends/2 in 5ms
+2026-11-17 23:20:07.043 [DefaultDispatcher-worker-15 @request#946] INFO  io.ktor.test - 400 Bad Request: DELETE - /friends/1 in 1ms
+2026-11-17 23:20:07.046 [DefaultDispatcher-worker-1 @request#950] INFO  io.ktor.test - 204 No Content: DELETE - /friends/2 in 2ms
+2026-11-17 23:20:07.057 [DefaultDispatcher-worker-1 @request#951] INFO  io.ktor.test - 404 Not Found: DELETE - /friends/2 in 2ms
+2026-11-17 23:20:07.072 [DefaultDispatcher-worker-4 @request#955] INFO  io.ktor.test - 201 Created: POST - /friend-requests in 14ms
+2026-11-17 23:20:07.077 [DefaultDispatcher-worker-1 @call-context#962] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:07.077 [DefaultDispatcher-worker-1 @coroutine#963] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:07.077 [DefaultDispatcher-worker-1 @call-context#962] INFO  io.ktor.test - Application started in 0.0 seconds.
+2026-11-17 23:20:07.077 [DefaultDispatcher-worker-26 @coroutine#964] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:07.077 [DefaultDispatcher-worker-26 @coroutine#964] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:07.306 [DefaultDispatcher-worker-1 @request#962] INFO  io.ktor.test - 201 Created: POST - /auth/register in 229ms
+2026-11-17 23:20:07.568 [DefaultDispatcher-worker-1 @request#971] INFO  io.ktor.test - 201 Created: POST - /auth/register in 262ms
+2026-11-17 23:20:07.795 [DefaultDispatcher-worker-15 @request#975] INFO  io.ktor.test - 201 Created: POST - /auth/register in 225ms
+2026-11-17 23:20:07.797 [DefaultDispatcher-worker-21 @request#979] INFO  io.ktor.test - 200 OK: GET - /users/search in 1ms
+2026-11-17 23:20:07.805 [DefaultDispatcher-worker-15 @request#983] INFO  io.ktor.test - 200 OK: GET - /users/search in 1ms
+2026-11-17 23:20:07.812 [DefaultDispatcher-worker-18 @call-context#990] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:07.812 [DefaultDispatcher-worker-18 @coroutine#991] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:07.813 [DefaultDispatcher-worker-18 @call-context#990] INFO  io.ktor.test - Application started in 0.001 seconds.
+2026-11-17 23:20:07.813 [DefaultDispatcher-worker-10 @coroutine#992] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:07.813 [DefaultDispatcher-worker-10 @coroutine#992] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:08.036 [DefaultDispatcher-worker-18 @request#990] INFO  io.ktor.test - 201 Created: POST - /auth/register in 222ms
+2026-11-17 23:20:08.273 [DefaultDispatcher-worker-25 @request#999] INFO  io.ktor.test - 201 Created: POST - /auth/register in 237ms
+2026-11-17 23:20:08.502 [DefaultDispatcher-worker-10 @request#1003] INFO  io.ktor.test - 201 Created: POST - /auth/register in 228ms
+2026-11-17 23:20:08.506 [DefaultDispatcher-worker-15 @request#1007] INFO  io.ktor.test - 201 Created: POST - /friend-requests in 2ms
+2026-11-17 23:20:08.511 [DefaultDispatcher-worker-25 @request#1011] INFO  io.ktor.test - 200 OK: POST - /friend-requests/1/accept in 4ms
+2026-11-17 23:20:08.515 [DefaultDispatcher-worker-25 @request#1015] INFO  io.ktor.test - 201 Created: POST - /friend-requests in 1ms
+2026-11-17 23:20:08.520 [DefaultDispatcher-worker-11 @request#1019] INFO  io.ktor.test - 204 No Content: POST - /users/3/block in 4ms
+2026-11-17 23:20:08.524 [DefaultDispatcher-worker-10 @request#1020] INFO  io.ktor.test - 204 No Content: POST - /users/2/block in 2ms
+2026-11-17 23:20:08.525 [DefaultDispatcher-worker-10 @request#1021] INFO  io.ktor.test - 204 No Content: POST - /users/2/block in 1ms
+2026-11-17 23:20:08.533 [DefaultDispatcher-worker-10 @request#1022] INFO  io.ktor.test - 200 OK: GET - /users/blocked in 7ms
+2026-11-17 23:20:08.535 [DefaultDispatcher-worker-25 @request#1026] INFO  io.ktor.test - 200 OK: GET - /users/search in 0ms
+2026-11-17 23:20:08.539 [DefaultDispatcher-worker-31 @request#1030] INFO  io.ktor.test - 404 Not Found: GET - /users/by-phone in 2ms
+2026-11-17 23:20:08.542 [DefaultDispatcher-worker-3 @request#1034] INFO  io.ktor.test - 403 Forbidden: POST - /friend-requests in 2ms
+2026-11-17 23:20:08.551 [DefaultDispatcher-worker-8 @request#1038] INFO  io.ktor.test - 200 OK: GET - /friend-requests in 8ms
+2026-11-17 23:20:08.559 [DefaultDispatcher-worker-18 @request#1042] INFO  io.ktor.test - 200 OK: GET - /friends in 6ms
+2026-11-17 23:20:08.562 [DefaultDispatcher-worker-32 @request#1046] INFO  io.ktor.test - 204 No Content: DELETE - /users/1/block in 2ms
+2026-11-17 23:20:08.565 [DefaultDispatcher-worker-32 @request#1047] INFO  io.ktor.test - 404 Not Found: GET - /users/by-phone in 2ms
+2026-11-17 23:20:08.566 [DefaultDispatcher-worker-28 @request#1051] INFO  io.ktor.test - 400 Bad Request: POST - /users/1/block in 1ms
+2026-11-17 23:20:08.569 [DefaultDispatcher-worker-30 @request#1055] INFO  io.ktor.test - 404 Not Found: POST - /users/99999/block in 2ms
+2026-11-17 23:20:08.570 [DefaultDispatcher-worker-30 @request#1059] INFO  io.ktor.test - 401 Unauthorized: GET - /users/blocked in 1ms
+2026-11-17 23:20:08.571 [DefaultDispatcher-worker-9 @request#1063] INFO  io.ktor.test - 204 No Content: DELETE - /users/2/block in 0ms
+2026-11-17 23:20:08.573 [DefaultDispatcher-worker-9 @request#1064] INFO  io.ktor.test - 200 OK: GET - /users/by-phone in 1ms
+2026-11-17 23:20:08.574 [DefaultDispatcher-worker-29 @request#1068] INFO  io.ktor.test - 200 OK: GET - /friends in 0ms
+2026-11-17 23:20:08.580 [DefaultDispatcher-worker-1 @call-context#1075] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:08.581 [DefaultDispatcher-worker-1 @coroutine#1076] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:08.582 [DefaultDispatcher-worker-1 @call-context#1075] INFO  io.ktor.test - Application started in 0.002 seconds.
+2026-11-17 23:20:08.582 [DefaultDispatcher-worker-4 @coroutine#1077] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:08.582 [DefaultDispatcher-worker-4 @coroutine#1077] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:08.807 [DefaultDispatcher-worker-1 @request#1075] INFO  io.ktor.test - 201 Created: POST - /auth/register in 224ms
+2026-11-17 23:20:09.037 [DefaultDispatcher-worker-1 @request#1084] INFO  io.ktor.test - 201 Created: POST - /auth/register in 230ms
+2026-11-17 23:20:09.041 [DefaultDispatcher-worker-9 @request#1088] INFO  io.ktor.test - 200 OK: GET - /users/me in 2ms
+2026-11-17 23:20:09.042 [DefaultDispatcher-worker-9 @request#1092] INFO  io.ktor.test - 200 OK: GET - /users/me in 0ms
+2026-11-17 23:20:09.047 [DefaultDispatcher-worker-17 @request#1096] INFO  io.ktor.test - 200 OK: PATCH - /users/me in 1ms
+2026-11-17 23:20:09.047 [DefaultDispatcher-worker-24 @request#1100] INFO  io.ktor.test - 200 OK: GET - /users/me in 0ms
+2026-11-17 23:20:09.047 [DefaultDispatcher-worker-10 @request#1104] INFO  io.ktor.test - 200 OK: GET - /users/me in 0ms
+2026-11-17 23:20:09.059 [DefaultDispatcher-worker-31 @call-context#1111] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:09.059 [DefaultDispatcher-worker-31 @coroutine#1112] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:09.059 [DefaultDispatcher-worker-31 @call-context#1111] INFO  io.ktor.test - Application started in 0.0 seconds.
+2026-11-17 23:20:09.059 [DefaultDispatcher-worker-17 @coroutine#1113] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:09.059 [DefaultDispatcher-worker-17 @coroutine#1113] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:09.287 [DefaultDispatcher-worker-18 @request#1111] INFO  io.ktor.test - 201 Created: POST - /auth/register in 228ms
+2026-11-17 23:20:09.517 [DefaultDispatcher-worker-17 @request#1120] INFO  io.ktor.test - 201 Created: POST - /auth/register in 230ms
+2026-11-17 23:20:09.736 [DefaultDispatcher-worker-20 @request#1124] INFO  io.ktor.test - 201 Created: POST - /auth/register in 219ms
+2026-11-17 23:20:09.980 [DefaultDispatcher-worker-17 @request#1128] INFO  io.ktor.test - 201 Created: POST - /auth/register in 244ms
+2026-11-17 23:20:09.987 [DefaultDispatcher-worker-20 @request#1132] INFO  io.ktor.test - 400 Bad Request: GET - /friend-requests in 2ms
+2026-11-17 23:20:09.987 [DefaultDispatcher-worker-20 @request#1136] INFO  io.ktor.test - 400 Bad Request: POST - /friend-requests in 0ms
+2026-11-17 23:20:09.992 [DefaultDispatcher-worker-12 @request#1140] INFO  io.ktor.test - 201 Created: POST - /friend-requests in 5ms
+2026-11-17 23:20:09.993 [DefaultDispatcher-worker-1 @request#1144] INFO  io.ktor.test - 409 Conflict: POST - /friend-requests in 0ms
+2026-11-17 23:20:09.996 [DefaultDispatcher-worker-32 @request#1148] INFO  io.ktor.test - 200 OK: GET - /friend-requests in 1ms
+2026-11-17 23:20:09.996 [DefaultDispatcher-worker-24 @request#1152] INFO  io.ktor.test - 200 OK: GET - /friend-requests in 0ms
+2026-11-17 23:20:09.996 [DefaultDispatcher-worker-4 @request#1156] INFO  io.ktor.test - 404 Not Found: POST - /friend-requests/1/accept in 0ms
+2026-11-17 23:20:10.001 [DefaultDispatcher-worker-4 @request#1160] INFO  io.ktor.test - 200 OK: POST - /friend-requests/1/accept in 0ms
+2026-11-17 23:20:10.001 [DefaultDispatcher-worker-4 @request#1164] INFO  io.ktor.test - 200 OK: GET - /friends in 0ms
+2026-11-17 23:20:10.001 [DefaultDispatcher-worker-4 @request#1168] INFO  io.ktor.test - 200 OK: GET - /friends in 0ms
+2026-11-17 23:20:10.006 [DefaultDispatcher-worker-4 @request#1172] INFO  io.ktor.test - 409 Conflict: POST - /friend-requests in 5ms
+2026-11-17 23:20:10.007 [DefaultDispatcher-worker-4 @request#1176] INFO  io.ktor.test - 201 Created: POST - /friend-requests in 0ms
+2026-11-17 23:20:10.009 [DefaultDispatcher-worker-4 @request#1180] INFO  io.ktor.test - 200 OK: POST - /friend-requests/2/reject in 0ms
+2026-11-17 23:20:10.014 [DefaultDispatcher-worker-6 @request#1184] INFO  io.ktor.test - 201 Created: POST - /friend-requests in 5ms
+2026-11-17 23:20:10.016 [DefaultDispatcher-worker-20 @request#1188] INFO  io.ktor.test - 204 No Content: DELETE - /friend-requests/3 in 2ms
+2026-11-17 23:20:10.016 [DefaultDispatcher-worker-20 @request#1189] INFO  io.ktor.test - 200 OK: GET - /friend-requests in 0ms
+2026-11-17 23:20:10.027 [DefaultDispatcher-worker-5 @call-context#1196] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:10.027 [DefaultDispatcher-worker-5 @coroutine#1197] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.029 [DefaultDispatcher-worker-5 @call-context#1196] INFO  io.ktor.test - Application started in 0.002 seconds.
+2026-11-17 23:20:10.029 [DefaultDispatcher-worker-18 @coroutine#1198] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:10.029 [DefaultDispatcher-worker-18 @coroutine#1198] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:10.029 [DefaultDispatcher-worker-5 @request#1196] INFO  io.ktor.test - 200 OK: POST - /conversations/direct in 0ms
+2026-11-17 23:20:10.035 [DefaultDispatcher-worker-24 @coroutine#1207] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 6ms
+2026-11-17 23:20:10.036 [DefaultDispatcher-worker-24 @raw-ws-handler#1213] INFO  ChatWebSocket - WebSocket connected for userId=2
+2026-11-17 23:20:10.046 [DefaultDispatcher-worker-1 @raw-ws-handler#1213] INFO  ChatWebSocket - WebSocket disconnected for userId=2
+2026-11-17 23:20:10.048 [DefaultDispatcher-worker-16 @request#1226] INFO  io.ktor.test - 204 No Content: POST - /users/2/block in 2ms
+2026-11-17 23:20:10.048 [DefaultDispatcher-worker-7 @request#1227] INFO  io.ktor.test - 403 Forbidden: POST - /conversations/direct in 0ms
+2026-11-17 23:20:10.048 [DefaultDispatcher-worker-7 @request#1231] INFO  io.ktor.test - 403 Forbidden: POST - /messages/1/forward in 0ms
+2026-11-17 23:20:10.056 [DefaultDispatcher-worker-16 @coroutine#1236] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 1ms
+2026-11-17 23:20:10.057 [DefaultDispatcher-worker-32 @raw-ws-handler#1242] INFO  ChatWebSocket - WebSocket connected for userId=2
+2026-11-17 23:20:10.057 [DefaultDispatcher-worker-32 @coroutine#1256] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 0ms
+2026-11-17 23:20:10.057 [DefaultDispatcher-worker-32 @raw-ws-handler#1261] INFO  ChatWebSocket - WebSocket connected for userId=1
+2026-11-17 23:20:10.066 [DefaultDispatcher-worker-32 @raw-ws-handler#1242] INFO  ChatWebSocket - WebSocket disconnected for userId=2
+2026-11-17 23:20:10.073 [DefaultDispatcher-worker-4 @raw-ws-handler#1261] INFO  ChatWebSocket - WebSocket disconnected for userId=1
+2026-11-17 23:20:10.073 [DefaultDispatcher-worker-32 @coroutine#1276] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 7ms
+2026-11-17 23:20:10.073 [DefaultDispatcher-worker-2 @raw-ws-handler#1282] INFO  ChatWebSocket - WebSocket connected for userId=1
+2026-11-17 23:20:10.077 [DefaultDispatcher-worker-6 @request#1295] INFO  io.ktor.test - 204 No Content: DELETE - /users/2/block in 1ms
+2026-11-17 23:20:10.077 [DefaultDispatcher-worker-6 @raw-ws-handler#1282] INFO  ChatWebSocket - WebSocket disconnected for userId=1
+2026-11-17 23:20:10.086 [DefaultDispatcher-worker-6 @coroutine#1297] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 1ms
+2026-11-17 23:20:10.086 [DefaultDispatcher-worker-6 @raw-ws-handler#1302] INFO  ChatWebSocket - WebSocket connected for userId=2
+2026-11-17 23:20:10.089 [DefaultDispatcher-worker-8 @raw-ws-handler#1302] INFO  ChatWebSocket - WebSocket disconnected for userId=2
+2026-11-17 23:20:10.097 [DefaultDispatcher-worker-23 @call-context#1319] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:10.097 [DefaultDispatcher-worker-23 @coroutine#1320] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.097 [DefaultDispatcher-worker-23 @call-context#1319] INFO  io.ktor.test - Application started in 0.0 seconds.
+2026-11-17 23:20:10.097 [DefaultDispatcher-worker-13 @coroutine#1321] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:10.097 [DefaultDispatcher-worker-13 @coroutine#1321] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:10.097 [DefaultDispatcher-worker-23 @request#1319] INFO  io.ktor.test - 200 OK: POST - /conversations/direct in 0ms
+2026-11-17 23:20:10.106 [DefaultDispatcher-worker-23 @coroutine#1330] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 0ms
+2026-11-17 23:20:10.106 [DefaultDispatcher-worker-25 @raw-ws-handler#1336] INFO  ChatWebSocket - WebSocket connected for userId=1
+2026-11-17 23:20:10.115 [DefaultDispatcher-worker-5 @coroutine#1350] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 5ms
+2026-11-17 23:20:10.115 [DefaultDispatcher-worker-5 @raw-ws-handler#1355] INFO  ChatWebSocket - WebSocket connected for userId=2
+2026-11-17 23:20:10.117 [DefaultDispatcher-worker-5 @request#1369] INFO  io.ktor.test - 204 No Content: POST - /users/2/block in 0ms
+2026-11-17 23:20:10.117 [DefaultDispatcher-worker-5 @raw-ws-handler#1355] INFO  ChatWebSocket - WebSocket disconnected for userId=2
+2026-11-17 23:20:10.121 [DefaultDispatcher-worker-25 @raw-ws-handler#1336] INFO  ChatWebSocket - WebSocket disconnected for userId=1
+2026-11-17 23:20:10.121 [DefaultDispatcher-worker-5 @coroutine#1371] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 0ms
+2026-11-17 23:20:10.121 [DefaultDispatcher-worker-5 @raw-ws-handler#1376] INFO  ChatWebSocket - WebSocket connected for userId=3
+2026-11-17 23:20:10.136 [DefaultDispatcher-worker-28 @raw-ws-handler#1376] INFO  ChatWebSocket - WebSocket disconnected for userId=3
+2026-11-17 23:20:10.146 [DefaultDispatcher-worker-5 @call-context#1393] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:10.147 [DefaultDispatcher-worker-5 @coroutine#1394] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.147 [DefaultDispatcher-worker-5 @call-context#1393] INFO  io.ktor.test - Application started in 0.001 seconds.
+2026-11-17 23:20:10.148 [DefaultDispatcher-worker-32 @coroutine#1395] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:10.148 [DefaultDispatcher-worker-32 @coroutine#1395] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:10.149 [DefaultDispatcher-worker-5 @coroutine#1399] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 1ms
+2026-11-17 23:20:10.149 [DefaultDispatcher-worker-22 @raw-ws-handler#1404] INFO  ChatWebSocket - WebSocket connected for userId=10
+2026-11-17 23:20:10.151 [DefaultDispatcher-worker-3 @raw-ws-handler#1404] INFO  ChatWebSocket - WebSocket disconnected for userId=10
+2026-11-17 23:20:10.154 [DefaultDispatcher-worker-22 @coroutine#1419] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 1ms
+2026-11-17 23:20:10.154 [DefaultDispatcher-worker-9 @raw-ws-handler#1425] INFO  ChatWebSocket - WebSocket connected for userId=10
+2026-11-17 23:20:10.157 [DefaultDispatcher-worker-9 @request#1438] INFO  io.ktor.test - 200 OK: GET - /conversations/505/messages in 0ms
+2026-11-17 23:20:10.158 [DefaultDispatcher-worker-9 @raw-ws-handler#1425] INFO  ChatWebSocket - WebSocket disconnected for userId=10
+2026-11-17 23:20:10.165 [DefaultDispatcher-worker-9 @call-context#1446] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:10.165 [DefaultDispatcher-worker-9 @coroutine#1447] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.166 [DefaultDispatcher-worker-9 @call-context#1446] INFO  io.ktor.test - Application started in 0.001 seconds.
+2026-11-17 23:20:10.166 [DefaultDispatcher-worker-9 @request#1446] INFO  io.ktor.test - 401 Unauthorized: GET - /conversations in 0ms
+2026-11-17 23:20:10.166 [DefaultDispatcher-worker-9 @coroutine#1448] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:10.166 [DefaultDispatcher-worker-9 @coroutine#1448] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:10.166 [DefaultDispatcher-worker-9 @request#1455] INFO  io.ktor.test - 401 Unauthorized: POST - /conversations/direct in 0ms
+2026-11-17 23:20:10.171 [DefaultDispatcher-worker-9 @request#1459] INFO  io.ktor.test - 401 Unauthorized: POST - /conversations/group in 1ms
+2026-11-17 23:20:10.172 [DefaultDispatcher-worker-14 @request#1463] INFO  io.ktor.test - 401 Unauthorized: GET - /messages/search in 1ms
+2026-11-17 23:20:10.177 [DefaultDispatcher-worker-16 @call-context#1470] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:10.177 [DefaultDispatcher-worker-16 @coroutine#1471] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.177 [DefaultDispatcher-worker-16 @call-context#1470] INFO  io.ktor.test - Application started in 0.0 seconds.
+2026-11-17 23:20:10.177 [DefaultDispatcher-worker-14 @coroutine#1472] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:10.177 [DefaultDispatcher-worker-14 @coroutine#1472] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:10.177 [DefaultDispatcher-worker-16 @request#1470] INFO  io.ktor.test - 201 Created: POST - /conversations/group in 0ms
+2026-11-17 23:20:10.177 [DefaultDispatcher-worker-8 @request#1479] INFO  io.ktor.test - 204 No Content: DELETE - /conversations/1000/members/3 in 0ms
+2026-11-17 23:20:10.177 [DefaultDispatcher-worker-8 @request#1480] INFO  io.ktor.test - 403 Forbidden: GET - /conversations/1000/messages in 0ms
+2026-11-17 23:20:10.185 [DefaultDispatcher-worker-27 @request#1484] INFO  io.ktor.test - 403 Forbidden: GET - /messages/search in 8ms
+2026-11-17 23:20:10.193 [DefaultDispatcher-worker-6 @coroutine#1490] INFO  io.ktor.test - 101 Switching Protocols: GET - /ws/chat in 1ms
+2026-11-17 23:20:10.193 [DefaultDispatcher-worker-28 @raw-ws-handler#1496] INFO  ChatWebSocket - WebSocket connected for userId=3
+2026-11-17 23:20:10.201 [DefaultDispatcher-worker-12 @raw-ws-handler#1496] INFO  ChatWebSocket - WebSocket disconnected for userId=3
+2026-11-17 23:20:10.208 [DefaultDispatcher-worker-28 @call-context#1512] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:10.209 [DefaultDispatcher-worker-28 @coroutine#1513] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.210 [DefaultDispatcher-worker-28 @call-context#1512] INFO  io.ktor.test - Application started in 0.002 seconds.
+2026-11-17 23:20:10.210 [DefaultDispatcher-worker-3 @coroutine#1514] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:10.210 [DefaultDispatcher-worker-3 @coroutine#1514] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:10.220 [DefaultDispatcher-worker-10 @call-context#1524] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:10.220 [DefaultDispatcher-worker-10 @coroutine#1525] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.222 [DefaultDispatcher-worker-10 @call-context#1524] INFO  io.ktor.test - Application started in 0.003 seconds.
+2026-11-17 23:20:10.222 [DefaultDispatcher-worker-2 @coroutine#1526] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:10.222 [DefaultDispatcher-worker-2 @coroutine#1526] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:10.228 [DefaultDispatcher-worker-14 @request#1524] INFO  io.ktor.test - 503 Service Unavailable: POST - /users/me/phone-verification in 6ms
+2026-11-17 23:20:10.237 [DefaultDispatcher-worker-4 @call-context#1536] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:10.237 [DefaultDispatcher-worker-4 @coroutine#1537] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.238 [DefaultDispatcher-worker-4 @call-context#1536] INFO  io.ktor.test - Application started in 0.002 seconds.
+2026-11-17 23:20:10.238 [DefaultDispatcher-worker-7 @coroutine#1538] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:10.238 [DefaultDispatcher-worker-7 @coroutine#1538] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:10.246 [DefaultDispatcher-worker-4 @request#1536] INFO  io.ktor.test - 200 OK: POST - /users/me/phone-verification in 8ms
+2026-11-17 23:20:10.256 [DefaultDispatcher-worker-14 @request#1545] INFO  io.ktor.test - 400 Bad Request: POST - /users/me/phone-verification/verify in 9ms
+2026-11-17 23:20:10.259 [DefaultDispatcher-worker-5 @request#1549] INFO  io.ktor.test - 200 OK: POST - /users/me/phone-verification/verify in 2ms
+2026-11-17 23:20:10.259 [DefaultDispatcher-worker-20 @request#1553] INFO  io.ktor.test - 404 Not Found: GET - /users/by-phone in 0ms
+2026-11-17 23:20:10.259 [DefaultDispatcher-worker-9 @request#1557] INFO  io.ktor.test - 404 Not Found: GET - /users/by-phone in 0ms
+2026-11-17 23:20:10.266 [DefaultDispatcher-worker-23 @request#1561] INFO  io.ktor.test - 200 OK: PATCH - /users/me/phone-discovery in 1ms
+2026-11-17 23:20:10.267 [DefaultDispatcher-worker-31 @request#1565] INFO  io.ktor.test - 200 OK: GET - /users/by-phone in 0ms
+2026-11-17 23:20:10.274 [DefaultDispatcher-worker-10 @call-context#1572] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:10.275 [DefaultDispatcher-worker-10 @coroutine#1573] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.275 [DefaultDispatcher-worker-10 @call-context#1572] INFO  io.ktor.test - Application started in 0.001 seconds.
+2026-11-17 23:20:10.275 [DefaultDispatcher-worker-32 @coroutine#1574] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:10.275 [DefaultDispatcher-worker-32 @coroutine#1574] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:10.276 [DefaultDispatcher-worker-10 @request#1572] INFO  io.ktor.test - 200 OK: POST - /users/me/phone-verification in 0ms
+2026-11-17 23:20:10.280 [DefaultDispatcher-worker-14 @request#1581] INFO  io.ktor.test - 400 Bad Request: POST - /users/me/phone-verification/verify in 4ms
+2026-11-17 23:20:10.280 [DefaultDispatcher-worker-14 @request#1585] INFO  io.ktor.test - 400 Bad Request: POST - /users/me/phone-verification/verify in 0ms
+2026-11-17 23:20:10.280 [DefaultDispatcher-worker-3 @request#1589] INFO  io.ktor.test - 400 Bad Request: POST - /users/me/phone-verification/verify in 0ms
+2026-11-17 23:20:10.286 [DefaultDispatcher-worker-3 @request#1593] INFO  io.ktor.test - 400 Bad Request: POST - /users/me/phone-verification/verify in 6ms
+2026-11-17 23:20:10.287 [DefaultDispatcher-worker-22 @request#1597] INFO  io.ktor.test - 400 Bad Request: POST - /users/me/phone-verification/verify in 1ms
+2026-11-17 23:20:10.290 [DefaultDispatcher-worker-26 @request#1601] INFO  io.ktor.test - 400 Bad Request: POST - /users/me/phone-verification/verify in 2ms
+2026-11-17 23:20:10.291 [DefaultDispatcher-worker-26 @request#1605] INFO  io.ktor.test - 200 OK: GET - /users/me/phone-discovery in 1ms
+2026-11-17 23:20:10.296 [DefaultDispatcher-worker-30 @call-context#1612] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:10.296 [DefaultDispatcher-worker-30 @coroutine#1613] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.302 [DefaultDispatcher-worker-30 @call-context#1612] INFO  io.ktor.test - Application started in 0.006 seconds.
+2026-11-17 23:20:10.302 [DefaultDispatcher-worker-26 @coroutine#1614] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:10.302 [DefaultDispatcher-worker-26 @coroutine#1614] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:10.306 [DefaultDispatcher-worker-30 @request#1612] INFO  io.ktor.test - 200 OK: POST - /users/me/phone-verification in 2ms
+2026-11-17 23:20:10.307 [DefaultDispatcher-worker-30 @request#1621] INFO  io.ktor.test - 200 OK: POST - /users/me/phone-verification in 0ms
+2026-11-17 23:20:10.310 [DefaultDispatcher-worker-8 @request#1625] INFO  io.ktor.test - 200 OK: POST - /users/me/phone-verification in 2ms
+2026-11-17 23:20:10.315 [DefaultDispatcher-worker-8 @request#1629] INFO  io.ktor.test - 429 Too Many Requests: POST - /users/me/phone-verification in 5ms
+2026-11-17 23:20:10.322 [DefaultDispatcher-worker-19 @call-context#1636] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:10.322 [DefaultDispatcher-worker-19 @coroutine#1637] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.324 [DefaultDispatcher-worker-19 @call-context#1636] INFO  io.ktor.test - Application started in 0.002 seconds.
+2026-11-17 23:20:10.324 [DefaultDispatcher-worker-6 @coroutine#1638] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:10.324 [DefaultDispatcher-worker-6 @coroutine#1638] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:10.327 [DefaultDispatcher-worker-19 @request#1636] INFO  io.ktor.test - 503 Service Unavailable: GET - /users/me in 3ms
+2026-11-17 23:20:10.335 [DefaultDispatcher-worker-6 @call-context#1648] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:10.335 [DefaultDispatcher-worker-6 @coroutine#1649] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.355 [DefaultDispatcher-worker-6 @call-context#1648] INFO  io.ktor.test - Application started in 0.028 seconds.
+2026-11-17 23:20:10.355 [DefaultDispatcher-worker-17 @coroutine#1650] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:10.355 [DefaultDispatcher-worker-17 @coroutine#1650] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:10.357 [DefaultDispatcher-worker-6 @request#1648] INFO  io.ktor.test - 400 Bad Request: GET - /calls/history in 2ms
+2026-11-17 23:20:10.359 [DefaultDispatcher-worker-30 @request#1657] INFO  io.ktor.test - 400 Bad Request: GET - /calls/history in 1ms
+2026-11-17 23:20:10.361 [DefaultDispatcher-worker-31 @request#1661] INFO  io.ktor.test - 400 Bad Request: GET - /calls/history in 1ms
+2026-11-17 23:20:10.362 [DefaultDispatcher-worker-31 @request#1665] INFO  io.ktor.test - 400 Bad Request: GET - /calls/history in 1ms
+2026-11-17 23:20:10.364 [DefaultDispatcher-worker-12 @request#1669] INFO  io.ktor.test - 400 Bad Request: GET - /calls/history in 2ms
+2026-11-17 23:20:10.368 [DefaultDispatcher-worker-22 @request#1673] INFO  io.ktor.test - 400 Bad Request: GET - /calls/history in 4ms
+2026-11-17 23:20:10.375 [DefaultDispatcher-worker-29 @request#1677] INFO  io.ktor.test - 200 OK: GET - /calls/history in 6ms
+2026-11-17 23:20:10.379 [DefaultDispatcher-worker-10 @call-context#1684] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:10.379 [DefaultDispatcher-worker-10 @coroutine#1685] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.381 [DefaultDispatcher-worker-10 @call-context#1684] INFO  io.ktor.test - Application started in 0.002 seconds.
+2026-11-17 23:20:10.381 [DefaultDispatcher-worker-24 @coroutine#1686] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:10.381 [DefaultDispatcher-worker-24 @coroutine#1686] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:10.382 [DefaultDispatcher-worker-10 @request#1684] INFO  io.ktor.test - 401 Unauthorized: GET - /calls/history in 1ms
+2026-11-17 23:20:10.383 [DefaultDispatcher-worker-10 @request#1693] INFO  io.ktor.test - 401 Unauthorized: GET - /calls/history/private-call in 0ms
+2026-11-17 23:20:10.384 [DefaultDispatcher-worker-9 @request#1697] INFO  io.ktor.test - 200 OK: GET - /calls/history in 0ms
+2026-11-17 23:20:10.386 [DefaultDispatcher-worker-4 @request#1701] INFO  io.ktor.test - 404 Not Found: GET - /calls/history/private-call in 1ms
+2026-11-17 23:20:10.399 [DefaultDispatcher-worker-29 @call-context#1709] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:10.399 [DefaultDispatcher-worker-29 @coroutine#1710] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.400 [DefaultDispatcher-worker-29 @call-context#1709] INFO  io.ktor.test - Application started in 0.001 seconds.
+2026-11-17 23:20:10.400 [DefaultDispatcher-worker-17 @coroutine#1711] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:10.400 [DefaultDispatcher-worker-17 @coroutine#1711] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:10.406 [DefaultDispatcher-worker-29 @request#1709] INFO  io.ktor.test - 201 Created: POST - /calls/invite in 5ms
+2026-11-17 23:20:10.411 [DefaultDispatcher-worker-9 @request#1718] INFO  io.ktor.test - 403 Forbidden: POST - /calls/answer in 3ms
+2026-11-17 23:20:10.419 [DefaultDispatcher-worker-17 @call-context#1725] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:10.419 [DefaultDispatcher-worker-17 @coroutine#1726] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.419 [DefaultDispatcher-worker-17 @call-context#1725] INFO  io.ktor.test - Application started in 0.0 seconds.
+2026-11-17 23:20:10.419 [DefaultDispatcher-worker-29 @coroutine#1727] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:10.419 [DefaultDispatcher-worker-29 @coroutine#1727] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:10.427 [DefaultDispatcher-worker-17 @request#1725] INFO  io.ktor.test - 403 Forbidden: POST - /calls/group/invite in 8ms
+2026-11-17 23:20:10.427 [DefaultDispatcher-worker-26 @request#1734] INFO  io.ktor.test - 201 Created: POST - /calls/group/invite in 0ms
+2026-11-17 23:20:10.437 [DefaultDispatcher-worker-20 @request#1738] INFO  io.ktor.test - 403 Forbidden: POST - /calls/group/6afbcf66-d1ff-41d1-bc7e-2c59c6d482ad/join in 9ms
+2026-11-17 23:20:10.437 [DefaultDispatcher-worker-20 @request#1742] INFO  io.ktor.test - 403 Forbidden: GET - /calls/6afbcf66-d1ff-41d1-bc7e-2c59c6d482ad in 0ms
+2026-11-17 23:20:10.437 [DefaultDispatcher-worker-20 @request#1746] INFO  io.ktor.test - 200 OK: POST - /calls/group/6afbcf66-d1ff-41d1-bc7e-2c59c6d482ad/join in 0ms
+2026-11-17 23:20:10.437 [DefaultDispatcher-worker-20 @request#1750] INFO  io.ktor.test - 200 OK: GET - /calls/6afbcf66-d1ff-41d1-bc7e-2c59c6d482ad in 0ms
+2026-11-17 23:20:10.446 [DefaultDispatcher-worker-20 @request#1754] INFO  io.ktor.test - 200 OK: POST - /calls/group/6afbcf66-d1ff-41d1-bc7e-2c59c6d482ad/leave in 9ms
+2026-11-17 23:20:10.446 [DefaultDispatcher-worker-2 @request#1758] INFO  io.ktor.test - 200 OK: POST - /calls/group/6afbcf66-d1ff-41d1-bc7e-2c59c6d482ad/leave in 0ms
+2026-11-17 23:20:10.450 [DefaultDispatcher-worker-2 @request#1762] INFO  io.ktor.test - 409 Conflict: POST - /calls/group/6afbcf66-d1ff-41d1-bc7e-2c59c6d482ad/join in 4ms
+2026-11-17 23:20:10.450 [DefaultDispatcher-worker-9 @request#1766] INFO  io.ktor.test - 404 Not Found: GET - /calls/does-not-exist in 0ms
+2026-11-17 23:20:10.457 [DefaultDispatcher-worker-10 @call-context#1773] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:10.457 [DefaultDispatcher-worker-10 @coroutine#1774] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.457 [DefaultDispatcher-worker-10 @call-context#1773] INFO  io.ktor.test - Application started in 0.0 seconds.
+2026-11-17 23:20:10.457 [DefaultDispatcher-worker-11 @coroutine#1775] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:10.457 [DefaultDispatcher-worker-11 @coroutine#1775] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:10.461 [DefaultDispatcher-worker-10 @request#1773] INFO  io.ktor.test - 201 Created: POST - /calls/invite in 4ms
+2026-11-17 23:20:10.465 [DefaultDispatcher-worker-26 @request#1782] INFO  io.ktor.test - 200 OK: POST - /calls/answer in 4ms
+2026-11-17 23:20:10.466 [DefaultDispatcher-worker-22 @request#1786] INFO  io.ktor.test - 200 OK: GET - /calls/ad04f32e-ab95-4dc0-830f-8fd8065acbec in 0ms
+2026-11-17 23:20:10.466 [DefaultDispatcher-worker-19 @request#1790] INFO  io.ktor.test - 200 OK: POST - /calls/end in 0ms
+2026-11-17 23:20:10.499 [Test worker @coroutine#1795] INFO  io.ktor.server.Application - Autoreload is disabled because the development mode is off.
+2026-11-17 23:20:10.501 [Test worker @coroutine#1796] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:10.511 [Test worker @coroutine#1795] INFO  io.ktor.server.Application - Application started in 0.012 seconds.
+2026-11-17 23:20:10.908 [eventLoopGroupProxy-3-2 @call-handler#1803] INFO  io.ktor.server.Application - 413 Payload Too Large: POST - /media/upload in 80ms
+2026-11-17 23:20:11.020 [Test worker @coroutine#1797] INFO  io.ktor.server.Application - Responding at http://127.0.0.1:50193
+2026-11-17 23:20:11.027 [Test worker @coroutine#1808] INFO  io.ktor.server.Application - Autoreload is disabled because the development mode is off.
+2026-11-17 23:20:11.027 [Test worker @coroutine#1809] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:11.027 [Test worker @coroutine#1808] INFO  io.ktor.server.Application - Application started in 0.0 seconds.
+2026-11-17 23:20:11.065 [Test worker @coroutine#1810] INFO  io.ktor.server.Application - Responding at http://127.0.0.1:50197
+2026-11-17 23:20:11.573 [eventLoopGroupProxy-6-2 @call-handler#1816] INFO  io.ktor.server.Application - 408 Request Timeout: POST - /media/upload in 508ms
+2026-11-17 23:20:11.695 [Test worker @coroutine#1821] INFO  io.ktor.server.Application - Autoreload is disabled because the development mode is off.
+2026-11-17 23:20:11.696 [Test worker @coroutine#1822] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:11.697 [Test worker @coroutine#1821] INFO  io.ktor.server.Application - Application started in 0.002 seconds.
+2026-11-17 23:20:11.726 [eventLoopGroupProxy-9-2 @call-handler#1829] INFO  io.ktor.server.Application - 400 Bad Request: POST - /media/upload in 0ms
+2026-11-17 23:20:11.842 [Test worker @coroutine#1823] INFO  io.ktor.server.Application - Responding at http://127.0.0.1:50200
+2026-11-17 23:20:11.848 [Test worker @coroutine#1834] INFO  io.ktor.server.Application - Autoreload is disabled because the development mode is off.
+2026-11-17 23:20:11.848 [Test worker @coroutine#1835] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:11.849 [Test worker @coroutine#1834] INFO  io.ktor.server.Application - Application started in 0.001 seconds.
+2026-11-17 23:20:11.876 [Test worker @coroutine#1836] INFO  io.ktor.server.Application - Responding at http://127.0.0.1:50203
+2026-11-17 23:20:11.912 [eventLoopGroupProxy-12-2 @call-handler#1842] INFO  io.ktor.server.Application - 400 Bad Request: POST - /media/upload in 36ms
+2026-11-17 23:20:12.050 [DefaultDispatcher-worker-14 @call-context#1851] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.050 [DefaultDispatcher-worker-14 @coroutine#1852] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.052 [DefaultDispatcher-worker-14 @call-context#1851] INFO  io.ktor.test - Application started in 0.002 seconds.
+2026-11-17 23:20:12.052 [DefaultDispatcher-worker-1 @coroutine#1853] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.052 [DefaultDispatcher-worker-1 @coroutine#1853] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.066 [DefaultDispatcher-worker-2 @request#1851] INFO  io.ktor.test - 201 Created: POST - /media/upload in 14ms
+2026-11-17 23:20:12.076 [DefaultDispatcher-worker-28 @request#1868] INFO  io.ktor.test - 200 OK: GET - /media/3042119798343315035 in 6ms
+2026-11-17 23:20:12.077 [DefaultDispatcher-worker-1 @request#1872] INFO  io.ktor.test - 200 OK: GET - /media/3042119798343315035/download in 0ms
+2026-11-17 23:20:12.097 [DefaultDispatcher-worker-2 @request#1876] INFO  io.ktor.test - 404 Not Found: GET - /media/3042119798343315035 in 0ms
+2026-11-17 23:20:12.097 [DefaultDispatcher-worker-14 @request#1880] INFO  io.ktor.test - 404 Not Found: GET - /media/3042119798343315035/download in 0ms
+2026-11-17 23:20:12.112 [DefaultDispatcher-worker-28 @call-context#1891] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.112 [DefaultDispatcher-worker-28 @coroutine#1895] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.112 [DefaultDispatcher-worker-28 @call-context#1891] INFO  io.ktor.test - Application started in 0.004 seconds.
+2026-11-17 23:20:12.112 [DefaultDispatcher-worker-19 @coroutine#1896] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.112 [DefaultDispatcher-worker-19 @coroutine#1896] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.117 [DefaultDispatcher-worker-26 @request#1894] INFO  io.ktor.test - 201 Created: POST - /media/upload in 5ms
+2026-11-17 23:20:12.117 [DefaultDispatcher-worker-13 @request#1892] INFO  io.ktor.test - 201 Created: POST - /media/upload in 5ms
+2026-11-17 23:20:12.117 [DefaultDispatcher-worker-28 @request#1891] INFO  io.ktor.test - 201 Created: POST - /media/upload in 5ms
+2026-11-17 23:20:12.117 [DefaultDispatcher-worker-7 @request#1893] INFO  io.ktor.test - 201 Created: POST - /media/upload in 5ms
+2026-11-17 23:20:12.130 [DefaultDispatcher-worker-30 @call-context#1940] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.130 [DefaultDispatcher-worker-30 @coroutine#1941] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.131 [DefaultDispatcher-worker-30 @call-context#1940] INFO  io.ktor.test - Application started in 0.001 seconds.
+2026-11-17 23:20:12.131 [DefaultDispatcher-worker-11 @coroutine#1942] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.131 [DefaultDispatcher-worker-11 @coroutine#1942] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.137 [DefaultDispatcher-worker-30 @request#1940] INFO  io.ktor.test - 413 Payload Too Large: POST - /media/upload in 5ms
+2026-11-17 23:20:12.144 [DefaultDispatcher-worker-11 @call-context#1957] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.144 [DefaultDispatcher-worker-11 @coroutine#1958] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.146 [DefaultDispatcher-worker-11 @call-context#1957] INFO  io.ktor.test - Application started in 0.002 seconds.
+2026-11-17 23:20:12.146 [DefaultDispatcher-worker-23 @coroutine#1959] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.146 [DefaultDispatcher-worker-23 @coroutine#1959] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.148 [DefaultDispatcher-worker-6 @request#1957] INFO  io.ktor.test - 413 Payload Too Large: POST - /media/upload in 1ms
+2026-11-17 23:20:12.154 [DefaultDispatcher-worker-1 @call-context#1974] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.154 [DefaultDispatcher-worker-1 @coroutine#1975] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.156 [DefaultDispatcher-worker-1 @call-context#1974] INFO  io.ktor.test - Application started in 0.002 seconds.
+2026-11-17 23:20:12.156 [DefaultDispatcher-worker-11 @coroutine#1976] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.156 [DefaultDispatcher-worker-11 @coroutine#1976] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.158 [DefaultDispatcher-worker-1 @request#1974] INFO  io.ktor.test - 400 Bad Request: POST - /media/upload in 2ms
+2026-11-17 23:20:12.164 [DefaultDispatcher-worker-30 @call-context#1989] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.164 [DefaultDispatcher-worker-30 @coroutine#1990] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.165 [DefaultDispatcher-worker-30 @call-context#1989] INFO  io.ktor.test - Application started in 0.002 seconds.
+2026-11-17 23:20:12.165 [DefaultDispatcher-worker-32 @coroutine#1991] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.165 [DefaultDispatcher-worker-32 @coroutine#1991] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.173 [DefaultDispatcher-worker-8 @request#1989] INFO  io.ktor.test - 201 Created: POST - /media/upload in 7ms
+2026-11-17 23:20:12.178 [DefaultDispatcher-worker-24 @request#2004] INFO  io.ktor.test - 503 Service Unavailable: GET - /media/8813197877249291967/download in 2ms
+2026-11-17 23:20:12.184 [DefaultDispatcher-worker-13 @call-context#2011] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.184 [DefaultDispatcher-worker-13 @coroutine#2012] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.187 [DefaultDispatcher-worker-13 @call-context#2011] INFO  io.ktor.test - Application started in 0.003 seconds.
+2026-11-17 23:20:12.187 [DefaultDispatcher-worker-4 @coroutine#2013] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.187 [DefaultDispatcher-worker-4 @coroutine#2013] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.189 [DefaultDispatcher-worker-13 @request#2011] INFO  io.ktor.test - 413 Payload Too Large: POST - /media/upload in 1ms
+2026-11-17 23:20:12.197 [DefaultDispatcher-worker-32 @call-context#2026] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.197 [DefaultDispatcher-worker-32 @coroutine#2027] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.198 [DefaultDispatcher-worker-32 @call-context#2026] INFO  io.ktor.test - Application started in 0.001 seconds.
+2026-11-17 23:20:12.198 [DefaultDispatcher-worker-9 @coroutine#2028] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.198 [DefaultDispatcher-worker-9 @coroutine#2028] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.305 [DefaultDispatcher-worker-7 @request#2026] INFO  io.ktor.test - 408 Request Timeout: POST - /media/upload in 106ms
+2026-11-17 23:20:12.315 [DefaultDispatcher-worker-16 @call-context#2043] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.315 [DefaultDispatcher-worker-16 @coroutine#2044] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.316 [DefaultDispatcher-worker-16 @call-context#2043] INFO  io.ktor.test - Application started in 0.004 seconds.
+2026-11-17 23:20:12.316 [DefaultDispatcher-worker-24 @coroutine#2045] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.316 [DefaultDispatcher-worker-24 @coroutine#2045] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.320 [DefaultDispatcher-worker-12 @request#2043] INFO  io.ktor.test - 503 Service Unavailable: POST - /media/upload in 4ms
+2026-11-17 23:20:12.325 [DefaultDispatcher-worker-27 @call-context#2060] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.326 [DefaultDispatcher-worker-27 @coroutine#2061] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.326 [DefaultDispatcher-worker-27 @call-context#2060] INFO  io.ktor.test - Application started in 0.001 seconds.
+2026-11-17 23:20:12.326 [DefaultDispatcher-worker-11 @coroutine#2062] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.326 [DefaultDispatcher-worker-11 @coroutine#2062] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.326 [DefaultDispatcher-worker-27 @request#2060] INFO  io.ktor.test - 401 Unauthorized: POST - /media/upload in 0ms
+2026-11-17 23:20:12.326 [DefaultDispatcher-worker-27 @request#2071] INFO  io.ktor.test - 401 Unauthorized: GET - /media/1 in 0ms
+2026-11-17 23:20:12.326 [DefaultDispatcher-worker-30 @request#2075] INFO  io.ktor.test - 401 Unauthorized: GET - /media/1/download in 0ms
+2026-11-17 23:20:12.338 [DefaultDispatcher-worker-3 @call-context#2082] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.338 [DefaultDispatcher-worker-3 @coroutine#2083] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.339 [DefaultDispatcher-worker-3 @call-context#2082] INFO  io.ktor.test - Application started in 0.001 seconds.
+2026-11-17 23:20:12.339 [DefaultDispatcher-worker-17 @coroutine#2084] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.339 [DefaultDispatcher-worker-17 @coroutine#2084] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.346 [DefaultDispatcher-worker-13 @request#2082] INFO  io.ktor.test - 201 Created: POST - /media/upload in 6ms
+2026-11-17 23:20:12.352 [DefaultDispatcher-worker-25 @call-context#2100] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.352 [DefaultDispatcher-worker-25 @coroutine#2101] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.353 [DefaultDispatcher-worker-25 @call-context#2100] INFO  io.ktor.test - Application started in 0.003 seconds.
+2026-11-17 23:20:12.353 [DefaultDispatcher-worker-5 @coroutine#2102] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.353 [DefaultDispatcher-worker-5 @coroutine#2102] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.354 [DefaultDispatcher-worker-25 @request#2100] INFO  io.ktor.test - 404 Not Found: GET - /media/1 in 1ms
+2026-11-17 23:20:12.359 [DefaultDispatcher-worker-27 @call-context#2109] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.359 [DefaultDispatcher-worker-27 @coroutine#2110] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.359 [DefaultDispatcher-worker-27 @call-context#2109] INFO  io.ktor.test - Application started in 0.0 seconds.
+2026-11-17 23:20:12.359 [DefaultDispatcher-worker-7 @coroutine#2111] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.359 [DefaultDispatcher-worker-7 @coroutine#2111] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.359 [DefaultDispatcher-worker-22 @request#2109] INFO  io.ktor.test - 413 Payload Too Large: POST - /media/upload in 0ms
+2026-11-17 23:20:12.372 [DefaultDispatcher-worker-6 @call-context#2126] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.372 [DefaultDispatcher-worker-6 @coroutine#2127] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.373 [DefaultDispatcher-worker-6 @call-context#2126] INFO  io.ktor.test - Application started in 0.002 seconds.
+2026-11-17 23:20:12.374 [DefaultDispatcher-worker-12 @coroutine#2128] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.374 [DefaultDispatcher-worker-12 @coroutine#2128] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.376 [DefaultDispatcher-worker-3 @request#2126] INFO  io.ktor.test - 400 Bad Request: POST - /media/upload in 2ms
+2026-11-17 23:20:12.377 [DefaultDispatcher-worker-22 @request#2140] INFO  io.ktor.test - 400 Bad Request: POST - /media/upload in 0ms
+2026-11-17 23:20:12.386 [DefaultDispatcher-worker-17 @call-context#2152] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.386 [DefaultDispatcher-worker-17 @coroutine#2153] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.388 [DefaultDispatcher-worker-17 @call-context#2152] INFO  io.ktor.test - Application started in 0.003 seconds.
+2026-11-17 23:20:12.388 [DefaultDispatcher-worker-19 @coroutine#2154] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.388 [DefaultDispatcher-worker-19 @coroutine#2154] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.392 [DefaultDispatcher-worker-16 @request#2152] INFO  io.ktor.test - 201 Created: POST - /media/upload in 4ms
+2026-11-17 23:20:12.396 [DefaultDispatcher-worker-16 @request#2169] INFO  io.ktor.test - 404 Not Found: GET - /media/5232498165427311828 in 4ms
+2026-11-17 23:20:12.402 [DefaultDispatcher-worker-16 @call-context#2176] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.402 [DefaultDispatcher-worker-16 @coroutine#2177] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.403 [DefaultDispatcher-worker-16 @call-context#2176] INFO  io.ktor.test - Application started in 0.001 seconds.
+2026-11-17 23:20:12.403 [DefaultDispatcher-worker-3 @coroutine#2178] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.403 [DefaultDispatcher-worker-3 @coroutine#2178] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.408 [DefaultDispatcher-worker-16 @request#2176] INFO  io.ktor.test - 201 Created: POST - /media/upload in 5ms
+2026-11-17 23:20:12.411 [DefaultDispatcher-worker-12 @request#2192] INFO  io.ktor.test - 200 OK: GET - /media/7886534411897760601 in 2ms
+2026-11-17 23:20:12.412 [DefaultDispatcher-worker-6 @request#2196] INFO  io.ktor.test - 200 OK: GET - /media/7886534411897760601/download in 0ms
+2026-11-17 23:20:12.418 [DefaultDispatcher-worker-6 @call-context#2203] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.418 [DefaultDispatcher-worker-6 @coroutine#2204] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.419 [DefaultDispatcher-worker-6 @call-context#2203] INFO  io.ktor.test - Application started in 0.001 seconds.
+2026-11-17 23:20:12.420 [DefaultDispatcher-worker-16 @coroutine#2205] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.420 [DefaultDispatcher-worker-16 @coroutine#2205] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.423 [DefaultDispatcher-worker-24 @request#2203] INFO  io.ktor.test - 400 Bad Request: POST - /media/upload in 3ms
+2026-11-17 23:20:12.430 [DefaultDispatcher-worker-32 @call-context#2220] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.430 [DefaultDispatcher-worker-32 @coroutine#2221] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.430 [DefaultDispatcher-worker-32 @call-context#2220] INFO  io.ktor.test - Application started in 0.0 seconds.
+2026-11-17 23:20:12.430 [DefaultDispatcher-worker-2 @coroutine#2222] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.430 [DefaultDispatcher-worker-2 @coroutine#2222] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.436 [DefaultDispatcher-worker-32 @request#2220] INFO  io.ktor.test - 400 Bad Request: POST - /media/upload in 6ms
+2026-11-17 23:20:12.441 [DefaultDispatcher-worker-30 @request#2234] INFO  io.ktor.test - 400 Bad Request: POST - /media/upload in 3ms
+2026-11-17 23:20:12.446 [DefaultDispatcher-worker-15 @call-context#2246] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.446 [DefaultDispatcher-worker-15 @coroutine#2247] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.446 [DefaultDispatcher-worker-15 @call-context#2246] INFO  io.ktor.test - Application started in 0.0 seconds.
+2026-11-17 23:20:12.446 [DefaultDispatcher-worker-19 @coroutine#2248] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.446 [DefaultDispatcher-worker-19 @coroutine#2248] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.454 [DefaultDispatcher-worker-7 @request#2246] INFO  io.ktor.test - 503 Service Unavailable: POST - /media/upload in 8ms
+2026-11-17 23:20:12.456 [DefaultDispatcher-worker-7 @request#2260] INFO  io.ktor.test - 429 Too Many Requests: POST - /media/upload in 1ms
+2026-11-17 23:20:12.460 [DefaultDispatcher-worker-9 @call-context#2269] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.460 [DefaultDispatcher-worker-9 @coroutine#2270] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.461 [DefaultDispatcher-worker-9 @call-context#2269] INFO  io.ktor.test - Application started in 0.001 seconds.
+2026-11-17 23:20:12.461 [DefaultDispatcher-worker-7 @coroutine#2271] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.461 [DefaultDispatcher-worker-7 @coroutine#2271] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.464 [DefaultDispatcher-worker-27 @request#2269] INFO  io.ktor.test - 201 Created: POST - /media/upload in 3ms
+2026-11-17 23:20:12.466 [DefaultDispatcher-worker-2 @request#2284] INFO  io.ktor.test - 404 Not Found: GET - /media/613709571679825770 in 1ms
+2026-11-17 23:20:12.468 [DefaultDispatcher-worker-23 @request#2288] INFO  io.ktor.test - 404 Not Found: GET - /media/613709571679825770/download in 1ms
+2026-11-17 23:20:12.509 [DefaultDispatcher-worker-5 @call-context#2304] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.509 [DefaultDispatcher-worker-5 @coroutine#2305] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.511 [DefaultDispatcher-worker-5 @call-context#2304] INFO  io.ktor.test - Application started in 0.002 seconds.
+2026-11-17 23:20:12.511 [DefaultDispatcher-worker-6 @coroutine#2306] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.511 [DefaultDispatcher-worker-6 @coroutine#2306] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.513 [DefaultDispatcher-worker-5 @request#2304] INFO  io.ktor.test - 400 Bad Request: POST - /devices/push-token in 2ms
+2026-11-17 23:20:12.518 [DefaultDispatcher-worker-16 @call-context#2316] INFO  io.ktor.test - No ktor.deployment.watch patterns specified, automatic reload is not active.
+2026-11-17 23:20:12.518 [DefaultDispatcher-worker-16 @coroutine#2317] INFO  v.e.h.a.b.common.DatabaseManager - DB_URL not set; running backend skeleton without PostgreSQL pool.
+2026-11-17 23:20:12.518 [DefaultDispatcher-worker-16 @call-context#2316] INFO  io.ktor.test - Application started in 0.0 seconds.
+2026-11-17 23:20:12.518 [DefaultDispatcher-worker-4 @coroutine#2318] INFO  io.ktor.test - Responding at http://localhost:80
+2026-11-17 23:20:12.518 [DefaultDispatcher-worker-4 @coroutine#2318] INFO  io.ktor.test - Responding at https://localhost:443
+2026-11-17 23:20:12.518 [DefaultDispatcher-worker-16 @request#2316] INFO  io.ktor.test - 401 Unauthorized: POST - /devices/push-token in 0ms
+2026-11-17 23:20:12.526 [DefaultDispatcher-worker-16 @request#2325] INFO  io.ktor.test - 200 OK: POST - /devices/push-token in 8ms
+2026-11-17 23:20:12.527 [DefaultDispatcher-worker-32 @request#2329] INFO  io.ktor.test - 204 No Content: DELETE - /devices/push-token/device-1 in 0ms
+> Task :test
+> Task :assemble
+> Task :check
+> Task :build
+
+BUILD SUCCESSFUL in 32s
+8 actionable tasks: 7 executed, 1 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.6.0/userguide/configuration_cache_enabling.html

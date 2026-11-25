@@ -1,0 +1,31 @@
+{
+  "/calls/history": {
+    "status": 200,
+    "PASS": true
+  },
+  "/calls/history?missed=true": {
+    "status": 200,
+    "PASS": true
+  },
+  "/calls/history?userId=18": {
+    "status": 200,
+    "PASS": true
+  },
+  "/calls/history?limit=0": {
+    "status": 400,
+    "PASS": true
+  },
+  "/calls/history?cursor=bad": {
+    "status": 400,
+    "PASS": true
+  },
+  "/calls/history/ui07_nonexistent_fixture": {
+    "status": 404,
+    "PASS": true
+  },
+  "anonymous": {
+    "status": 401,
+    "PASS": true
+  },
+  "source": "Real Backend QA 18080 / PostgreSQL android_chat_qa 55484; QA17 has zero call rows; no calls created"
+}

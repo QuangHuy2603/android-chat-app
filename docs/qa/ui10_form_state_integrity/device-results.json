@@ -1,0 +1,12 @@
+{
+  "avatarDeferredCancelTabBackLogoutSaveRecreate": "PASS",
+  "avatarUrl": "\/users\/avatars\/avatar-71-1794927817227.jpg",
+  "fixtureUserId": 71,
+  "groupId": 88,
+  "groupMemberCount": 3,
+  "avatarUploadSha256": "c6e5693e014ac6382d4987c8872d7533e4229e8a8189237f109a35ce328b62a4",
+  "groupCommittedName": "UI10 QA commit 1794927803",
+  "groupFlowBackgroundRecreateDiscardCommit": "PASS",
+  "originalSessionRestored": true,
+  "themeLanguageRestored": true
+}

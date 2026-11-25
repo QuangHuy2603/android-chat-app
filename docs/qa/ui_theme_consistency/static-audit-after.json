@@ -1,0 +1,117 @@
+[
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\MainActivity.kt",
+    "line": 352,
+    "code": "darkTheme = themePreference.resolveDarkTheme(isSystemInDarkTheme()),"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\AppStatusColors.kt",
+    "line": 14,
+    "code": "if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF81C995) else Color(0xFF176B32)"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\AppStatusColors.kt",
+    "line": 16,
+    "code": "if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF163C25) else Color(0xFFE7F4EA)"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\AppStatusColors.kt",
+    "line": 18,
+    "code": "if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFB6F2C6) else Color(0xFF0E5124)"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Color.kt",
+    "line": 5,
+    "code": "val Purple80 = Color(0xFFD0BCFF)"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Color.kt",
+    "line": 6,
+    "code": "val PurpleGrey80 = Color(0xFFCCC2DC)"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Color.kt",
+    "line": 7,
+    "code": "val Pink80 = Color(0xFFEFB8C8)"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Color.kt",
+    "line": 9,
+    "code": "val Purple40 = Color(0xFF6650a4)"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Color.kt",
+    "line": 10,
+    "code": "val PurpleGrey40 = Color(0xFF625b71)"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Color.kt",
+    "line": 11,
+    "code": "val Pink40 = Color(0xFF7D5260)"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+    "line": 35,
+    "code": "background = Color(0xFF141218),"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+    "line": 36,
+    "code": "surface = Color(0xFF141218),"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+    "line": 43,
+    "code": "background = Color(0xFFFFFBFE),"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+    "line": 44,
+    "code": "surface = Color(0xFFFFFBFE),"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+    "line": 53,
+    "code": "darkTheme: Boolean = isSystemInDarkTheme(),"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+    "line": 102,
+    "code": "MaterialTheme("
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\feature\\media\\call\\CallScreen.kt",
+    "line": 104,
+    "code": "color = if (hasVideoBackground) Color.Black.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceContainerHigh,"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\feature\\media\\call\\CallScreen.kt",
+    "line": 109,
+    "code": "color = if (hasVideoBackground) Color.White else MaterialTheme.colorScheme.onSurface,"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\feature\\media\\call\\GroupCallScreen.kt",
+    "line": 269,
+    "code": "color = Color.Black.copy(alpha = 0.55f),"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\feature\\media\\call\\GroupCallScreen.kt",
+    "line": 277,
+    "code": "color = Color.White,"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\feature\\media\\ui\\MediaPickerScreen.kt",
+    "line": 442,
+    "code": "color = Color.Black.copy(alpha = 0.68f),"
+  },
+  {
+    "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\feature\\media\\ui\\MediaPickerScreen.kt",
+    "line": 448,
+    "code": "color = Color.White,"
+  },
+  {
+    "file": "android-app\\app\\src\\debug\\java\\vn\\edu\\hcmute\\androidchat\\feature\\media\\debug\\DebugAppTheme.kt",
+    "line": 19,
+    "code": "AndroidChatTheme(darkTheme = resolvedTheme.resolveDarkTheme(isSystemInDarkTheme()), appLanguage = resolvedLanguage, content = content)"
+  }
+]

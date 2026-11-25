@@ -1,0 +1,16 @@
+{
+  "BackendPid": 28844,
+  "ProcessName": "java",
+  "PostgresConnections": [
+    {
+      "RemoteAddress": "127.0.0.1",
+      "RemotePort": 55484,
+      "State": 5
+    },
+    {
+      "RemoteAddress": "127.0.0.1",
+      "RemotePort": 55484,
+      "State": 5
+    }
+  ]
+}

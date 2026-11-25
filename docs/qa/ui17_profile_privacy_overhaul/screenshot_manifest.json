@@ -1,0 +1,66 @@
+[
+  {
+    "file": "personal_information_list.png",
+    "sha256": "f8c948abf45f57b1869ea6a3e765a18e613a545e02162f953ccf5b52840d272d"
+  },
+  {
+    "file": "personal_field_editor.png",
+    "sha256": "d8fd307a2708f8b7706826d14e28521db0eaca2d1a9b1cb82f495a3e848c7eac"
+  },
+  {
+    "file": "personal_field_privacy_sheet.png",
+    "sha256": "4113fa405aa9379a7601fcc6e385890bce200784678086f004b9edde01c910eb"
+  },
+  {
+    "file": "work_field_editor.png",
+    "sha256": "9304c501d6a8f78c2acd99df468228d54effba1bd2d7fed433d3beed5a2b5825"
+  },
+  {
+    "file": "avatar_source_bottomsheet.png",
+    "sha256": "3206aa301ff53385fd477bfa21a4386b41945eb199f3eb1cb80f1650a9af2617"
+  },
+  {
+    "file": "bio_editor.png",
+    "sha256": "d9f9a41e77dbae955e3795e3955e832073ce2f120eb106ebd69ecbb26a5f6a3a"
+  },
+  {
+    "file": "my_qr_screen.png",
+    "sha256": "88205fa1fca3868206e9d3996ff6326f0c6ddfbc9544f66ea286c73bb547b83f"
+  },
+  {
+    "file": "privacy_main.png",
+    "sha256": "b3c46b974ca39a851ede6fff8f257e86316f83a210d104843f7fa7a25db3b8a0"
+  },
+  {
+    "file": "read_receipt_bottomsheet.png",
+    "sha256": "1dc95f3a65de6db99e513b40f1e7512353c0b1698847476eb520efbceaddc3bb"
+  },
+  {
+    "file": "message_permission_bottomsheet.png",
+    "sha256": "b0fa2d3e53a5dd0bf97bfbc2e9c6a82e6d0d9be62de6a76b2d9538dadd6fd327"
+  },
+  {
+    "file": "call_permission_bottomsheet.png",
+    "sha256": "cfb9e84299a8bd041e3132accf19d73671b584bd6bd2c7b0505dcf38ab9305f4"
+  },
+  {
+    "file": "blocked_messages.png",
+    "sha256": "18b73e4b4eb22970e154aae10454b85b0e0abc718d2c131c9ff93942fbc72a8b"
+  },
+  {
+    "file": "blocked_calls.png",
+    "sha256": "3e87398b84fb5423f5a332cca5e66c097d35699bfefb504c7ba563bc30bfcb5e"
+  },
+  {
+    "file": "discovery_sources.png",
+    "sha256": "cdeb981ef1feb2c09d99d38c6f6469814fc915ec8d3b62c841845f9c806238e7"
+  },
+  {
+    "file": "privacy_dark.png",
+    "sha256": "d988d39d5cde6925b42ae3fafa09132dca937fb104a62fed37faf8cba863990a"
+  },
+  {
+    "file": "qr_raw.png",
+    "sha256": "50f4d1611f8f18ba2818e22e824ebf0dba1b5c6bd77ba6077b2a2a5ba3252571"
+  }
+]

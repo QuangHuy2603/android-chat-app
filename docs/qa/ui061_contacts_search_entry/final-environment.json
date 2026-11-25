@@ -1,0 +1,20 @@
+{
+  "health": {
+    "status": "UP",
+    "service": "android-chat-backend",
+    "database": "UP",
+    "timestamp": "2026-11-17T08:18:52.420805600Z"
+  },
+  "adbReverse": "UsbFfs tcp:18080 tcp:18080",
+  "appRelaunched": true,
+  "screenshots": {
+    "ui061_contacts_dark.png": "60fe52705cda9bd7a171c6a0e866e810414f1f7412eac4ac23760b6b7776742f",
+    "ui061_contacts_light.png": "dcd34c36eaf7ee66b1b4488e25be03b406f1f286a0a3b37e0ce1c51336594259",
+    "unified_search_dark.png": "94cecd499daa3e652f90f225e567c47829f54012fdf38625343562759106bcda",
+    "unified_search_from_chats.png": "25d0725634879ffa00a03a700d7df514a4f4009c60e428b9502dc9cbee2be3c9",
+    "unified_search_from_contacts.png": "69fefd2db692c59c1bd7bdbf7e891cf87c8b658fccca2e8049313d2d9cea38ce",
+    "unified_search_keyboard.png": "28b273998bdbe955757e2a18c15eb6f212bf91f16f13996337a2fe3c718ef3f7",
+    "unified_search_recent.png": "3b689b28756fc3df71e68ad0670e4b2aebc904414de306c2ad0df3bc4cafbe60",
+    "unified_search_results.png": "9be050a6ac19f52c44320e91ce963f08f7dcbf31483f0710fce8ef804bf0ef62"
+  }
+}

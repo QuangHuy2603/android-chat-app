@@ -1,0 +1,19 @@
+{
+  "PowerShellVersion": "5.1.26100.9818",
+  "FirstRun": "PASS - started QA Backend",
+  "SecondRun": "PASS - reused existing QA Backend",
+  "BackendPid": [
+    5596
+  ],
+  "SingleBackendProcess": true,
+  "BackendStatus": "UP",
+  "DatabaseStatus": "UP",
+  "QaDatabasePort": 55484,
+  "AdbReverse": [
+    "UsbFfs tcp:18080 tcp:18080",
+    ""
+  ],
+  "PrivatePasswordOutsideTemp": true,
+  "PrivatePasswordAclOnlyCurrentUser": true,
+  "ProductionSourceChanged": false
+}

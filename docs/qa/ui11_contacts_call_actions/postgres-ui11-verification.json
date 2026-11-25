@@ -1,0 +1,14 @@
+{
+  "unfriendAbsent": true,
+  "blockPresent": true,
+  "directChatStillExists": true,
+  "call_sessions_digest": "d751713988987e9331980363e24189ce",
+  "database": "android_chat_qa",
+  "port": 55484,
+  "fixtureUserIds": [
+    80,
+    81,
+    82
+  ],
+  "callHistoryUnchanged": true
+}

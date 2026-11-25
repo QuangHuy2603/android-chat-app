@@ -1,0 +1,245 @@
+[
+  {
+    "test": "GET /health",
+    "expected": 200,
+    "actual": 200,
+    "pass": true
+  },
+  {
+    "test": "database UP",
+    "pass": true
+  },
+  {
+    "test": "GET /users/me",
+    "expected": 401,
+    "actual": 401,
+    "pass": true
+  },
+  {
+    "test": "GET /users/me",
+    "expected": 401,
+    "actual": 401,
+    "pass": true
+  },
+  {
+    "test": "POST /auth/register",
+    "expected": 201,
+    "actual": 201,
+    "pass": true
+  },
+  {
+    "test": "POST /auth/register",
+    "expected": 201,
+    "actual": 201,
+    "pass": true
+  },
+  {
+    "test": "POST /auth/register",
+    "expected": 201,
+    "actual": 201,
+    "pass": true
+  },
+  {
+    "test": "POST /auth/register",
+    "expected": 201,
+    "actual": 201,
+    "pass": true
+  },
+  {
+    "test": "POST /auth/login",
+    "expected": 200,
+    "actual": 200,
+    "pass": true
+  },
+  {
+    "test": "PATCH /users/me",
+    "expected": 200,
+    "actual": 200,
+    "pass": true
+  },
+  {
+    "test": "POST /users/me/phone-verification",
+    "expected": 200,
+    "actual": 200,
+    "pass": true
+  },
+  {
+    "test": "GET /users/by-phone",
+    "expected": 404,
+    "actual": 404,
+    "pass": true
+  },
+  {
+    "test": "POST /users/me/phone-verification/verify",
+    "expected": 200,
+    "actual": 200,
+    "pass": true
+  },
+  {
+    "test": "GET /users/by-phone",
+    "expected": 404,
+    "actual": 404,
+    "pass": true
+  },
+  {
+    "test": "PATCH /users/me/phone-discovery",
+    "expected": 200,
+    "actual": 200,
+    "pass": true
+  },
+  {
+    "test": "GET /users/by-phone",
+    "expected": 200,
+    "actual": 200,
+    "pass": true
+  },
+  {
+    "test": "phone privacy",
+    "pass": true
+  },
+  {
+    "test": "POST /friend-requests",
+    "expected": 201,
+    "actual": 201,
+    "pass": true
+  },
+  {
+    "test": "POST /friend-requests/3/accept",
+    "expected": 200,
+    "actual": 200,
+    "pass": true
+  },
+  {
+    "test": "POST /friend-requests",
+    "expected": 201,
+    "actual": 201,
+    "pass": true
+  },
+  {
+    "test": "POST /friend-requests/4/reject",
+    "expected": 200,
+    "actual": 200,
+    "pass": true
+  },
+  {
+    "test": "POST /conversations/direct",
+    "expected": 200,
+    "actual": 200,
+    "pass": true
+  },
+  {
+    "test": "POST /conversations/group",
+    "expected": 201,
+    "actual": 201,
+    "pass": true
+  },
+  {
+    "test": "GET /conversations/3/messages",
+    "expected": [
+      403,
+      404
+    ],
+    "actual": 403,
+    "pass": true
+  },
+  {
+    "test": "WS ACK",
+    "pass": true
+  },
+  {
+    "test": "receipt DELIVERED",
+    "pass": true
+  },
+  {
+    "test": "receipt READ",
+    "pass": true
+  },
+  {
+    "test": "POST /users/5/block",
+    "expected": 204,
+    "actual": 204,
+    "pass": true
+  },
+  {
+    "test": "POST /conversations/direct",
+    "expected": 403,
+    "actual": 403,
+    "pass": true
+  },
+  {
+    "test": "POST /messages/1/forward",
+    "expected": 403,
+    "actual": 403,
+    "pass": true
+  },
+  {
+    "test": "WS block",
+    "pass": true
+  },
+  {
+    "test": "group unaffected",
+    "pass": true
+  },
+  {
+    "test": "DELETE /users/5/block",
+    "expected": 204,
+    "actual": 204,
+    "pass": true
+  },
+  {
+    "test": "unblock",
+    "pass": true
+  },
+  {
+    "test": "POST /media/upload",
+    "expected": 201,
+    "actual": 201,
+    "pass": true
+  },
+  {
+    "test": "GET /media/176574960172801813/download",
+    "expected": 200,
+    "actual": 200,
+    "pass": true
+  },
+  {
+    "test": "download bytes",
+    "pass": true
+  },
+  {
+    "test": "GET /media/176574960172801813/download",
+    "expected": 404,
+    "actual": 404,
+    "pass": true
+  },
+  {
+    "test": "POST /auth/refresh",
+    "expected": 200,
+    "actual": 200,
+    "pass": true
+  },
+  {
+    "test": "POST /auth/refresh",
+    "expected": 401,
+    "actual": 401,
+    "pass": true
+  },
+  {
+    "test": "POST /auth/logout",
+    "expected": 200,
+    "actual": 200,
+    "pass": true
+  },
+  {
+    "test": "GET /users/me",
+    "expected": 401,
+    "actual": 401,
+    "pass": true
+  },
+  {
+    "test": "POST /auth/refresh",
+    "expected": 401,
+    "actual": 401,
+    "pass": true
+  }
+]

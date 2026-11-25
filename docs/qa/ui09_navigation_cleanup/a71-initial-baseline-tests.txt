@@ -1,0 +1,324 @@
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest:
+INSTRUMENTATION_STATUS: test=registerThroughFormReturnsToLoginAndRequiresExplicitSignIn
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=registerThroughFormReturnsToLoginAndRequiresExplicitSignIn
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=englishIconActionsHaveAccessibleLabelsAndMinimumTouchTarget
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=englishIconActionsHaveAccessibleLabelsAndMinimumTouchTarget
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=loginFormDisplaysLocalizedEmailAndPasswordFields
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=loginFormDisplaysLocalizedEmailAndPasswordFields
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=textLinksReplaceModeButtonsAndBackReturnsToLogin
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=textLinksReplaceModeButtonsAndBackReturnsToLogin
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=darkRegisterWithKeyboardCanScrollToPasswordSubmitAndReturnLink
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=darkRegisterWithKeyboardCanScrollToPasswordSubmitAndReturnLink
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=passwordVisibilityPreservesTextFocusAndResetsForNewForm
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=passwordVisibilityPreservesTextFocusAndResetsForNewForm
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui04ContactsDeviceTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+vn.edu.hcmute.androidchat.Ui04ContactsDeviceTest:
+INSTRUMENTATION_STATUS: test=friendsAreDefaultSortedAndManagementDoesNotOpenChatInBothThemes
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui04ContactsDeviceTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=friendsAreDefaultSortedAndManagementDoesNotOpenChatInBothThemes
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui04ContactsDeviceTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=globalPeopleSearchShowsGroupedResultsAndSupportsSelection
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui04ContactsDeviceTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=globalPeopleSearchShowsGroupedResultsAndSupportsSelection
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui05HeaderRenderTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+vn.edu.hcmute.androidchat.Ui05HeaderRenderTest:
+INSTRUMENTATION_STATUS: test=profileIdentityRemainsEditableWhileChatsHasNoRedundantHeaderInBothThemes
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui05HeaderRenderTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=profileIdentityRemainsEditableWhileChatsHasNoRedundantHeaderInBothThemes
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui06SearchRenderTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+vn.edu.hcmute.androidchat.Ui06SearchRenderTest:
+INSTRUMENTATION_STATUS: test=longRecentNamesScrollAndEllipsizeAtFont13InBothThemes
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui06SearchRenderTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=longRecentNamesScrollAndEllipsizeAtFont13InBothThemes
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui07CallHistoryRenderTest
+INSTRUMENTATION_STATUS: current=11
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+vn.edu.hcmute.androidchat.Ui07CallHistoryRenderTest:
+INSTRUMENTATION_STATUS: test=historySearchPagingDetailsAndFontThemes
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui07CallHistoryRenderTest
+INSTRUMENTATION_STATUS: current=11
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=historySearchPagingDetailsAndFontThemes
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui07CallHistoryRenderTest
+INSTRUMENTATION_STATUS: current=12
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=networkErrorRetryAndEmptyState
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui07CallHistoryRenderTest
+INSTRUMENTATION_STATUS: current=12
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=networkErrorRetryAndEmptyState
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui09RelocatedPanelsTest
+INSTRUMENTATION_STATUS: current=13
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+vn.edu.hcmute.androidchat.Ui09RelocatedPanelsTest:
+INSTRUMENTATION_STATUS: test=ownersDoNotShareRequestsPrivacyDraftOrEmptyFriendView
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui09RelocatedPanelsTest
+INSTRUMENTATION_STATUS: current=13
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=ownersDoNotShareRequestsPrivacyDraftOrEmptyFriendView
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui09RelocatedPanelsTest
+INSTRUMENTATION_STATUS: current=14
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=movedRequestsAndPrivacyKeepRealViewModelCallbacks
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui09RelocatedPanelsTest
+INSTRUMENTATION_STATUS: current=14
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=movedRequestsAndPrivacyKeepRealViewModelCallbacks
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest
+INSTRUMENTATION_STATUS: current=15
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest:
+INSTRUMENTATION_STATUS: test=bothEntriesRealResultsRecentsBackFiltersAndAccountBoundary
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest
+INSTRUMENTATION_STATUS: current=15
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: expected:<[11, 12, 13, 14, 15, 16, 17, 18, 19]> but was:<[13, 14, 15, 16, 17, 18, 19]>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest.assertConnectionsSnapshot(Ui06UnifiedSearchLiveTest.kt:183)
+	at vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest.verifyBlueMainTabs(Ui06UnifiedSearchLiveTest.kt:132)
+	at vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest.access$verifyBlueMainTabs(Ui06UnifiedSearchLiveTest.kt:32)
+	at vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest$verifyBlueMainTabs$1.invokeSuspend(Unknown Source:15)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:101)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:46)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:94)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:70)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:48)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest.bothEntriesRealResultsRecentsBackFiltersAndAccountBoundary(Ui06UnifiedSearchLiveTest.kt:232)
+
+INSTRUMENTATION_STATUS: stream=
+Error in bothEntriesRealResultsRecentsBackFiltersAndAccountBoundary(vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest):
+java.lang.AssertionError: expected:<[11, 12, 13, 14, 15, 16, 17, 18, 19]> but was:<[13, 14, 15, 16, 17, 18, 19]>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest.assertConnectionsSnapshot(Ui06UnifiedSearchLiveTest.kt:183)
+	at vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest.verifyBlueMainTabs(Ui06UnifiedSearchLiveTest.kt:132)
+	at vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest.access$verifyBlueMainTabs(Ui06UnifiedSearchLiveTest.kt:32)
+	at vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest$verifyBlueMainTabs$1.invokeSuspend(Unknown Source:15)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:101)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:46)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:94)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:70)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:48)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest.bothEntriesRealResultsRecentsBackFiltersAndAccountBoundary(Ui06UnifiedSearchLiveTest.kt:232)
+
+INSTRUMENTATION_STATUS: test=bothEntriesRealResultsRecentsBackFiltersAndAccountBoundary
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.ThemeRootDeviceTest
+INSTRUMENTATION_STATUS: current=16
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+vn.edu.hcmute.androidchat.ThemeRootDeviceTest:
+INSTRUMENTATION_STATUS: test=liveSwitchAndRecreatedRootRetainPreferenceAndSession
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.ThemeRootDeviceTest
+INSTRUMENTATION_STATUS: current=16
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=liveSwitchAndRecreatedRootRetainPreferenceAndSession
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.ThemeConsistencyDeviceTest
+INSTRUMENTATION_STATUS: current=17
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=
+vn.edu.hcmute.androidchat.ThemeConsistencyDeviceTest:
+INSTRUMENTATION_STATUS: test=everyOwnedScreenUsesResolvedThemeAndSettingsPersistWithoutSessionChanges
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=vn.edu.hcmute.androidchat.ThemeConsistencyDeviceTest
+INSTRUMENTATION_STATUS: current=17
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=17
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=everyOwnedScreenUsesResolvedThemeAndSettingsPersistWithoutSessionChanges
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 79,276
+There was 1 failure:
+1) bothEntriesRealResultsRecentsBackFiltersAndAccountBoundary(vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest)
+java.lang.AssertionError: expected:<[11, 12, 13, 14, 15, 16, 17, 18, 19]> but was:<[13, 14, 15, 16, 17, 18, 19]>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest.assertConnectionsSnapshot(Ui06UnifiedSearchLiveTest.kt:183)
+	at vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest.verifyBlueMainTabs(Ui06UnifiedSearchLiveTest.kt:132)
+	at vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest.access$verifyBlueMainTabs(Ui06UnifiedSearchLiveTest.kt:32)
+	at vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest$verifyBlueMainTabs$1.invokeSuspend(Unknown Source:15)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
+	at kotlinx.coroutines.UndispatchedCoroutine.afterResume(CoroutineContext.kt:266)
+	at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:101)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:46)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:94)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:70)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:48)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest.bothEntriesRealResultsRecentsBackFiltersAndAccountBoundary(Ui06UnifiedSearchLiveTest.kt:232)
+
+FAILURES!!!
+Tests run: 17,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

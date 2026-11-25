@@ -1,0 +1,9 @@
+# UI-13 — Profile V1 design
+
+2026-11-18, Android production UI in mobile-main, AUTH/settings ownership + shared navigation. Explicit UI-only refinement; no new personal-info feature/API/schema or claim of rubric gate completion. Existing Blue/Light/Dark/System and three-tab scaffold retained. The described Instagram/personal/work reference images are absent from this attachment directory (text only); Stitch/reference pixel comparison NOT VERIFIED. Layout follows the written requirements; no external assets/design copied.
+
+ProfileTopBar replaces global Search/+ only for PROFILE. Username is from the official authenticated User, distinct from displayName. Username + ExpandMore is centered in the entire width with symmetric64dp reserved margins; text one-line ellipsis, chevron20dp, gear48dp at trailing edge. Chevron is visual only, no dropdown/click role/fake callback. The gear is the only header action. Light reuses LightSearchBarBlue/white; dark reuses primaryContainer/onPrimaryContainer. No independent palette, gradient or new icons library.
+
+Read-only scroll body: centered96dp existing UserAvatar (saved remote URL or initial fallback), centered headline displayName (fallback username, not email), and optional full multiline saved bio with original line breaks. Avatar has no click/picker or Change avatar button. The five personal rows and two work rows use consistent icons/labels/neutral Chưa cập nhật values, no edit pencil, no per-field large cards or invented company/date/relationship. Two dividers separate identity/personal/work. Content scrolls inside shared scaffold while header/footer stay fixed; no fixed screen height.
+
+ProfileScreen takes only User + avatar base URL, with no repository/save/picker/field-change callbacks. It reads authenticatedUser.user, never profileDisplayName/profileBio/pendingAvatar drafts. Editing remains in existing Settings combined editor, reachable through gear.

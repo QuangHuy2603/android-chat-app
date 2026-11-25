@@ -1,0 +1,18 @@
+{
+  "unit": {
+    "tests": 142,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "suites": 24,
+  "lint": {
+    "Warning": 59,
+    "Hint": 2
+  },
+  "a71DeviceTests": {
+    "tests": 5,
+    "pass": 5
+  },
+  "apkSha256": "03d2099133054022c184036791fb6cd49e0a0050459143eeea3e97907cfe41c7"
+}

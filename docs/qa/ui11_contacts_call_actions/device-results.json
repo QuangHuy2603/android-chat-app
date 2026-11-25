@@ -1,0 +1,15 @@
+{
+  "threeTabFooterEqualWidths": "PASS",
+  "lightDarkFriendIcons": "PASS",
+  "longPressBackCancel": "PASS",
+  "swipeLeftRightNoMutation": "PASS",
+  "directChatBack": "PASS",
+  "recreate": "PASS",
+  "confirmedUnfriendAndBlockRealApi": "PASS",
+  "fixtureUserId": 80,
+  "unfriendedPeer": 81,
+  "blockedPeer": 82,
+  "realCallButtonsPressed": false,
+  "originalSessionRestored": true,
+  "themeLanguageRestored": true
+}

@@ -1,0 +1,2 @@
+11-16 21:32:13.015 14395 20462 E AndroidRuntime: Process: com.google.android.documentsui, PID: 14395
+11-16 21:32:13.015 14395 20462 E AndroidRuntime: Caused by: java.lang.SecurityException: Permission Denial: opening provider com.android.externalstorage.ExternalStorageProvider from ProcessRecord{80f58c5 14395:com.google.android.documentsui/u0a76} (pid=14395, uid=10076) requires that you obtain access using ACTION_OPEN_DOCUMENT or related APIs

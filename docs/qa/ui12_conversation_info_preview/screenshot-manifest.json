@@ -1,0 +1,11 @@
+{
+  "source": "Real MainActivity Samsung A71 existing QA direct57/peer19; no calls/messages/media created",
+  "sha256": {
+    "chat_topbar_dark.png": "ca8acf24bf92083317186c2f40244c8fff6d09dae0c99fb4abb3cc08d4da4952",
+    "chat_topbar_light.png": "a0c76cc6b968eac421cb0bb507ca7c279f1b8b6837e914bea40a75d641d9934c",
+    "conversation_info_bottom.png": "640b1d19181905b046f61b638cb31daa098fe079b111c9e499cf09384bfb5f65",
+    "conversation_info_dark.png": "d8fc01784062fdfac2794b1636674402c58487e1ffd0d3453946b66be4bf149d",
+    "conversation_info_media.png": "45519b38a58be070b99af65662b59a3757338413ef131afb64f253e998e6fa0e",
+    "conversation_info_top.png": "7502c66127294333d29fda6c5915fffc5c9991ecb6d999c42f82ea3e3ffc20de"
+  }
+}

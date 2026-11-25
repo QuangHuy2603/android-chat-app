@@ -1,0 +1,10 @@
+
+vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest:.....
+vn.edu.hcmute.androidchat.Ui04ContactsDeviceTest:..
+vn.edu.hcmute.androidchat.ThemeRootDeviceTest:.
+
+Time: 21,273
+
+OK (8 tests)
+
+

@@ -1,0 +1,16 @@
+
+vn.edu.hcmute.androidchat.qa.Phase8MediaDeviceTest:INSTRUMENTATION_STATUS: phase8_media={"name":"QA7_test_image.jpg","mimeType":"image\/jpeg","bytes":46268,"mediaId":720956455191336344,"messageId":78,"sha256":"8328633c972393c60d67fce2b7c1bae28e63b65c841cd816bc6a651d74207d0f","downloadSha256":"8328633c972393c60d67fce2b7c1bae28e63b65c841cd816bc6a651d74207d0f","progressMonotonic":true,"temporaryUri":true}
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: phase8_media={"name":"QA7_test_image.png","mimeType":"image\/png","bytes":12604,"mediaId":8157360657791475098,"messageId":79,"sha256":"778c7d83f5394484b3f656d2dac657f756d68927f0500d298527d44361c1a36c","downloadSha256":"778c7d83f5394484b3f656d2dac657f756d68927f0500d298527d44361c1a36c","progressMonotonic":true,"temporaryUri":true}
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: phase8_media={"name":"QA7_test_document.pdf","mimeType":"application\/pdf","bytes":704,"mediaId":6945601154610943758,"messageId":80,"sha256":"c976275f0082bf974caae862f67f204cd48ffb256dfb38435f0de2141cc0b563","downloadSha256":"c976275f0082bf974caae862f67f204cd48ffb256dfb38435f0de2141cc0b563","progressMonotonic":true,"temporaryUri":true}
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: phase8_media={"name":"QA7_test_document.txt","mimeType":"text\/plain","bytes":2220,"mediaId":6188573126415958599,"messageId":81,"sha256":"df36a3859b43db7d4ffe1c9acaf32deb3ffd26f162bdb6e716c445c39f2802df","downloadSha256":"df36a3859b43db7d4ffe1c9acaf32deb3ffd26f162bdb6e716c445c39f2802df","progressMonotonic":true,"temporaryUri":true}
+INSTRUMENTATION_STATUS_CODE: 0
+.
+
+Time: 1,375
+
+OK (1 test)
+
+

@@ -1,0 +1,28 @@
+{
+  "androidUnit": {
+    "suites": 25,
+    "tests": 152,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "backend": {
+    "suites": 12,
+    "tests": 73,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "postgresIntegration": {
+    "suites": 2,
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Warning": 59,
+    "Hint": 2
+  },
+  "apkSha256": "833e48581b2ab80a995431733706070b93ae45765520f4b62f8848129d725fce"
+}

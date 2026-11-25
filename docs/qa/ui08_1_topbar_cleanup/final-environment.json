@@ -1,0 +1,15 @@
+{
+  "health": {
+    "status": "UP",
+    "service": "android-chat-backend",
+    "database": "UP",
+    "timestamp": "2026-11-17T13:39:29.397981600Z"
+  },
+  "adbReverse": "UsbFfs tcp:18080 tcp:18080",
+  "apkInstalledOnA71": true,
+  "appRelaunched": true,
+  "mainTabSceneChecks": 8,
+  "idleBluePixelAndNoHeaderGapChecks": "PASS",
+  "originalSessionThemeLanguageRecentRestored": true,
+  "qaDigestsUnchanged": true
+}

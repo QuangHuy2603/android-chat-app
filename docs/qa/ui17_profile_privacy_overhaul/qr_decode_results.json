@@ -1,0 +1,14 @@
+[
+  {
+    "image": "qr_raw",
+    "decodedPayload": "androidchat://profile/138",
+    "decoder": "zxing-cpp",
+    "result": "PASS"
+  },
+  {
+    "image": "my_qr_screen",
+    "decodedPayload": "androidchat://profile/138",
+    "decoder": "zxing-cpp",
+    "result": "PASS"
+  }
+]

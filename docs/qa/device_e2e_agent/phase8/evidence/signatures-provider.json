@@ -1,0 +1,42 @@
+{
+  "documentsui": {
+    "exit": 0,
+    "cert": [
+      "Signer #1 certificate SHA-256 digest: 9a4b85344486ecf51ff805eb9d23179779beb7ec8191935aca67f0f409025297",
+      "Source Stamp Signer certificate SHA-256 digest: 3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+    ]
+  },
+  "provider": {
+    "exit": 0,
+    "cert": [
+      "Signer #1 certificate SHA-256 digest: 34df0e7a9f1cf1892e45c056b4973cd81ccf148a4050d11aea4ac5a65f900a42"
+    ]
+  },
+  "framework": {
+    "exit": 0,
+    "cert": [
+      "Signer #1 certificate SHA-256 digest: 34df0e7a9f1cf1892e45c056b4973cd81ccf148a4050d11aea4ac5a65f900a42"
+    ]
+  },
+  "provider_manifest": "N: android=http://schemas.android.com/apk/res/android (line=2)\n  E: manifest (line=2)\n    A: http://schemas.android.com/apk/res/android:versionCode(0x0101021b)=30\n    A: http://schemas.android.com/apk/res/android:versionName(0x0101021c)=\"11\" (Raw: \"11\")\n    A: http://schemas.android.com/apk/res/android:compileSdkVersion(0x01010572)=30\n    A: http://schemas.android.com/apk/res/android:compileSdkVersionCodename(0x01010573)=\"11\" (Raw: \"11\")\n    A: package=\"com.android.externalstorage\" (Raw: \"com.android.externalstorage\")\n    A: platformBuildVersionCode=30\n    A: platformBuildVersionName=11\n      E: uses-sdk (line=4)\n        A: http://schemas.android.com/apk/res/android:minSdkVersion(0x0101020c)=30\n        A: http://schemas.android.com/apk/res/android:targetSdkVersion(0x01010270)=30\n      E: uses-permission (line=6)\n        A: http://schemas.android.com/apk/res/android:name(0x01010003)=\"android.permission.READ_EXTERNAL_STORAGE\" (Raw: \"android.permission.READ_EXTERNAL_STORAGE\")\n      E: uses-permission (line=7)\n        A: http://schemas.android.com/apk/res/android:name(0x01010003)=\"android.permission.WRITE_EXTERNAL_STORAGE\" (Raw: \"android.permission.WRITE_EXTERNAL_STORAGE\")\n      E: uses-permission (line=8)\n        A: http://schemas.android.com/apk/res/android:name(0x01010003)=\"android.permission.WRITE_MEDIA_STORAGE\" (Raw: \"android.permission.WRITE_MEDIA_STORAGE\")\n      E: uses-permission (line=9)\n        A: http://schemas.android.com/apk/res/android:name(0x01010003)=\"android.permission.MANAGE_EXTERNAL_STORAGE\" (Raw: \"android.permission.MANAGE_EXTERNAL_STORAGE\")\n      E: uses-permission (line=10)\n        A: http://schemas.android.com/apk/res/android:name(0x01010003)=\"android.permission.MOUNT_UNMOUNT_FILESYSTEMS\" (Raw: \"android.permission.MOUNT_UNMOUNT_FILESYSTEMS\")\n      E: application (line=12)\n        A: http://schemas.android.com/apk/res/android:label(0x01010001)=@0x7f010000\n        A: http://schemas.android.com/apk/res/android:extractNativeLibs(0x010104ea)=true\n        A: http://schemas.android.com/apk/res/android:usesNonSdkApi(0x0101058e)=true\n          E: provider (line=13)\n            A: http://schemas.android.com/apk/res/android:label(0x01010001)=@0x7f010003\n            A: http://schemas.android.com/apk/res/android:name(0x01010003)=\".ExternalStorageProvider\" (Raw: \".ExternalStorageProvider\")\n            A: http://schemas.android.com/apk/res/android:permission(0x01010006)=\"android.permission.MANAGE_DOCUMENTS\" (Raw: \"android.permission.MANAGE_DOCUMENTS\")\n            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true\n            A: http://schemas.android.com/apk/res/android:authorities(0x01010018)=\"com.android.externalstorage.documents\" (Raw: \"com.android.externalstorage.documents\")\n            A: http://schemas.android.com/apk/res/android:grantUriPermissions(0x0101001b)=true\n              E: intent-filter (line=14)\n                  E: action (line=15)\n                    A: http://schemas.android.com/apk/res/android:name(0x01010003)=\"android.content.action.DOCUMENTS_PROVIDER\" (Raw: \"android.content.action.DOCUMENTS_PROVIDER\")\n              E: path-permission (line=18)\n                A: http://schemas.android.com/apk/res/android:permission(0x01010006)=\"android.permission.WRITE_MEDIA_STORAGE\" (Raw: \"android.permission.WRITE_MEDIA_STORAGE\")\n                A: http://schemas.android.com/apk/res/android:path(0x0101002a)=\"/media_internal\" (Raw: \"/media_internal\")\n          E: receiver (line=21)\n            A: http://schemas.android.com/apk/res/android:name(0x01010003)=\".MountReceiver\" (Raw: \".MountReceiver\")\n              E: intent-filter (line=22)\n                  E: action (line=23)\n                    A: http://schemas.android.com/apk/res/android:name(0x01010003)=\"android.os.storage.action.VOLUME_STATE_CHANGED\" (Raw: \"android.os.storage.action.VOLUME_STATE_CHANGED\")\n          E: provider (line=28)\n            A: http://schemas.android.com/apk/res/android:name(0x01010003)=\".TestDocumentsProvider\" (Raw: \".TestDocumentsProvider\")\n            A: http://schemas.android.com/apk/res/android:permission(0x01010006)=\"android.permission.MANAGE_DOCUMENTS\" (Raw: \"android.permission.MANAGE_DOCUMENTS\")\n            A: http://schemas.android.com/apk/res/android:enabled(0x0101000e)=false\n            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true\n            A: http://schemas.android.com/apk/res/android:authorities(0x01010018)=\"com.example.documents\" (Raw: \"com.example.documents\")\n            A: http://schemas.android.com/apk/res/android:grantUriPermissions(0x0101001b)=true\n              E: intent-filter (line=29)\n                  E: action (line=30)\n                    A: http://schemas.android.com/apk/res/android:name(0x01010003)=\"android.content.action.DOCUMENTS_PROVIDER\" (Raw: \"android.content.action.DOCUMENTS_PROVIDER\")\n",
+  "framework_documenter_resources": [
+    "        documenter(0x010202a7)=0x00040000",
+    "        incidentReportApprover(0x0102033b)=0x00100000",
+    "        installer(0x0102034f)=0x00000100",
+    "    resource 0x010202a7 id/documenter",
+    "      () (id)",
+    "    resource 0x010202a8 id/dpad",
+    "    resource 0x010302e2 style/Theme.DeviceDefault.DocumentsUI PUBLIC",
+    "      () (style) size=1 parent=style/Theme.DeviceDefault.DayNight (0x010302e3)",
+    "        actionModeCloseDrawable(0x010102dc)=@drawable/ic_clear_material",
+    "         \"com.android.providers.downloads\", \"com.android.providers.downloads.ui\", \"com.android.documentsui\", \"com.samsung.android.samsungpass\", ",
+    "         \"com.samsung.android.authfw\", \"com.samsung.android.weather\", \"com.samsung.android.knox.containercore\", \"com.samsung.android.knox.containeragent\", ",
+    "         \"com.samsung.android.app.galaxyfinder\", \"com.samsung.android.themestore\", \"com.sec.android.app.camera\", \"com.sec.android.mimage.photoretouching\", ",
+    "         \"com.android.documentsui\", \"com.samsung.android.samsungpass\", \"com.sec.keystringscreen\", \"com.sec.android.mimage.photoretouching\", ",
+    "         \"com.samsung.android.forest\"]",
+    "    resource 0x01070163 array/required_apps_managed_user",
+    "         \"com.android.providers.downloads\", \"com.android.providers.downloads.ui\", \"com.android.documentsui\", \"com.samsung.android.forest\"]",
+    "    resource 0x01070164 array/resolver_target_actions_pin",
+    "      () (array) size=2"
+  ]
+}

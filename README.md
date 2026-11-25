@@ -77,10 +77,10 @@ Compose UI test trên emulator/thiết bị đang kết nối:
 
 - Trước khi chạy các route cần dữ liệu, cấu hình `DB_URL`, `DB_USER` và `DB_PASSWORD` trong môi trường local. `DB_URL` dùng dạng JDBC, ví dụ `jdbc:postgresql://localhost:5432/android_chat`. Nếu thiếu `DB_URL`, server vẫn khởi động nhưng không tạo PostgreSQL pool; `/health` báo `NOT_CONFIGURED` và thao tác AUTH cần database không dùng được.
 - Cấu hình `JWT_ISSUER`, `JWT_AUDIENCE` và `PORT` nếu cần giá trị khác mặc định. `JWT_SECRET` có secret development fallback khi `APP_ENV=dev` hoặc `test`; production yêu cầu secret được cấp qua môi trường. Không commit giá trị bí mật.
-- Các migration hiện có phải áp dụng thủ công theo thứ tự: `V001__chat_schema_draft.sql`, `V002__auth_users_sessions.sql`, `V003__auth_phone_discovery_and_friends.sql`, `V004__auth_user_blocks.sql`. Gradle chưa cấu hình migration runner.
+- Các migration hiện có phải áp dụng thủ công theo thứ tự V001–V006 trong `backend/migrations/`. Gradle chưa cấu hình migration runner/ledger; không chạy lại các migration trên cơ sở dữ liệu đã có dữ liệu nếu chưa kiểm tra schema.
 - Chạy kiểm thử backend bằng `cd backend` rồi `.\gradlew.bat test`. Các Ktor route tests hiện dùng repository in-memory, không thay thế kiểm thử PostgreSQL.
 
-OTP/password recovery chưa kết nối provider vì nhóm chưa chọn dịch vụ; không có OTP cố định hay bypass production.
+OTP/password recovery chưa kết nối SMS provider vì nhóm chưa chọn dịch vụ. Để kiểm thử riêng luồng đăng ký số điện thoại trong máy local, có thể đặt `APP_ENV=dev` và `PHONE_VERIFICATION_DEV_ENABLED=true`; API chỉ trả mã thử nghiệm khi cờ này bật trong `dev` hoặc `test`. Không bật cờ này trong production. Production trả `503 PHONE_VERIFICATION_UNAVAILABLE` cho tới khi nhóm tích hợp SMS provider thật.
 Luồng email/password hiện thực được dùng cho giai đoạn auth-foundation.
 
 ## 6. Giao diện thiết kế
@@ -110,3 +110,24 @@ Việc sử dụng công cụ AI phải được khai báo trong README hoặc b
 - **AUTH (`feature/auth-email`):** AI hỗ trợ tạo và rà soát một phần mã AUTH, kiểm thử, tài liệu bàn giao, báo cáo và slide AUTH.
 - **MEDIA (`feature/media-foundation`):** Source MEDIA Android/backend, MEDIA tests và tài liệu `docs/media-foundation.md` được xây dựng với hỗ trợ AI/Copilot trong task MEDIA D01–D40.
 - **CHAT (`feature/chat-realtime`):** AI hỗ trợ triển khai và rà soát backend/Android CHAT, bộ test D01–D40 và tài liệu `docs/chat-d31-d35-report.md`, `docs/chat-d36-d40-handover.md`.
+- **FINAL FIX (16/11/2026):** Codex hỗ trợ rà soát và sửa lỗi backend block/phone verification/session checks, Android token/WebSocket/lint/resources, bổ sung automated regressions và QA reports trong `docs/qa/final_fix/`. Nhóm cần review và hiểu các thay đổi trước khi tích hợp/nộp.
+- **PHASE 7 (16/11/2026):** Codex hỗ trợ sửa tên direct conversation theo peer của viewer, regression PostgreSQL/Android và instrumentation tin dài trên A71. Evidence, giới hạn SAF hệ thống và kết quả thực tế nằm trong `docs/qa/device_e2e_agent/phase7/`.
+- **PHASE 8 (16/11/2026):** Codex hỗ trợ diagnostics DocumentsUI chỉ đọc, provider/Activity QA trong APK kiểm thử và media integration JPEG/PNG/PDF/TXT qua production repository trên A71. Không đổi production picker; device integration PASS không thay thế full picker/UI E2E đang BLOCKED. Báo cáo và evidence: `docs/qa/device_e2e_agent/phase8/`.
+
+- **AUTH UI FIX (16/11/2026):** Codex hỗ trợ bỏ Login/Register toggle, thêm text navigation/IME scroll, sửa đăng ký không auto-login, bổ sung unit và A71 UI/API regressions. Xem `docs/qa/auth_ui_fix/`.
+
+- **UI-03:** Codex hỗ trợ thống nhất Light/Dark qua theme/store hiện có, semantic tokens/system bars và regression A71 chỉ render, không mic/camera/call. Audit, giới hạn và bằng chứng: `docs/qa/ui_theme_consistency/`.
+
+
+UI-04: AI hỗ trợ sửa session/account isolation, Contacts A–Z/direct/unfriend, public search và text password visibility trong phạm vi giao việc. Source và tests do nhóm cần review; kết quả thật, loại evidence và giới hạn nằm trong docs/qa/ui04_contacts_search/. Không tạo commit/history hoặc điểm rubric thay cho đóng góp nhóm.
+
+
+### Khởi động QA sau khi mở máy tính
+
+Cắm điện thoại USB và nhấp đúp `START_QA.cmd` ở project root; chờ `BACKEND UP / DATABASE UP` và `READY`, rồi mở Android Chat. Hướng dẫn và giới hạn USB/LAN: [START_AFTER_REBOOT.md](docs/qa/manual/START_AFTER_REBOOT.md). Launcher chỉ dùng QA 18080/55484 hiện có, không tạo lại dữ liệu. AI hỗ trợ viết launcher/hướng dẫn; không sửa source nghiệp vụ.
+
+
+UI-05: AI hỗ trợ thay password text toggle bằng Material eye icons, dùng authenticated displayName/username cho chat header và thêm regression/identity guards. Không đổi Backend API/DB hay UI-04 session architecture. Evidence và giới hạn: docs/qa/ui05_auth_header/.
+
+
+UI-06: AI hỗ trợ UnifiedSearchScreen chung cho Chat/Contacts, route state retention và per-user Recent public references. Không thêm Backend/schema/history endpoint hay sửa media/call logic. Evidence thật, phân loại live/render/unit và giới hạn: docs/qa/ui06_unified_search/.

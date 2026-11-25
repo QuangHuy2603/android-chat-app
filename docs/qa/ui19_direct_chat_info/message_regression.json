@@ -1,0 +1,27 @@
+{
+  "results": [
+    {
+      "test": "direct A to B",
+      "result": "PASS",
+      "messageId": 127
+    },
+    {
+      "test": "group A to B",
+      "result": "PASS",
+      "messageId": 128
+    },
+    {
+      "test": "group B to A",
+      "result": "PASS",
+      "messageId": 129
+    },
+    {
+      "test": "reverse direct respects existing recipient privacy",
+      "result": "PASS_EXPECTED_DENIAL"
+    }
+  ],
+  "membershipUnchanged": true,
+  "newConversations": 0,
+  "privacyChanged": false,
+  "hardwareCalls": false
+}

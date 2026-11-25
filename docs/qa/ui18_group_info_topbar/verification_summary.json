@@ -1,0 +1,49 @@
+{
+  "androidBuild": "PASS",
+  "unitTests": {
+    "tests": 193,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lintErrors": 0,
+  "lintOther": {
+    "Warning": 79,
+    "Hint": 3
+  },
+  "targetedA71Tests": 8,
+  "deviceResult": "PASS",
+  "deviceSeconds": 31.696,
+  "screenshots": 8,
+  "backendSourceChanged": false,
+  "databaseMigration": false,
+  "realCallsRun": false,
+  "liveMessageRegression": {
+    "results": [
+      {
+        "test": "direct A to B",
+        "result": "PASS",
+        "messageId": 117
+      },
+      {
+        "test": "group A to B",
+        "result": "PASS",
+        "messageId": 118
+      },
+      {
+        "test": "group B to A",
+        "result": "PASS",
+        "messageId": 119
+      },
+      {
+        "test": "reverse direct respects existing recipient privacy",
+        "result": "PASS_EXPECTED_DENIAL"
+      }
+    ],
+    "membershipUnchanged": true,
+    "newConversations": 0,
+    "privacyChanged": false,
+    "hardwareCalls": false
+  },
+  "apkSha256": "3378b3b114942e20ecaa7ef4dd93a157b7610d31bed6bdf16335eeabc6aac401"
+}

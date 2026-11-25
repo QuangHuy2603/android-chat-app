@@ -1,0 +1,18 @@
+[
+  "android-app/app/src/main/java/vn/edu/hcmute/androidchat/MainActivity.kt",
+  "android-app/app/src/main/java/vn/edu/hcmute/androidchat/core/session/SessionViewModels.kt",
+  "android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/chat/data/ChatLocalCache.kt",
+  "android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/chat/model/ChatModels.kt",
+  "android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/chat/viewmodel/ChatListViewModel.kt",
+  "android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/chat/ui/ChatListScreen.kt",
+  "android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/contacts/data/ContactsRepository.kt",
+  "android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/contacts/viewmodel/ContactsViewModel.kt",
+  "android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/contacts/model/FriendOrdering.kt",
+  "android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/contacts/ui/ContactsSearchScreen.kt",
+  "android-app/app/src/main/java/vn/edu/hcmute/androidchat/feature/auth/ui/AuthEntryScreen.kt",
+  "android-app/app/src/main/res/values/strings.xml",
+  "android-app/app/src/main/res/values-vi/strings.xml",
+  "backend/src/main/kotlin/vn/edu/hcmute/androidchat/backend/auth/AuthRepository.kt",
+  "backend/src/main/kotlin/vn/edu/hcmute/androidchat/backend/auth/AuthService.kt",
+  "backend/src/main/kotlin/vn/edu/hcmute/androidchat/backend/auth/AuthRoutes.kt"
+]

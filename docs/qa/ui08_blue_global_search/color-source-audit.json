@@ -1,0 +1,211 @@
+{
+  "legacyPurpleMatches": [],
+  "numericComposeColorLocations": [
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\AppStatusColors.kt",
+      "line": 14,
+      "source": "if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF81C995) else Color(0xFF176B32)"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\AppStatusColors.kt",
+      "line": 16,
+      "source": "if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF163C25) else Color(0xFFE7F4EA)"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\AppStatusColors.kt",
+      "line": 18,
+      "source": "if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFB6F2C6) else Color(0xFF0E5124)"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Color.kt",
+      "line": 6,
+      "source": "val BrandBlue = Color(0xFF0096FA)"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Color.kt",
+      "line": 7,
+      "source": "val OnBrandBlue = Color(0xFF102537)"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 32,
+      "source": "primary = Color(0xFF55B8FF), onPrimary = Color(0xFF003352),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 33,
+      "source": "primaryContainer = Color(0xFF174F79), onPrimaryContainer = Color(0xFFD7EDFF),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 34,
+      "source": "secondary = Color(0xFFA6C9E4), onSecondary = Color(0xFF123449),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 35,
+      "source": "secondaryContainer = Color(0xFF29495F), onSecondaryContainer = Color(0xFFD0E8FA),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 36,
+      "source": "tertiary = Color(0xFF84D3DF), onTertiary = Color(0xFF00363D),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 37,
+      "source": "tertiaryContainer = Color(0xFF07505A), onTertiaryContainer = Color(0xFFA2EFF9),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 38,
+      "source": "background = Color(0xFF101B2B), onBackground = Color(0xFFEAF4FF),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 39,
+      "source": "surface = Color(0xFF1B2B3C), onSurface = Color(0xFFEAF4FF),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 40,
+      "source": "surfaceVariant = Color(0xFF304556), onSurfaceVariant = Color(0xFFB9CDDD),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 41,
+      "source": "surfaceDim = Color(0xFF101B2B), surfaceBright = Color(0xFF35495D),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 42,
+      "source": "surfaceContainerLowest = Color(0xFF0A1522), surfaceContainerLow = Color(0xFF172638),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 43,
+      "source": "surfaceContainer = Color(0xFF1B2B3C), surfaceContainerHigh = Color(0xFF233548),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 44,
+      "source": "surfaceContainerHighest = Color(0xFF2C4054), surfaceTint = Color(0xFF55B8FF),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 45,
+      "source": "outline = Color(0xFF8AA4BA), outlineVariant = Color(0xFF425B70),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 46,
+      "source": "inverseSurface = Color(0xFFE3EFF9), inverseOnSurface = Color(0xFF14293A),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 47,
+      "source": "inversePrimary = Color(0xFF0067AE), scrim = Color.Black,"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 48,
+      "source": "error = Color(0xFFFFB4AB), onError = Color(0xFF690005),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 49,
+      "source": "errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6)"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 53,
+      "source": "primary = Color(0xFF0067AE), onPrimary = Color.White,"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 54,
+      "source": "primaryContainer = Color(0xFFD5EBFF), onPrimaryContainer = Color(0xFF102D45),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 55,
+      "source": "secondary = Color(0xFF3D607A), onSecondary = Color.White,"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 56,
+      "source": "secondaryContainer = Color(0xFFD8EAF8), onSecondaryContainer = Color(0xFF142F42),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 57,
+      "source": "tertiary = Color(0xFF006875), onTertiary = Color.White,"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 58,
+      "source": "tertiaryContainer = Color(0xFFA5EEFA), onTertiaryContainer = Color(0xFF002F36),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 59,
+      "source": "background = Color(0xFFF6F9FC), onBackground = Color(0xFF14293A),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 60,
+      "source": "surface = Color.White, onSurface = Color(0xFF14293A),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 61,
+      "source": "surfaceVariant = Color(0xFFDFEAF3), onSurfaceVariant = Color(0xFF4D6375),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 62,
+      "source": "surfaceDim = Color(0xFFD4E1EC), surfaceBright = Color.White,"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 63,
+      "source": "surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF0F6FB),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 64,
+      "source": "surfaceContainer = Color(0xFFEAF2F9), surfaceContainerHigh = Color(0xFFE3EDF5),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 65,
+      "source": "surfaceContainerHighest = Color(0xFFDCE7F1), surfaceTint = Color(0xFF0067AE),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 66,
+      "source": "outline = Color(0xFF70889B), outlineVariant = Color(0xFFBDCFDD),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 67,
+      "source": "inverseSurface = Color(0xFF223648), inverseOnSurface = Color(0xFFEDF5FC),"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 68,
+      "source": "inversePrimary = Color(0xFF83C8FF), scrim = Color.Black,"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 69,
+      "source": "error = Color(0xFFBA1A1A), onError = Color.White,"
+    },
+    {
+      "file": "android-app\\app\\src\\main\\java\\vn\\edu\\hcmute\\androidchat\\ui\\theme\\Theme.kt",
+      "line": 70,
+      "source": "errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002)"
+    }
+  ],
+  "note": "Images/video/stickers/user-selected wallpaper data are intentionally not recolored"
+}

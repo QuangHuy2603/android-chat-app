@@ -1,0 +1,20 @@
+{
+  "health": {
+    "status": "UP",
+    "service": "android-chat-backend",
+    "database": "UP",
+    "timestamp": "2026-11-17T02:45:04.204119200Z"
+  },
+  "reverse": "UsbFfs tcp:18080 tcp:18080",
+  "fontScale": "0.8",
+  "accelerometerRotation": "1",
+  "userRotation": "0",
+  "privateDeviceInputRemoved": true,
+  "restoredOriginalSessionVerifiedInLiveTest": true,
+  "themePreference": "SYSTEM",
+  "foregroundRestored": "MainActivity",
+  "qaPorts": [
+    18080,
+    55484
+  ]
+}

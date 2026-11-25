@@ -1,0 +1,5 @@
+11-16 22:14:42.886 14048 14048 I Phase8QA: Four exact temporary QA URI grants: grant
+11-16 22:16:28.723 27874 27874 I Phase8QA: Four exact temporary QA URI grants: grant
+11-16 22:16:29.841 27874 27874 I Phase8QA: Four exact temporary QA URI grants: cleanup
+11-16 22:24:24.199 29899 29899 I Phase8QA: Four exact temporary QA URI grants: grant
+11-16 22:24:24.936 29899 29899 I Phase8QA: Four exact temporary QA URI grants: cleanup

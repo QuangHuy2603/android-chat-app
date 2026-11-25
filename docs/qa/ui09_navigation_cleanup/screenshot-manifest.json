@@ -1,0 +1,15 @@
+{
+  "source": "Real MainActivity on Samsung A71; test cache ui09_ prefix",
+  "sha256": {
+    "contacts_dark.png": "58752313dff8c28dc4681542fa075507fcc2e50ce683a4f30906b20cd5fb691e",
+    "contacts_friends_only.png": "dca167eeae3673e11e128a2bac9f39ac9746464f116eb14684915be1f27841a5",
+    "friend_requests_dark.png": "6e39a4de227ded256e587d539462e6bb8a32b964ed85530cd99e4ead06bf4114",
+    "friend_requests_screen.png": "0fd0e4e35f4f208d4e9aeee92e596ea0aeefb53507eb8dc5626baa3b17a3a457",
+    "plus_menu_dark.png": "cc99862a1681da2b6fc89b085d3b47f12170f1cdc980814c816f2669047d7bac",
+    "plus_menu_new.png": "aa075e6cc983d7fab92d78fd2551d87a137a2f2a4d459c9a0dae43bbdadc7a24",
+    "privacy_dark.png": "bbb1d2eccb487d72a07f0271d435be20b6b0de665040c2006326427d46b9457c",
+    "privacy_screen.png": "f0b41d4ead2306e1e7141b3b48c753504d5feb730bff8199425a3f9eda32ee5f",
+    "profile_dark.png": "a4e675a800e756c2cd16bf89a35bd5c297b36e375ca99dbb2015b2fbf7c7d903",
+    "profile_privacy_under_language.png": "c8184915687c49c743da3273253fdacb7b61a5299ac9d2866311476ac0a880c5"
+  }
+}

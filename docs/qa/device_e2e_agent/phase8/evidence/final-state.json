@@ -1,0 +1,7 @@
+{
+  "qa_uri_grants_remaining": [],
+  "font_scale": "0.8",
+  "accelerometer_rotation": "0",
+  "user_rotation": "0",
+  "adb_reverse": "UsbFfs tcp:18080 tcp:18080"
+}

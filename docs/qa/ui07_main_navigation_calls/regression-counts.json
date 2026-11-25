@@ -1,0 +1,35 @@
+{
+  "androidUnit": {
+    "suites": 27,
+    "tests": 168,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "backendUnit": {
+    "suites": 13,
+    "tests": 75,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "postgresIntegration": {
+    "suites": 1,
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 60,
+    "Hint": 2
+  },
+  "apkSha256": "25d361c198cf2e1576cb13931c07babda2648b5e6b179938d3f16e56069fdf6b",
+  "a71Instrumentation": {
+    "tests": 14,
+    "failures": 0,
+    "seconds": 66.615,
+    "mainTabsVerified": 4
+  }
+}

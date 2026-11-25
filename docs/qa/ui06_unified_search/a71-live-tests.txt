@@ -1,0 +1,8 @@
+
+vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest:.
+
+Time: 26,039
+
+OK (1 test)
+
+

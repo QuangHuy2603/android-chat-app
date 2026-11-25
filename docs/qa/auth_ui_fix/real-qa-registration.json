@@ -1,0 +1,16 @@
+[
+  {
+    "id": 27,
+    "username": "qa_ux_45dfd93d",
+    "email": "qa_ux_45dfd93d@example.invalid",
+    "display_name": "QA Auth UI",
+    "active_sessions": 0
+  },
+  {
+    "id": 28,
+    "username": "qa_ux_1f7cbe0f",
+    "email": "qa_ux_1f7cbe0f@example.invalid",
+    "display_name": "QA Auth UI",
+    "active_sessions": 0
+  }
+]

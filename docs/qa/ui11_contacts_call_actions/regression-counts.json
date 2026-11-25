@@ -1,0 +1,34 @@
+{
+  "androidUnit": {
+    "tests": 181,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "backendUnit": {
+    "tests": 77,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "postgresIntegration": {
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 62,
+    "Hint": 2
+  },
+  "device": {
+    "primarySuite": 17,
+    "finalTargetedSuite": 5,
+    "finalConsentGuardSuite": 2,
+    "uniqueTests": 19,
+    "allPass": true
+  },
+  "livePcSignalingChecks": 9,
+  "apkSha256": "34a70101324910e9e43786cf9d483bcbbd9812948a7ac6e8dfeaa4965ff19670"
+}

@@ -1,0 +1,10 @@
+{
+  "Backend": "UP",
+  "Database": "UP",
+  "Ports": [
+    18080,
+    55484
+  ],
+  "OriginalSessionRestored": true,
+  "PrivateInputRemoved": true
+}

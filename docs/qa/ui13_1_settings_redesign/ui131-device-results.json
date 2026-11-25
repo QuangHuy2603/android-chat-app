@@ -1,0 +1,11 @@
+{
+  "settingsDisplayNameAndThreeTabBack": "PASS",
+  "previewRowsInert": "PASS",
+  "appearanceLanguageDataStoreAndLiveTheme": "PASS",
+  "privacyNavigation": "PASS",
+  "avatarBioDraftBackNoServerMutation": "PASS",
+  "logoutCancelKeepsQaSession": "PASS",
+  "logoutConfirmClearsSessionAndLeavesProfile": "PASS",
+  "originalSessionRestored": true,
+  "themeLanguageRestored": true
+}

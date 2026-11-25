@@ -1,0 +1,7 @@
+# UI-10 — CreateGroup lifecycle
+
+Name/member selections remain session-VM memory while the same CREATE_GROUP route is active. Activity recreate and background do not reset them. Every route departure uses discardDraft: generation increments, in-flight job cancels, name/member/error/loading state clears while available contacts remain. Auth identity replacement clears the old ViewModelStore. Success resets draft before navigating into the acknowledged group.
+
+Submission locks isSubmitting before launch; API only runs after explicit Create and validation. A received HTTP 4xx rejection retains draft for retry. Transport errors / 5xx have unknown commit outcome: show localized warning and block automatic/same-signature resubmit in this session. Leaving cancels client work but retains the uncertain signature until a known result; it does not promise to undo a server commit. Check chats before creating another group. This is a client safety guard, not a new server idempotency contract. Process death/logout loses this in-memory guard; manual reconciliation remains required for ambiguous submitted outcomes. Unsubmitted Back creates no server data.
+
+Tests cover draft reset, retained contacts, double submit, cancelled old callback, known rejection retry and unknown-result block. A71 test checks real UI entry/Back/reopen, background/recreate, account boundary, then creates one isolated synthetic group and verifies the three expected members using authenticated API. SQL evidence is recorded separately after execution.

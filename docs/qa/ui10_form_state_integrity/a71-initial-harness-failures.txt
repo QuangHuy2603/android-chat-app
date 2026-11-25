@@ -1,0 +1,81 @@
+
+vn.edu.hcmute.androidchat.Ui10FormIntegrityDeviceTest:
+Error in deferredAvatarAndFlowScopedGroupWithRealQaPersistence(vn.edu.hcmute.androidchat.Ui10FormIntegrityDeviceTest):
+java.lang.IllegalArgumentException: Required value was null.
+	at vn.edu.hcmute.androidchat.Ui10FormIntegrityDeviceTest$deferredAvatarAndFlowScopedGroupWithRealQaPersistence$1.invokeSuspend(Ui10FormIntegrityDeviceTest.kt:88)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:94)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:70)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:48)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at vn.edu.hcmute.androidchat.Ui10FormIntegrityDeviceTest.deferredAvatarAndFlowScopedGroupWithRealQaPersistence(Ui10FormIntegrityDeviceTest.kt:71)
+
+vn.edu.hcmute.androidchat.AuthEntryScreenTest:
+Error in initializationError(vn.edu.hcmute.androidchat.AuthEntryScreenTest):
+java.lang.RuntimeException: Failed loading specified test class 'vn.edu.hcmute.androidchat.AuthEntryScreenTest'
+	at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:50)
+	at androidx.test.internal.runner.TestLoader.getRunnersFor(TestLoader.java:64)
+	at androidx.test.internal.runner.TestRequestBuilder.build(TestRequestBuilder.java:842)
+	at androidx.test.runner.AndroidJUnitRunner.buildRequest(AndroidJUnitRunner.java:672)
+	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:453)
+	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2218)
+Caused by: java.lang.ClassNotFoundException: vn.edu.hcmute.androidchat.AuthEntryScreenTest
+	at java.lang.Class.classForName(Native Method)
+	at java.lang.Class.forName(Class.java:454)
+	at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:44)
+	... 5 more
+Caused by: java.lang.ClassNotFoundException: Didn't find class "vn.edu.hcmute.androidchat.AuthEntryScreenTest" on path: DexPathList[[zip file "/data/app/~~tpLiNo-UjOOeub-cFGGnrw==/vn.edu.hcmute.androidchat.test-jGLEW0dBLZj7bJT2VnLZew==/base.apk", zip file "/data/app/~~ksu4W5FCXzn_V3kcVyTB9Q==/vn.edu.hcmute.androidchat-alMoDAUCMBgzu6WIAfHxGQ==/base.apk"],nativeLibraryDirectories=[/data/app/~~tpLiNo-UjOOeub-cFGGnrw==/vn.edu.hcmute.androidchat.test-jGLEW0dBLZj7bJT2VnLZew==/lib/arm64, /data/app/~~ksu4W5FCXzn_V3kcVyTB9Q==/vn.edu.hcmute.androidchat-alMoDAUCMBgzu6WIAfHxGQ==/lib/arm64, /data/app/~~tpLiNo-UjOOeub-cFGGnrw==/vn.edu.hcmute.androidchat.test-jGLEW0dBLZj7bJT2VnLZew==/base.apk!/lib/arm64-v8a, /data/app/~~ksu4W5FCXzn_V3kcVyTB9Q==/vn.edu.hcmute.androidchat-alMoDAUCMBgzu6WIAfHxGQ==/base.apk!/lib/arm64-v8a, /system/lib64, /system/system_ext/lib64]]
+	at dalvik.system.BaseDexClassLoader.findClass(BaseDexClassLoader.java:207)
+	at java.lang.ClassLoader.loadClass(ClassLoader.java:379)
+	at java.lang.ClassLoader.loadClass(ClassLoader.java:312)
+	... 8 more
+
+vn.edu.hcmute.androidchat.Ui04ContactsDeviceTest:..
+vn.edu.hcmute.androidchat.Ui05HeaderRenderTest:.
+vn.edu.hcmute.androidchat.Ui06SearchRenderTest:.
+vn.edu.hcmute.androidchat.Ui07CallHistoryRenderTest:..
+vn.edu.hcmute.androidchat.Ui09RelocatedPanelsTest:..
+vn.edu.hcmute.androidchat.Ui06UnifiedSearchLiveTest:.
+vn.edu.hcmute.androidchat.ThemeRootDeviceTest:.
+vn.edu.hcmute.androidchat.ThemeConsistencyDeviceTest:.
+
+Time: 141,266
+There were 2 failures:
+1) deferredAvatarAndFlowScopedGroupWithRealQaPersistence(vn.edu.hcmute.androidchat.Ui10FormIntegrityDeviceTest)
+java.lang.IllegalArgumentException: Required value was null.
+	at vn.edu.hcmute.androidchat.Ui10FormIntegrityDeviceTest$deferredAvatarAndFlowScopedGroupWithRealQaPersistence$1.invokeSuspend(Ui10FormIntegrityDeviceTest.kt:88)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:263)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:94)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:70)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source:1)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:48)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source:1)
+	at vn.edu.hcmute.androidchat.Ui10FormIntegrityDeviceTest.deferredAvatarAndFlowScopedGroupWithRealQaPersistence(Ui10FormIntegrityDeviceTest.kt:71)
+2) initializationError(vn.edu.hcmute.androidchat.AuthEntryScreenTest)
+java.lang.RuntimeException: Failed loading specified test class 'vn.edu.hcmute.androidchat.AuthEntryScreenTest'
+	at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:50)
+	at androidx.test.internal.runner.TestLoader.getRunnersFor(TestLoader.java:64)
+	at androidx.test.internal.runner.TestRequestBuilder.build(TestRequestBuilder.java:842)
+	at androidx.test.runner.AndroidJUnitRunner.buildRequest(AndroidJUnitRunner.java:672)
+	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:453)
+	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2218)
+Caused by: java.lang.ClassNotFoundException: vn.edu.hcmute.androidchat.AuthEntryScreenTest
+	at java.lang.Class.classForName(Native Method)
+	at java.lang.Class.forName(Class.java:454)
+	at androidx.test.internal.runner.DirectTestLoader.doCreateRunner(DirectTestLoader.java:44)
+	... 5 more
+Caused by: java.lang.ClassNotFoundException: Didn't find class "vn.edu.hcmute.androidchat.AuthEntryScreenTest" on path: DexPathList[[zip file "/data/app/~~tpLiNo-UjOOeub-cFGGnrw==/vn.edu.hcmute.androidchat.test-jGLEW0dBLZj7bJT2VnLZew==/base.apk", zip file "/data/app/~~ksu4W5FCXzn_V3kcVyTB9Q==/vn.edu.hcmute.androidchat-alMoDAUCMBgzu6WIAfHxGQ==/base.apk"],nativeLibraryDirectories=[/data/app/~~tpLiNo-UjOOeub-cFGGnrw==/vn.edu.hcmute.androidchat.test-jGLEW0dBLZj7bJT2VnLZew==/lib/arm64, /data/app/~~ksu4W5FCXzn_V3kcVyTB9Q==/vn.edu.hcmute.androidchat-alMoDAUCMBgzu6WIAfHxGQ==/lib/arm64, /data/app/~~tpLiNo-UjOOeub-cFGGnrw==/vn.edu.hcmute.androidchat.test-jGLEW0dBLZj7bJT2VnLZew==/base.apk!/lib/arm64-v8a, /data/app/~~ksu4W5FCXzn_V3kcVyTB9Q==/vn.edu.hcmute.androidchat-alMoDAUCMBgzu6WIAfHxGQ==/base.apk!/lib/arm64-v8a, /system/lib64, /system/system_ext/lib64]]
+	at dalvik.system.BaseDexClassLoader.findClass(BaseDexClassLoader.java:207)
+	at java.lang.ClassLoader.loadClass(ClassLoader.java:379)
+	at java.lang.ClassLoader.loadClass(ClassLoader.java:312)
+	... 8 more
+
+FAILURES!!!
+Tests run: 13,  Failures: 2
+
+

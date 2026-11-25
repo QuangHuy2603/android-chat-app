@@ -1,0 +1,22 @@
+{
+  "androidUnit": {
+    "suites": 26,
+    "tests": 164,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "backendAuthPrivacyUnit": {
+    "suites": 2,
+    "tests": 15,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 60,
+    "Hint": 2
+  },
+  "apkSha256": "a2a9e19e4a206c3ffdb540e77f53c20a3a9430bc0567923d7f67723d7a051a67"
+}

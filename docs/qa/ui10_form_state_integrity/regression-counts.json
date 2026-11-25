@@ -1,0 +1,21 @@
+{
+  "androidUnit": {
+    "tests": 179,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 60,
+    "Hint": 2
+  },
+  "a71": {
+    "tests": 18,
+    "failures": 0,
+    "seconds": 170.895
+  },
+  "apkSha256": "400d8ed0d7074529b9fb23e9c09f9c7e3c082e11cb7cf693b140179a1da2820e",
+  "postgresIntegration": "PASS",
+  "backendChanged": false
+}

@@ -1,0 +1,26 @@
+{
+  "androidUnit": {
+    "suites": 27,
+    "tests": 169,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 58,
+    "Hint": 2
+  },
+  "apkSha256": "8a70a122f7ec01217b9811c22d65f332f1b78e975b9167279865f462a7f393e8",
+  "a71Device": {
+    "tests": 15,
+    "failures": 0,
+    "seconds": 142.258,
+    "mainTabSceneChecks": 8
+  },
+  "a71EvidenceRepeat": {
+    "tests": 2,
+    "failures": 0,
+    "seconds": 80.971
+  }
+}

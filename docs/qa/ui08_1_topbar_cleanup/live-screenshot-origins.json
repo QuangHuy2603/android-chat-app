@@ -1,0 +1,67 @@
+{
+  "calls_idle.png": {
+    "cacheSource": "ui081_calls_idle.png",
+    "evidence": "real MainActivity / QA accounts / PostgreSQL-backed API",
+    "sha256": "01cc8aee448795b23f8dba2a4f51d1aa722b50650a13406d60cbf238ae7aaa28"
+  },
+  "calls_idle_dark.png": {
+    "cacheSource": "ui081_calls_idle_dark.png",
+    "evidence": "real MainActivity / QA accounts / PostgreSQL-backed API",
+    "sha256": "a952b07809668c35fa984df6bd335b4416c081fd3d0d486f38f0202e4fa500df"
+  },
+  "chat_idle.png": {
+    "cacheSource": "ui081_chat_idle.png",
+    "evidence": "real MainActivity / QA accounts / PostgreSQL-backed API",
+    "sha256": "b13fb906a8cdb30df322139f79ba4a5808174088b5b47413f3c47f9d6a77f6be"
+  },
+  "chat_idle_dark.png": {
+    "cacheSource": "ui081_chat_idle_dark.png",
+    "evidence": "real MainActivity / QA accounts / PostgreSQL-backed API",
+    "sha256": "9d0a2d0ea7d68c06d3c06f1ac91fc3f31671060a4c1be29bd83774d7a0b31186"
+  },
+  "contacts_idle.png": {
+    "cacheSource": "ui081_contacts_idle.png",
+    "evidence": "real MainActivity / QA accounts / PostgreSQL-backed API",
+    "sha256": "13537ca5882771b639554ee3022abed30e820613ddd14ddabf24dcbcbbab8521"
+  },
+  "contacts_idle_dark.png": {
+    "cacheSource": "ui081_contacts_idle_dark.png",
+    "evidence": "real MainActivity / QA accounts / PostgreSQL-backed API",
+    "sha256": "5606417962f7e39275b79bf2300ffb2d5ffcc45210eb1d660e6104b49cc13987"
+  },
+  "plus_menu.png": {
+    "cacheSource": "ui081_plus_menu.png",
+    "evidence": "real MainActivity / QA accounts / PostgreSQL-backed API",
+    "sha256": "e2e4138e949c73e062ab8f359161b413764139127a5bdec7819d691969040c08"
+  },
+  "plus_menu_dark.png": {
+    "cacheSource": "ui081_plus_menu_dark.png",
+    "evidence": "real MainActivity / QA accounts / PostgreSQL-backed API",
+    "sha256": "7a7305f99a973caab1110dca1de23969beeba9e35804441ff575f53c8417c747"
+  },
+  "profile_idle.png": {
+    "cacheSource": "ui081_profile_idle.png",
+    "evidence": "real MainActivity / QA accounts / PostgreSQL-backed API",
+    "sha256": "c24ef223a8821f7aa04c8ea2cd0f9121bb2940220af3924123f48258670ae793"
+  },
+  "profile_idle_dark.png": {
+    "cacheSource": "ui081_profile_idle_dark.png",
+    "evidence": "real MainActivity / QA accounts / PostgreSQL-backed API",
+    "sha256": "db3fadcd7541b29c8908c67770d2fb5921efee9f8f6c9e45e71f2d382ec97cca"
+  },
+  "search_active.png": {
+    "cacheSource": "ui081_search_active.png",
+    "evidence": "real MainActivity / QA accounts / PostgreSQL-backed API",
+    "sha256": "ae228f1266bd446328f5c7ffaad514ae533a850098fb7f0d126d42314ce61f4e"
+  },
+  "search_dark.png": {
+    "cacheSource": "ui081_search_dark.png",
+    "evidence": "real MainActivity / QA accounts / PostgreSQL-backed API",
+    "sha256": "bd2ef0c333c1a7e7e823c798754d5a9cf35e7a1863cb40e777eb518f96032b1d"
+  },
+  "search_keyboard.png": {
+    "cacheSource": "ui081_search_keyboard.png",
+    "evidence": "real MainActivity / QA accounts / PostgreSQL-backed API",
+    "sha256": "066bdc2d6c9472e3878c48f57834659a468687bf2757f83e1f44336b410e6b12"
+  }
+}

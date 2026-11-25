@@ -1,0 +1,2 @@
+11-16 21:11:32.486 29751  8759 W ProvidersCache: Failed to load some roots from com.android.externalstorage.documents
+11-16 21:11:32.486 29751  8759 W ProvidersCache: java.lang.SecurityException: Permission Denial: opening provider com.android.externalstorage.ExternalStorageProvider from ProcessRecord{945e419 29751:com.google.android.documentsui/u0a76} (pid=29751, uid=10076) requires that you obtain access using ACTION_OPEN_DOCUMENT or related APIs

@@ -1,0 +1,13 @@
+{
+  "demo01_search_demo10_logout_demo02": "PASS",
+  "demo02_logout_demo01": "PASS",
+  "backgroundForeground": "PASS",
+  "originalSessionActive": true,
+  "headersByUserId": {
+    "17": "Demo User 01",
+    "18": "Demo User 02"
+  },
+  "originalCredentialsRestored": true,
+  "languageRestored": true,
+  "themeRestored": true
+}

@@ -1,0 +1,32 @@
+{
+  "syntheticUsers": [
+    138,
+    139,
+    140
+  ],
+  "groupId": 188,
+  "directId": 141,
+  "fixtures": [
+    {
+      "name": "UI19_QA_image.png",
+      "mediaId": 3556636195821094933,
+      "sha256": "4eb25d07e5bc0a089590d52fd3402caca8ef8d47ee098b5bb880bef2d437c1cb",
+      "bytes": 3321,
+      "downloadIntegrity": "PASS"
+    },
+    {
+      "name": "UI19_QA_notes.txt",
+      "mediaId": 101966050664197112,
+      "sha256": "ac9fd79920c1574ad99e76256ef7ac3852a4fd4312a19d9104031c63f73a2e62",
+      "bytes": 2120,
+      "downloadIntegrity": "PASS"
+    },
+    {
+      "name": "UI19_QA_document.pdf",
+      "mediaId": 709944630992356144,
+      "sha256": "66860d1152e9940660a721fad8cdd21d6b7a0f37bb64951d4f6d683c7ecade0d",
+      "bytes": 6358,
+      "downloadIntegrity": "PASS"
+    }
+  ]
+}

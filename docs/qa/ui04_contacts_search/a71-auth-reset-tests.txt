@@ -1,0 +1,8 @@
+
+vn.edu.hcmute.androidchat.feature.auth.AuthEntryScreenTest:.....
+
+Time: 13,025
+
+OK (5 tests)
+
+

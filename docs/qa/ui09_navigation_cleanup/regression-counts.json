@@ -1,0 +1,20 @@
+{
+  "androidUnit": {
+    "suites": 27,
+    "tests": 169,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 60,
+    "Hint": 2
+  },
+  "apkSha256": "5bc47a7cfb811774cc973944cba3b775cc2e686b3a3997f7255a9ddf53fd402a",
+  "a71": {
+    "tests": 17,
+    "failures": 0,
+    "seconds": 149.123
+  }
+}
