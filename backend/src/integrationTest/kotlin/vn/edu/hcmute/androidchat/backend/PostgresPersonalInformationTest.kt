@@ -7,7 +7,7 @@ import vn.edu.hcmute.androidchat.backend.common.*
 class PostgresPersonalInformationTest {
     @Test fun fieldsAndVisibilityPersistAndFollowCurrentFriendshipAndBlock() {
         val url=requireNotNull(System.getenv("QA_DB_URL"))
-        require(url=="jdbc:postgresql://127.0.0.1:55484/android_chat_qa")
+        requireIsolatedQaDatabase(url)
         val config=AppConfig("test",18080,url,"postgres",requireNotNull(System.getenv("QA_DB_PASSWORD")),"qa-test-secret-not-production","test","test")
         DatabaseManager(config).use { db ->
             db.initIfConfigured(); val repo=PostgresAuthRepository(db);val service=AuthService(repo,config);val now=Instant.now()

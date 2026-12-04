@@ -16,6 +16,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import vn.edu.hcmute.androidchat.feature.contacts.sync.PhoneLookupPacer
 import vn.edu.hcmute.androidchat.feature.contacts.model.UserSearchPage
 import vn.edu.hcmute.androidchat.feature.auth.data.AuthHttpException
 import vn.edu.hcmute.androidchat.feature.auth.data.AuthNetworkException
@@ -79,7 +80,8 @@ class ContactsViewModel(
     private val repository: ContactsRepository,
     dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val ownerUserId: Long? = null,
-    private val recentHistory: RecentContactHistory? = null
+    private val recentHistory: RecentContactHistory? = null,
+    private val phoneLookupPacer: PhoneLookupPacer = PhoneLookupPacer()
 ) : ViewModel() {
     private val viewModelScope = CoroutineScope(SupervisorJob() + dispatcher)
     private val _uiState = MutableStateFlow(ContactsUiState())
@@ -88,6 +90,9 @@ class ContactsViewModel(
     private var recentJob: Job? = null
     private var recentRevision = 0L
     private var selectionJob: Job? = null
+    private var syncedNumbers = emptyList<String>()
+    private val completedSyncNumbers = mutableSetOf<String>()
+    private val syncedMatches = linkedMapOf<Long, User>()
 
     /** Never display persisted profile snapshots or blocked/deleted peers from old searches. */
     fun loadRecentContacts() {
@@ -252,6 +257,12 @@ class ContactsViewModel(
                 }
             }
         }
+    }
+
+    fun refreshConnections() {
+        connectionsJob?.cancel()
+        _uiState.update { it.copy(isLoadingConnections = false) }
+        loadConnections()
     }
 
     fun loadConnections() {
@@ -567,66 +578,55 @@ class ContactsViewModel(
         val validNumbers = phoneNumbers.mapNotNull(PhoneNumberNormalizer::toE164)
         val uniqueNumbers = validNumbers.distinct()
         val invalidCount = phoneNumbers.size - validNumbers.size
+        if (syncedNumbers != uniqueNumbers) {
+            syncedNumbers = uniqueNumbers
+            completedSyncNumbers.clear()
+            syncedMatches.clear()
+        }
         _uiState.update {
             it.copy(
                 phoneContactsSyncConsentGranted = false,
                 isSyncingPhoneContacts = uniqueNumbers.isNotEmpty(),
-                phoneContactMatches = emptyList(),
-                phoneContactsProcessedCount = 0,
+                phoneContactMatches = syncedMatches.values.toList(),
+                phoneContactsProcessedCount = completedSyncNumbers.size,
                 phoneContactsTotalCount = uniqueNumbers.size,
                 phoneContactsInvalidCount = invalidCount,
                 hasSyncedPhoneContacts = false,
                 errorMessage = null
             )
         }
-
         if (uniqueNumbers.isEmpty()) {
-            _uiState.update {
-                it.copy(
-                    hasSyncedPhoneContacts = true,
-                    errorMessage = if (phoneNumbers.isEmpty()) null else "contacts_no_valid_phone_numbers"
-                )
-            }
+            _uiState.update { it.copy(hasSyncedPhoneContacts = true,
+                errorMessage = if (phoneNumbers.isEmpty()) null else "contacts_no_valid_phone_numbers") }
             return
         }
-
         viewModelScope.launch {
-            val matches = mutableListOf<User>()
-            var processedCount = 0
             try {
-                for (phone in uniqueNumbers) {
-                    try {
-                        matches += repository.findUserByPhone(phone)
-                    } catch (exception: AuthHttpException) {
-                        if (exception.statusCode != 404) throw exception
+                for (phone in uniqueNumbers.filterNot { it in completedSyncNumbers }) {
+                    var retries = 0
+                    while (true) {
+                        phoneLookupPacer.acquire()
+                        try {
+                            val matched = repository.findUserByPhone(phone)
+                            syncedMatches[matched.id] = matched
+                            break
+                        } catch (exception: AuthHttpException) {
+                            if (exception.statusCode == 404) break
+                            if (exception.statusCode != 429 || retries++ >= 3) throw exception
+                            phoneLookupPacer.rateLimited(exception.retryAfterSeconds)
+                        }
                     }
-                    processedCount += 1
-                    val uniqueMatches = matches.distinctBy(User::id)
-                    _uiState.update {
-                        it.copy(
-                            phoneContactMatches = uniqueMatches,
-                            phoneContactsProcessedCount = processedCount
-                        )
-                    }
+                    completedSyncNumbers.add(phone)
+                    _uiState.update { it.copy(phoneContactMatches = syncedMatches.values.toList(),
+                        phoneContactsProcessedCount = completedSyncNumbers.size) }
                 }
-                _uiState.update {
-                    it.copy(
-                        phoneContactMatches = matches.distinctBy(User::id),
-                        hasSyncedPhoneContacts = true,
-                        isSyncingPhoneContacts = false
-                    )
-                }
+                _uiState.update { it.copy(hasSyncedPhoneContacts = true, isSyncingPhoneContacts = false) }
             } catch (exception: CancellationException) {
+                _uiState.update { it.copy(isSyncingPhoneContacts = false) }
                 throw exception
             } catch (exception: Exception) {
-                _uiState.update {
-                    it.copy(
-                        phoneContactMatches = matches.distinctBy(User::id),
-                        hasSyncedPhoneContacts = false,
-                        isSyncingPhoneContacts = false,
-                        errorMessage = exception.toContactSyncUiError()
-                    )
-                }
+                _uiState.update { it.copy(hasSyncedPhoneContacts = false, isSyncingPhoneContacts = false,
+                    errorMessage = exception.toContactSyncUiError()) }
             }
         }
     }

@@ -12,7 +12,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.time.Instant
 
-data class AuthHttpResponse(val statusCode: Int, val body: String)
+data class AuthHttpResponse(val statusCode: Int, val body: String, val retryAfterSeconds: Long? = null)
 
 interface AuthHttpTransport {
     suspend fun execute(
@@ -105,7 +105,7 @@ class UrlConnectionAuthTransport(
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val responseBody = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            AuthHttpResponse(status, responseBody)
+            AuthHttpResponse(status, responseBody, connection.getHeaderField("Retry-After")?.toLongOrNull())
         } catch (exception: IOException) {
             throw AuthNetworkException("Could not reach the authentication server", exception)
         } finally {
@@ -253,7 +253,7 @@ class AuthHttpApi internal constructor(private val transport: AuthHttpTransport)
     private fun encodeQuery(value: String) = URLEncoder.encode(value, Charsets.UTF_8.name())
 }
 
-class AuthHttpException(val statusCode: Int) : IOException(
+class AuthHttpException(val statusCode: Int, val retryAfterSeconds: Long? = null) : IOException(
     when (statusCode) {
         400 -> "Some account information is invalid"
         401 -> "Email or password is incorrect, or the session has expired"

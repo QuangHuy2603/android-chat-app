@@ -48,6 +48,26 @@ class AuthSessionManager internal constructor(
 
     suspend fun clearSession() = refreshMutex.withLock { clearStore() }
 
+    suspend fun cachedSession(): AuthCredentials? = refreshMutex.withLock {
+        val credentials = readStore() ?: return@withLock null
+        if (credentials.session.isRevoked || credentials.session.refreshTokenExpiresAtEpochMillis <= currentTimeMillis()) {
+            clearStore()
+            return@withLock null
+        }
+        credentials
+    }
+
+    suspend fun updateCachedUser(ownerSessionId: String, user: vn.edu.hcmute.androidchat.feature.auth.model.User): Boolean = refreshMutex.withLock {
+        val credentials = readStore() ?: return@withLock false
+        if (credentials.session.id != ownerSessionId || credentials.user.id != user.id) return@withLock false
+        writeStore(credentials.copy(user = user))
+        true
+    }
+
+    suspend fun clearSessionIfCurrent(ownerSessionId: String) = refreshMutex.withLock {
+        if (readStore()?.session?.id == ownerSessionId) clearStore()
+    }
+
     suspend fun sessionId(): String? = refreshMutex.withLock { readStore()?.session?.id }
 
     suspend fun logout(): Boolean = refreshMutex.withLock {

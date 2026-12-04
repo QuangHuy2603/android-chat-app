@@ -1,0 +1,19 @@
+<resources>
+    <string name="friend_notification_new">Bạn có lời mời kết bạn mới</string>
+    <string name="friend_notification_accepted">Lời mời kết bạn đã được chấp nhận</string>
+    <string name="friend_notification_rejected">Lời mời kết bạn đã bị từ chối</string>
+    <string name="friend_notification_canceled">Lời mời kết bạn đã được thu hồi</string>
+    <string name="friend_time_now">Vừa xong</string>
+    <plurals name="friend_time_minutes">
+        <item quantity="one">%d phút trước</item>
+        <item quantity="other">%d phút trước</item>
+    </plurals>
+    <plurals name="friend_time_hours">
+        <item quantity="one">%d giờ trước</item>
+        <item quantity="other">%d giờ trước</item>
+    </plurals>
+    <plurals name="friend_time_days">
+        <item quantity="one">%d ngày trước</item>
+        <item quantity="other">%d ngày trước</item>
+    </plurals>
+</resources>

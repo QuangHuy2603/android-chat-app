@@ -1,6 +1,7 @@
 package vn.edu.hcmute.androidchat.feature.contacts.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
@@ -30,7 +31,8 @@ import vn.edu.hcmute.androidchat.feature.auth.ui.UserAvatar
 @Composable
 fun FriendActionRow(user: User, baseUrl: String, enabled: Boolean, revealed: Boolean,
     onReveal: (Boolean) -> Unit, onOpen: () -> Unit, onVoice: () -> Unit, onVideo: () -> Unit,
-    onUnfriend: () -> Unit, onBlock: () -> Unit) {
+    onUnfriend: () -> Unit, onBlock: () -> Unit,
+    presence: Pair<Boolean, String?>? = null, now: java.time.Instant = java.time.Instant.now()) {
     var menu by remember(user.id) { mutableStateOf(false) }
     var drag by remember(user.id) { mutableFloatStateOf(0f) }
     val width = with(LocalDensity.current) { 176.dp.toPx() }
@@ -56,6 +58,16 @@ fun FriendActionRow(user: User, baseUrl: String, enabled: Boolean, revealed: Boo
                     Column(Modifier.weight(1f)) {
                         Text(user.displayName.ifBlank{user.username},fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
                         Text("@${user.username}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        val online = presence?.first == true
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (online) Box(Modifier.size(6.dp).background(
+                                vn.edu.hcmute.androidchat.feature.chat.ui.ChatStitchTokens.OnlineGreen,
+                                androidx.compose.foundation.shape.CircleShape))
+                            Text(vn.edu.hcmute.androidchat.feature.chat.ui.presenceStatusText(online, presence?.second, now),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (online) vn.edu.hcmute.androidchat.feature.chat.ui.ChatStitchTokens.OnlineGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
                 IconButton(onClick={onReveal(false);onVoice()},enabled=enabled,modifier=Modifier.size(48.dp).testTag("friend_voice_${user.id}")) {
