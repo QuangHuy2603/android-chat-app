@@ -9,7 +9,7 @@ import vn.edu.hcmute.androidchat.feature.media.data.PushTokenClient
 
 class DevicePushRegistrarTest {
     @Test
-    fun registrarPersistsStableDeviceIdAndRegistersDeterministicToken() = runTest {
+    fun registrarKeepsStableDeviceIdButDoesNotRegisterWithoutFirebaseToken() = runTest {
         val prefs = InMemorySharedPreferences()
         val registered = mutableListOf<Triple<String, String, Boolean>>()
         val unregistered = mutableListOf<String>()
@@ -28,12 +28,10 @@ class DevicePushRegistrarTest {
         val second = DevicePushRegistrar.createForTest(prefs) { client }
 
         assertEquals(first.deviceId, second.deviceId)
-        assertTrue(first.currentToken().startsWith("android-local-"))
-        assertEquals("android-local-${first.deviceId}", first.currentToken())
-
-        val token = first.register(enabled = true)
-        assertEquals("android-local-${first.deviceId}", token)
-        assertEquals(listOf(Triple(first.deviceId, token, true)), registered)
+        assertEquals("", first.currentToken())
+        val failure = runCatching { first.register(enabled = true) }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException)
+        assertTrue(registered.isEmpty())
 
         second.unregister()
         assertEquals(listOf(first.deviceId), unregistered)

@@ -1,0 +1,22 @@
+<resources>
+    <string name="media_presence_just_now">Just active</string>
+    <plurals name="media_presence_minutes">
+        <item quantity="one">Active %1$d minute ago</item>
+        <item quantity="other">Active %1$d minutes ago</item>
+    </plurals>
+    <plurals name="media_presence_hours">
+        <item quantity="one">Active %1$d hour ago</item>
+        <item quantity="other">Active %1$d hours ago</item>
+    </plurals>
+    <string name="media_capture_photo">Take photo</string>
+    <string name="media_capture_video">Record video</string>
+    <string name="media_camera_denied">Allow camera access to take photos or record video.</string>
+    <string name="media_capture_failed">Could not open the camera or read the captured media.</string>
+    <string name="media_photos_title">Photos</string>
+    <string name="media_choose_photos">Choose photos</string>
+    <string name="media_send_photos">Send %1$d photo(s)</string>
+    <string name="media_uploading_photos">Uploading photos…</string>
+    <string name="media_message_actions">Message actions</string>
+    <string name="media_video_label">Video</string>
+    <string name="media_attachment_entry">Photos, camera &amp; files</string>
+</resources>

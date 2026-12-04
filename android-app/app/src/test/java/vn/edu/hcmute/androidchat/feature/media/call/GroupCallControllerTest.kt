@@ -23,7 +23,8 @@ class GroupCallControllerTest {
     fun groupCallViewModelTracksParticipantsSignalsAndControls() {
         val signals = mutableListOf<String>()
         val viewModel = GroupCallViewModel(
-            signalSender = { _, _, signalType, _, _ -> signals.add(signalType) }
+            signalSender = { _, _, signalType, _, _ -> signals.add(signalType) },
+            dispatcher = kotlinx.coroutines.Dispatchers.Unconfined
         )
 
         viewModel.joinCall(

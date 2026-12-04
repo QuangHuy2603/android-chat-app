@@ -44,7 +44,7 @@ data class GroupCallInviteRequest(
 )
 
 @Serializable
-data class CallActionRequest(val callId: String)
+data class CallActionRequest(val callId: String, val reason: String = "HANGUP")
 
 @Serializable
 data class CallSessionResponse(
@@ -56,291 +56,18 @@ data class CallSessionResponse(
     val mode: String = "DIRECT",
     val state: String,
     val participantIds: List<Long> = emptyList(),
-    val activeParticipantIds: List<Long> = emptyList()
+    val activeParticipantIds: List<Long> = emptyList(),
+    val revision: Long = 1,
+    val expiresAt: String? = null,
+    val declinedParticipantIds: List<Long> = emptyList(),
+    val createdAt: String = java.time.Instant.now().toString(),
+    val connectedAt: String? = null,
+    val endedAt: String? = null,
+    val outcome: String? = null,
+    val callerName: String? = null
 )
 
-private class CallForbiddenException(message: String) : RuntimeException(message)
-
-/**
- * Manages 1-1 and group call sessions with optional PostgreSQL persistence and WebSocket notifications.
- */
-class CallSessionRegistry(
-    private val dataSource: DataSource? = null,
-    private val isBlockedBetween: suspend (Long, Long) -> Boolean = { _, _ -> false },
-    private val isConversationMember: (suspend (conversationId: Long, userId: Long) -> Boolean)? = null,
-    private val onCallEvent: suspend (targetUserIds: Set<Long>, eventType: String, payload: JsonElement) -> Unit = { _, _, _ -> },
-    val history: CallHistoryRepository = JdbcCallHistoryRepository(dataSource)
-) {
-    private val sessions = ConcurrentHashMap<String, CallSessionResponse>()
-    private val mutex = Mutex()
-
-    suspend fun invite(callerId: Long, request: CallInviteRequest): CallSessionResponse {
-        require(request.calleeId > 0L && request.calleeId != callerId) { "Invalid callee" }
-        require(request.media == "audio" || request.media == "video") { "Invalid media" }
-        if (isBlockedBetween(callerId,request.calleeId)) throw CallForbiddenException("Interaction is blocked between these users")
-        val convId = request.conversationId
-        if (convId != null) {
-            require(convId > 0L) { "Invalid conversationId" }
-            val checker = isConversationMember
-            if (checker != null && (!checker(convId, callerId) || !checker(convId, request.calleeId))) {
-                throw CallForbiddenException("Users must be active conversation members")
-            }
-        }
-        val session = CallSessionResponse(
-            callId = UUID.randomUUID().toString(),
-            callerId = callerId,
-            calleeId = request.calleeId,
-            conversationId = convId,
-            media = request.media,
-            mode = "DIRECT",
-            state = "RINGING",
-            participantIds = listOf(callerId, request.calleeId),
-            activeParticipantIds = listOf(callerId)
-        )
-        mutex.withLock {
-            persistSession(session)
-            sessions[session.callId] = session
-        }
-        emitEvent(setOf(request.calleeId), "call.invite", session)
-        return session
-    }
-
-    suspend fun answer(userId: Long, callId: String, accepted: Boolean): CallSessionResponse {
-        require(callId.isNotBlank()) { "callId is required" }
-        val updated = mutex.withLock {
-            val session = loadSession(callId) ?: throw NoSuchElementException()
-            if (session.mode != "DIRECT" || session.calleeId != userId) {
-                throw CallForbiddenException("Only the callee can answer")
-            }
-            if (session.state in setOf("ENDED","DECLINED")) {
-                throw IllegalStateException("Call has already ended")
-            }
-            if (accepted && isBlockedBetween(session.callerId,userId)) throw CallForbiddenException("Interaction is blocked between these users")
-            val next = session.copy(
-                state = if (accepted) "ACCEPTED" else "DECLINED",
-                activeParticipantIds = if (accepted) listOf(session.callerId, userId) else listOf(session.callerId)
-            )
-            persistSession(next)
-            sessions[callId] = next
-            next
-        }
-        emitEvent(setOf(updated.callerId), if (accepted) "call.accepted" else "call.declined", updated)
-        return updated
-    }
-
-    suspend fun end(userId: Long, callId: String): CallSessionResponse {
-        require(callId.isNotBlank()) { "callId is required" }
-        val updated = mutex.withLock {
-            val session = loadSession(callId) ?: throw NoSuchElementException()
-            if (!isParticipant(session, userId)) {
-                throw CallForbiddenException("Not a call participant")
-            }
-            val next = session.copy(state = "ENDED", activeParticipantIds = emptyList())
-            persistSession(next)
-            sessions[callId] = next
-            next
-        }
-        val targets = allTargetIds(updated) - userId
-        emitEvent(targets, "call.ended", updated)
-        return updated
-    }
-
-    private suspend fun isRealGroup(conversationId:Long):Boolean = withContext(Dispatchers.IO) {
-        val source=dataSource ?: return@withContext true // explicit isolated registry tests
-        source.connection.use {connection ->
-            connection.prepareStatement("SELECT 1 FROM conversations WHERE id=? AND type='GROUP'").use {query ->
-                query.setLong(1,conversationId);query.executeQuery().use {it.next()}
-            }
-        }
-    }
-
-    suspend fun groupInvite(callerId: Long, request: GroupCallInviteRequest): CallSessionResponse {
-        require(request.conversationId > 0L) { "Invalid conversationId" }
-        if (!isRealGroup(request.conversationId)) throw CallForbiddenException("Group calls require a group conversation")
-        require(request.media == "audio" || request.media == "video") { "Invalid media" }
-        require(request.participantIds.all { it > 0L }) { "Invalid participantIds" }
-        val invitees = request.participantIds.filter { it != callerId }.distinct()
-        require(invitees.isNotEmpty()) { "At least one other participant is required" }
-
-        val checker = isConversationMember
-        if (checker != null) {
-            if (!checker(request.conversationId, callerId) || invitees.any { !checker(request.conversationId, it) }) {
-                throw CallForbiddenException("All call participants must be active conversation members")
-            }
-        }
-
-        val session = CallSessionResponse(
-            callId = UUID.randomUUID().toString(),
-            callerId = callerId,
-            calleeId = null,
-            conversationId = request.conversationId,
-            media = request.media,
-            mode = "GROUP",
-            state = "RINGING",
-            participantIds = (listOf(callerId) + invitees).distinct(),
-            activeParticipantIds = listOf(callerId)
-        )
-        mutex.withLock {
-            persistSession(session)
-            sessions[session.callId] = session
-        }
-        emitEvent(invitees.toSet(), "call.group.invite", session)
-        return session
-    }
-
-    suspend fun groupJoin(userId: Long, callId: String): CallSessionResponse {
-        require(callId.isNotBlank()) { "callId is required" }
-        val updated = mutex.withLock {
-            val session = loadSession(callId) ?: throw NoSuchElementException()
-            require(session.mode == "GROUP") { "Not a group call" }
-            if(session.conversationId==null || !isRealGroup(session.conversationId)) throw CallForbiddenException("Invalid group conversation")
-            if (session.state == "ENDED" || session.state == "DECLINED") {
-                throw IllegalStateException("Call is no longer active")
-            }
-            val convId = session.conversationId
-            val checker = isConversationMember
-            val allowed = if (checker != null && convId != null) {
-                checker(convId, userId)
-            } else {
-                userId in session.participantIds
-            }
-            if (!allowed) {
-                throw CallForbiddenException("User cannot join this group call")
-            }
-            val next = session.copy(
-                state = "ACTIVE",
-                participantIds = (session.participantIds + userId).distinct(),
-                activeParticipantIds = (session.activeParticipantIds + userId).distinct()
-            )
-            persistSession(next)
-            sessions[callId] = next
-            next
-        }
-        emitEvent(allTargetIds(updated) - userId, "call.group.joined", updated)
-        return updated
-    }
-
-    suspend fun groupLeave(userId: Long, callId: String): CallSessionResponse {
-        require(callId.isNotBlank()) { "callId is required" }
-        val updated = mutex.withLock {
-            val session = loadSession(callId) ?: throw NoSuchElementException()
-            require(session.mode == "GROUP") { "Not a group call" }
-            if (userId !in session.participantIds && userId !in session.activeParticipantIds) {
-                throw CallForbiddenException("Not a group call participant")
-            }
-            val remaining = session.activeParticipantIds.filter { it != userId }
-            val nextState = if (remaining.isEmpty()) "ENDED" else session.state
-            val next = session.copy(
-                state = nextState,
-                activeParticipantIds = remaining
-            )
-            persistSession(next)
-            sessions[callId] = next
-            next
-        }
-        emitEvent(allTargetIds(updated) - userId, "call.group.left", updated)
-        return updated
-    }
-
-    suspend fun getSession(userId: Long, callId: String): CallSessionResponse {
-        require(callId.isNotBlank()) { "callId is required" }
-        val session = mutex.withLock { loadSession(callId) } ?: throw NoSuchElementException()
-        val convId = session.conversationId
-        val isMember = isConversationMember != null && convId != null && isConversationMember.invoke(convId, userId)
-        if (!isParticipant(session, userId) && !isMember) {
-            throw CallForbiddenException("Not a call participant")
-        }
-        return session
-    }
-
-    private fun isParticipant(session: CallSessionResponse, userId: Long): Boolean =
-        userId == session.callerId ||
-            userId == session.calleeId ||
-            userId in session.participantIds ||
-            userId in session.activeParticipantIds
-
-    private fun allTargetIds(session: CallSessionResponse): Set<Long> =
-        (session.participantIds + session.activeParticipantIds + listOfNotNull(session.callerId, session.calleeId)).toSet()
-
-    private suspend fun emitEvent(targetUserIds: Set<Long>, eventType: String, session: CallSessionResponse) {
-        if (targetUserIds.isEmpty()) return
-        try {
-            onCallEvent(targetUserIds, eventType, AppJson.encodeToJsonElement(session))
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Throwable) {
-            // WebSocket delivery is best-effort and must not abort persisted call state.
-        }
-    }
-
-    private suspend fun persistSession(session: CallSessionResponse) {
-        val ds = dataSource ?: return
-        val participantsJson = AppJson.encodeToString(session.participantIds)
-        val activeJson = AppJson.encodeToString(session.activeParticipantIds)
-        withContext(Dispatchers.IO) {
-            ds.connection.use { conn ->
-                conn.prepareStatement(
-                    """
-                    INSERT INTO call_sessions (
-                        call_id, conversation_id, caller_id, callee_id, media, mode, state, participant_ids, active_participant_ids, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, NOW())
-                    ON CONFLICT (call_id) DO UPDATE SET
-                        state = EXCLUDED.state,
-                        participant_ids = EXCLUDED.participant_ids,
-                        active_participant_ids = EXCLUDED.active_participant_ids,
-                        updated_at = NOW()
-                    """.trimIndent()
-                ).use { stmt ->
-                    stmt.setString(1, session.callId)
-                    if (session.conversationId != null) stmt.setLong(2, session.conversationId) else stmt.setNull(2, Types.BIGINT)
-                    stmt.setLong(3, session.callerId)
-                    if (session.calleeId != null) stmt.setLong(4, session.calleeId) else stmt.setNull(4, Types.BIGINT)
-                    stmt.setString(5, session.media)
-                    stmt.setString(6, session.mode)
-                    stmt.setString(7, session.state)
-                    stmt.setString(8, participantsJson)
-                    stmt.setString(9, activeJson)
-                    stmt.executeUpdate()
-                }
-            }
-        }
-    }
-
-    private suspend fun loadSession(callId: String): CallSessionResponse? {
-        val ds = dataSource ?: return sessions[callId]
-        return withContext(Dispatchers.IO) {
-            ds.connection.use { conn ->
-                conn.prepareStatement(
-                    """
-                    SELECT call_id, conversation_id, caller_id, callee_id, media, mode, state, participant_ids::text AS participant_ids, active_participant_ids::text AS active_participant_ids
-                    FROM call_sessions
-                    WHERE call_id = ?
-                    """.trimIndent()
-                ).use { stmt ->
-                    stmt.setString(1, callId)
-                    stmt.executeQuery().use { rs ->
-                        if (!rs.next()) return@withContext null
-                        val convId = rs.getLong("conversation_id").let { if (rs.wasNull()) null else it }
-                        val calleeId = rs.getLong("callee_id").let { if (rs.wasNull()) null else it }
-                        val participants = AppJson.decodeFromString<List<Long>>(rs.getString("participant_ids") ?: "[]")
-                        val active = AppJson.decodeFromString<List<Long>>(rs.getString("active_participant_ids") ?: "[]")
-                        CallSessionResponse(
-                            callId = rs.getString("call_id"),
-                            callerId = rs.getLong("caller_id"),
-                            calleeId = calleeId,
-                            conversationId = convId,
-                            media = rs.getString("media"),
-                            mode = rs.getString("mode"),
-                            state = rs.getString("state"),
-                            participantIds = participants,
-                            activeParticipantIds = active
-                        ).also { sessions[callId] = it }
-                    }
-                }
-            }
-        }
-    }
-}
+internal class CallForbiddenException(message: String) : RuntimeException(message)
 
 fun Route.registerCallRoutes(registry: CallSessionRegistry) {
     authenticate(AUTH_JWT_NAME) {
@@ -361,48 +88,70 @@ fun Route.registerCallRoutes(registry: CallSessionRegistry) {
         post("/calls/invite") {
             val userId = call.authenticatedUser() ?: return@post
             call.handleCallAction {
-                call.respond(HttpStatusCode.Created, registry.invite(userId, call.receive()))
+                call.respond(HttpStatusCode.Created, registry.invite(userId, call.receive(), call.sessionId()))
             }
         }
         post("/calls/answer") {
             val userId = call.authenticatedUser() ?: return@post
             call.handleCallAction {
                 val request = call.receive<CallActionRequest>()
-                call.respond(HttpStatusCode.OK, registry.answer(userId, request.callId, accepted = true))
+                call.respond(HttpStatusCode.OK, registry.answer(userId, request.callId, accepted = true, sessionId = call.sessionId()))
             }
         }
         post("/calls/decline") {
             val userId = call.authenticatedUser() ?: return@post
             call.handleCallAction {
                 val request = call.receive<CallActionRequest>()
-                call.respond(HttpStatusCode.OK, registry.answer(userId, request.callId, accepted = false))
+                call.respond(HttpStatusCode.OK, registry.answer(userId, request.callId, accepted = false, sessionId = call.sessionId()))
             }
         }
         post("/calls/end") {
             val userId = call.authenticatedUser() ?: return@post
             call.handleCallAction {
                 val request = call.receive<CallActionRequest>()
-                call.respond(HttpStatusCode.OK, registry.end(userId, request.callId))
+                call.respond(HttpStatusCode.OK, registry.end(userId, request.callId, call.sessionId(), request.reason))
+            }
+        }
+        post("/calls/connected") {
+            val userId = call.authenticatedUser() ?: return@post
+            call.handleCallAction {
+                val request = call.receive<CallActionRequest>()
+                call.respond(registry.connected(userId, request.callId, call.sessionId()))
             }
         }
         post("/calls/group/invite") {
             val userId = call.authenticatedUser() ?: return@post
             call.handleCallAction {
-                call.respond(HttpStatusCode.Created, registry.groupInvite(userId, call.receive()))
+                call.respond(HttpStatusCode.Created, registry.groupInvite(userId, call.receive(), call.sessionId()))
             }
         }
         post("/calls/group/{callId}/join") {
             val userId = call.authenticatedUser() ?: return@post
             val callId = call.parameters["callId"].orEmpty()
             call.handleCallAction {
-                call.respond(HttpStatusCode.OK, registry.groupJoin(userId, callId))
+                call.respond(HttpStatusCode.OK, registry.groupJoin(userId, callId, call.sessionId()))
             }
         }
         post("/calls/group/{callId}/leave") {
             val userId = call.authenticatedUser() ?: return@post
             val callId = call.parameters["callId"].orEmpty()
             call.handleCallAction {
-                call.respond(HttpStatusCode.OK, registry.groupLeave(userId, callId))
+                call.respond(HttpStatusCode.OK, registry.groupLeave(userId, callId, call.sessionId()))
+            }
+        }
+        get("/calls/active") {
+            val userId = call.authenticatedUser() ?: return@get
+            call.handleCallAction {
+                val raw = call.request.queryParameters["conversationId"]
+                val conversationId = raw?.toLongOrNull()?.takeIf { it > 0L }
+                require(raw == null || conversationId != null)
+                call.respond(registry.activeSessions(userId, conversationId))
+            }
+        }
+        post("/calls/group/{callId}/decline") {
+            val userId = call.authenticatedUser() ?: return@post
+            call.handleCallAction {
+                call.respond(registry.groupDecline(userId, call.parameters["callId"].orEmpty(), call.sessionId()))
             }
         }
         get("/calls/{callId}") {
@@ -430,6 +179,8 @@ private suspend fun ApplicationCall.handleCallAction(block: suspend () -> Unit) 
         respond(HttpStatusCode.NotFound, callError("NOT_FOUND"))
     } catch (_: CallForbiddenException) {
         respond(HttpStatusCode.Forbidden, callError("CALL_NOT_ALLOWED"))
+    } catch (_: CallBusyException) {
+        respond(HttpStatusCode.Conflict, callError("CALL_BUSY"))
     } catch (_: IllegalStateException) {
         respond(HttpStatusCode.Conflict, callError("INVALID_CALL_STATE"))
     } catch (_: IllegalArgumentException) {
@@ -439,3 +190,5 @@ private suspend fun ApplicationCall.handleCallAction(block: suspend () -> Unit) 
 
 private fun callError(code: String) =
     ApiErrorResponse(ApiErrorDetail(code, "Call operation failed"))
+
+private fun ApplicationCall.sessionId(): String? = principal<JWTPrincipal>()?.payload?.getClaim("sid")?.asString()

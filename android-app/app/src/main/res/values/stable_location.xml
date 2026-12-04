@@ -1,0 +1,16 @@
+<resources>
+  <string name="stable_location_1">Share location</string>
+  <string name="stable_location_2">No location selected</string>
+  <string name="stable_location_3">Send GPS coordinates to the conversation</string>
+  <string name="stable_location_4">Send location</string>
+  <string name="stable_location_5">Could not get a GPS location. You can explicitly select the sample location below.</string>
+  <string name="stable_location_6">Location label (optional)</string>
+  <string name="stable_location_7">Get your current location or select a sample location</string>
+  <string name="stable_location_8">Location permission denied. You can still select the sample location below.</string>
+  <string name="stable_location_9">For example: HCMUTE main entrance</string>
+  <string name="stable_location_10">Current location</string>
+  <string name="stable_location_11">Selected location</string>
+  <string name="stable_location_12">Finding a GPS/network location…</string>
+  <string name="stable_location_13">Selected the HCMUTE sample location</string>
+  <string name="stable_location_14">Current location found</string>
+</resources>

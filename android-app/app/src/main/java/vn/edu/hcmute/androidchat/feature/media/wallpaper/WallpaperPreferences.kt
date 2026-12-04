@@ -11,7 +11,8 @@ enum class ChatWallpaper(
     DEFAULT("default", 0xFFF8F9FFL, "Mặc định"),
     SOFT_BLUE("soft_blue", 0xFFE8F0FEL, "Xanh dịu"),
     SOFT_GREEN("soft_green", 0xFFE6F4EAL, "Xanh lá"),
-    WARM("warm", 0xFFFFF4E5L, "Ấm áp");
+    WARM("warm", 0xFFFFF4E5L, "Ấm áp"),
+    PINK("pink", 0xFFFCE4ECL, "Hồng");
 
     fun toComposeColor(): Color = Color(backgroundColorHex)
 }

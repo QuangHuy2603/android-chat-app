@@ -1,0 +1,25 @@
+<resources>
+    <string name="stable_call_permission_required">Allow microphone access and, for video calls, camera access to join.</string>
+    <string name="stable_call_reconnect">Reconnect to call</string>
+    <string name="stable_call_you">You (#%1$d)</string>
+    <string name="stable_call_member">Participant #%1$d</string>
+    <string name="stable_call_mic_on">Unmute</string>
+    <string name="stable_call_mic_off">Mute</string>
+    <string name="stable_call_camera_on">Turn camera on</string>
+    <string name="stable_call_camera_off">Turn camera off</string>
+    <string name="stable_call_leave">Leave call</string>
+    <string name="stable_call_ongoing">Call in progress</string>
+    <string name="stable_call_background_audio">Audio stays on. Return to resume video.</string>
+    <string name="stable_call_end">End call</string>
+    <string name="stable_call_group">Group call</string>
+    <string name="stable_call_join">Join</string>
+    <string name="stable_call_decline">Decline</string>
+    <string name="stable_call_joining">Connecting…</string>
+    <string name="stable_call_error">Call unavailable. Please try again.</string>
+    <string name="stable_notification_messages">Chat messages</string>
+    <string name="stable_notification_calls">Incoming calls</string>
+    <string name="stable_notification_new_message">New message</string>
+    <string name="stable_notification_incoming_audio">Incoming voice call</string>
+    <string name="stable_notification_incoming_video">Incoming video call</string>
+    <string name="stable_call_people">%1$d participants · %2$s</string>
+</resources>

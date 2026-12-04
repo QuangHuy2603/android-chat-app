@@ -1,6 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.media.call
 
-enum class GroupCallPhase { IDLE, JOINED, LEFT }
+enum class GroupCallPhase { IDLE, RINGING, JOINING, JOINED, RECONNECTING, LEFT, ERROR }
 
 data class GroupCallUiState(
     val callId: String? = null,
@@ -11,7 +11,13 @@ data class GroupCallUiState(
     val media: CallMedia = CallMedia.VIDEO,
     val microphoneMuted: Boolean = false,
     val cameraEnabled: Boolean = true,
-    val error: String? = null
+    val error: String? = null,
+    val connectedParticipantIds: Set<Long> = emptySet(),
+    val revision: Long = -1,
+    val expiresAt: String? = null,
+    val participantNames: Map<Long, String> = emptyMap(),
+    val speakerEnabled: Boolean = true,
+    val connectedAtElapsedMs: Long? = null
 )
 
 class GroupCallController {

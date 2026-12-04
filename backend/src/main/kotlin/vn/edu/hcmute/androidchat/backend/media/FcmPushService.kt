@@ -8,6 +8,8 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.MessagingErrorCode
 import com.google.firebase.messaging.MulticastMessage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import java.time.Instant
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -81,15 +83,25 @@ class FirebaseAdminPushSender(
                     .setAndroidConfig(
                         AndroidConfig.builder()
                             .setPriority(AndroidConfig.Priority.HIGH)
+                            .setTtl(if (data["type"] in setOf("call.invite", "call.group.invite")) {
+                                data["expiresAt"]?.let { runCatching { java.time.Duration.between(Instant.now(), Instant.parse(it)).toMillis().coerceIn(1, 30_000) }.getOrNull() } ?: 30_000
+                            } else 86_400_000)
                             .build()
                     )
                     .build()
 
-                val response = runCatching { messaging.sendEachForMulticast(message) }
-                    .onFailure { logger.warn("FCM multicast send failed: {}", it.message) }
-                    .getOrNull() ?: return@forEach
+                var response: com.google.firebase.messaging.BatchResponse? = null
+                for (attempt in 0..2) {
+                    response = runCatching { messaging.sendEachForMulticast(message) }.getOrNull()
+                    if (response != null) break
+                    if (attempt < 2) delay(250L * (attempt + 1))
+                }
+                val delivered = response ?: run {
+                    logger.warn("FCM transport failed after bounded retries")
+                    return@forEach
+                }
 
-                response.responses.forEachIndexed { idx, sendResp ->
+                delivered.responses.forEachIndexed { idx, sendResp ->
                     if (!sendResp.isSuccessful) {
                         val code = sendResp.exception?.messagingErrorCode
                         if (code == MessagingErrorCode.UNREGISTERED || code == MessagingErrorCode.INVALID_ARGUMENT) {
@@ -140,9 +152,6 @@ class FirebaseAdminPushSender(
     }
 }
 
-/**
- * Translates offline chat/call server events into FCM push notifications.
- */
 suspend fun dispatchOfflinePushEvent(
     sender: PushNotificationSender,
     offlineUserIds: Set<Long>,
@@ -151,66 +160,81 @@ suspend fun dispatchOfflinePushEvent(
 ) {
     if (offlineUserIds.isEmpty()) return
     val obj = payload as? JsonObject ?: return
-
-    when (eventType) {
-        "message.created" -> {
-            val senderId = obj["senderId"]?.jsonPrimitive?.longOrNull
-            val targets = if (senderId != null) offlineUserIds - senderId else offlineUserIds
-            if (targets.isEmpty()) return
-
+    val eventData = mutableMapOf("type" to eventType)
+    val targets: Set<Long>
+    val title: String
+    val body: String
+    when {
+        eventType in setOf("friend_request.created", "friend_request.updated") -> {
+            val requestId = obj["requestId"]?.jsonPrimitive?.content ?: return
+            val status = obj["status"]?.jsonPrimitive?.content ?: return
+            val actor = obj["actorUserId"]?.jsonPrimitive?.longOrNull ?: return
+            targets = offlineUserIds - actor
+            eventData["eventId"] = "friend-request:$requestId:$status"
+            eventData["requestId"] = requestId
+            eventData["status"] = status
+            title = "Lời mời kết bạn"
+            body = when (status) {
+                "PENDING" -> "Bạn có lời mời kết bạn mới"
+                "ACCEPTED" -> "Lời mời kết bạn đã được chấp nhận"
+                "REJECTED" -> "Lời mời kết bạn đã bị từ chối"
+                else -> "Lời mời kết bạn đã được thu hồi"
+            }
+        }
+        eventType == "message.created" -> {
+            if (obj["type"]?.jsonPrimitive?.content == "SYSTEM") return
+            val messageId = obj["id"]?.jsonPrimitive?.longOrNull ?: return
             val conversationId = obj["conversationId"]?.jsonPrimitive?.longOrNull ?: return
+            targets = offlineUserIds - listOfNotNull(obj["senderId"]?.jsonPrimitive?.longOrNull).toSet()
+            eventData["eventId"] = "message:$messageId"
+            eventData["messageId"] = messageId.toString()
+            eventData["conversationId"] = conversationId.toString()
+            eventData["messageType"] = obj["type"]?.jsonPrimitive?.content.orEmpty()
+            val senderName = obj["senderName"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() && it != "null" }
+            val conversationTitle = obj["conversationTitle"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() && it != "null" }
+            senderName?.let { eventData["senderName"] = it }
+            conversationTitle?.let { eventData["conversationTitle"] = it }
+            title = senderName ?: conversationTitle ?: "Tin nhắn mới"
             val messageType = obj["type"]?.jsonPrimitive?.content.orEmpty()
-            val content = obj["content"]?.jsonPrimitive?.content.orEmpty()
-            val preview = when (messageType.uppercase()) {
-                "IMAGE" -> "Đã gửi một hình ảnh"
-                "VIDEO" -> "Đã gửi một video"
-                "VOICE" -> "Đã gửi tin nhắn thoại"
-                "AUDIO" -> "Đã gửi tệp âm thanh"
-                "FILE" -> "Đã gửi một tệp"
-                "STICKER" -> "Đã gửi nhãn dán $content".trim()
-                "LOCATION" -> "Đã chia sẻ vị trí"
-                else -> content.ifBlank { "Bạn có tin nhắn mới" }
+            val metadata = obj["metadata"] as? JsonObject
+            val imageCount = (metadata?.get("imageCount")?.jsonPrimitive?.content?.toIntOrNull() ?: 1).coerceAtLeast(1)
+            val many = imageCount > 1
+            val action = when (messageType) {
+                "IMAGE" -> if (many) "đã gửi nhiều ảnh" else "đã gửi 1 ảnh"
+                "VIDEO" -> "đã gửi 1 video"
+                else -> null
             }
-            sender.sendToUsers(
-                userIds = targets,
-                title = "Tin nhắn mới",
-                body = preview,
-                data = mapOf(
-                    "type" to "message.created",
-                    "conversationId" to conversationId.toString(),
-                    "messageType" to messageType
-                )
-            )
+            eventData["messageType"] = messageType
+            if (messageType == "IMAGE") eventData["imageCount"] = imageCount.toString()
+            body = if (action != null) "${senderName.orEmpty()} $action".trim().replaceFirstChar { it.titlecase() }
+                else if (messageType == "FILE") obj["content"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.take(180) ?: "Tệp đính kèm"
+                else "Bạn có tin nhắn mới"
         }
-
-        "call.invite", "call.group.invite" -> {
-            val callerId = obj["callerId"]?.jsonPrimitive?.longOrNull
-            val targets = if (callerId != null) offlineUserIds - callerId else offlineUserIds
-            if (targets.isEmpty()) return
-
-            val callId = obj["callId"]?.jsonPrimitive?.content.orEmpty()
-            if (callId.isBlank()) return
-            val conversationId = obj["conversationId"]?.jsonPrimitive?.longOrNull
-            val media = obj["media"]?.jsonPrimitive?.content ?: "audio"
-            val callLabel = if (media.equals("video", ignoreCase = true)) {
-                "Cuộc gọi video đến"
-            } else {
-                "Cuộc gọi thoại đến"
-            }
-            val data = buildMap {
-                put("type", eventType)
-                put("callId", callId)
-                put("media", media)
-                if (conversationId != null && conversationId > 0L) {
-                    put("conversationId", conversationId.toString())
-                }
-            }
-            sender.sendToUsers(
-                userIds = targets,
-                title = callLabel,
-                body = "Nhấn để trả lời",
-                data = data
-            )
+        eventType in setOf("call.invite", "call.group.invite", "call.accepted", "call.declined", "call.ended", "call.group.joined", "call.group.left", "call.group.declined") -> {
+            val callId = obj["callId"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() } ?: return
+            val revision = obj["revision"]?.jsonPrimitive?.longOrNull ?: 1
+            targets = if (eventType in setOf("call.invite", "call.group.invite")) {
+                offlineUserIds - listOfNotNull(obj["callerId"]?.jsonPrimitive?.longOrNull).toSet()
+            } else offlineUserIds
+            eventData["eventId"] = "call:$callId:$revision"
+            eventData["callId"] = callId
+            eventData["revision"] = revision.toString()
+            eventData["media"] = obj["media"]?.jsonPrimitive?.content ?: "audio"
+            eventData["mode"] = obj["mode"]?.jsonPrimitive?.content ?: "DIRECT"
+            eventData["state"] = obj["state"]?.jsonPrimitive?.content.orEmpty()
+            obj["calleeId"]?.jsonPrimitive?.longOrNull?.let { eventData["calleeId"] = it.toString() }
+            obj["callerId"]?.jsonPrimitive?.longOrNull?.let { eventData["callerId"] = it.toString() }
+            obj["outcome"]?.jsonPrimitive?.content?.let { eventData["outcome"] = it }
+            obj["conversationId"]?.jsonPrimitive?.longOrNull?.let { eventData["conversationId"] = it.toString() }
+            obj["expiresAt"]?.jsonPrimitive?.content?.takeIf { it != "null" }?.let { eventData["expiresAt"] = it }
+            val callerName = obj["callerName"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() && it != "null" }
+            callerName?.let { eventData["callerName"] = it }
+            title = callerName ?: if (eventData["media"] == "video") "Cuộc gọi video" else "Cuộc gọi thoại"
+            body = if (eventType.endsWith("invite")) "Bạn có cuộc gọi đến" else "Trạng thái cuộc gọi đã thay đổi"
         }
+        else -> return
+    }
+    for (userId in targets) {
+        sender.sendToUsers(setOf(userId), title, body, eventData + ("recipientUserId" to userId.toString()))
     }
 }
