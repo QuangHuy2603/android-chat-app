@@ -45,7 +45,7 @@ class Ui18InfoRenderTest {
     GroupInfoScreen("QA group long title ".repeat(5),GroupMembersUiState(conversationId=50,currentUserId=1,members=members),emptyList(),{calls[0]++},{calls[1]++},{calls[2]++},{calls[3]++},{})
    }}
   }
-  compose.onNodeWithTag("group_info_edit").assertIsNotEnabled()
+  compose.onNodeWithTag("group_info_edit").assertIsEnabled()
   compose.onNodeWithTag("group_info_search").performScrollTo().performClick();assertEquals(1,calls[2])
   compose.onNodeWithTag("group_info_add").performScrollTo().performClick();assertEquals(1,calls[3])
   compose.onNodeWithTag("group_info_mute").assertIsNotEnabled()

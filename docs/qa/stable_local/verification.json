@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-04",
+  "branch": "codex/stable-local-qa",
+  "status": "CANDIDATE_NOT_DEVICE_ACCEPTED",
+  "tests": {
+    "androidUnit": {
+      "tests": 222,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "backendUnit": {
+      "tests": 86,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "postgresIntegration": {
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 90,
+    "hints": 4
+  },
+  "apk": {
+    "path": "android-app/app/build/outputs/apk/debug/app-debug.apk",
+    "bytes": 67771958,
+    "sha256": "13C2AAEED5683BA2A6DBB8FAFF13993E9E23E1C3BE393B639FF6E9731E09BE1D",
+    "signature": "apksigner verify PASS (v2)"
+  },
+  "backendLiveProtocol": {
+    "status": "PASS",
+    "verifiedAt": "2026-12-04T13:51:40.682365+00:00",
+    "checks": [
+      "group_discovery",
+      "three_account_realtime",
+      "group_roster_and_authorized_signaling",
+      "decline_rejects_other_device_session",
+      "idempotent_leave_and_explicit_rejoin",
+      "last_group_leave_ends_session",
+      "direct_rest_lifecycle",
+      "backend_health_and_firebase_sdk_configured"
+    ],
+    "scope": "LIVE_BACKEND_PROTOCOL_ONLY_NO_DEVICE_MEDIA"
+  },
+  "firebase": {
+    "projectId": "android-chat-hcmute",
+    "adminOAuth": "PASS",
+    "backendSdk": "CONFIGURED",
+    "deviceDelivery": "NOT_TESTED"
+  },
+  "deviceTests": "NOT_RUN",
+  "uiReference": "NOT_VERIFIED"
+}
