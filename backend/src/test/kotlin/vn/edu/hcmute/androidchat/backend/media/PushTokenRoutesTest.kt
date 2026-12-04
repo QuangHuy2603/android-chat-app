@@ -112,6 +112,7 @@ class PushTokenRoutesTest {
             offlineUserIds = setOf(10L, 20L),
             eventType = "message.created",
             payload = buildJsonObject {
+                put("id", 71L)
                 put("conversationId", 5L)
                 put("senderId", 10L)
                 put("type", "TEXT")
@@ -120,7 +121,10 @@ class PushTokenRoutesTest {
         )
         assertEquals(1, sentEvents.size)
         assertEquals(setOf(20L), sentEvents[0].first)
-        assertEquals("Hello FCM", sentEvents[0].second)
+        assertEquals("Bạn có tin nhắn mới", sentEvents[0].second)
+        assertEquals("message:71", sentEvents[0].third["eventId"])
+        assertEquals("20", sentEvents[0].third["recipientUserId"])
+        assertTrue("Hello FCM" !in sentEvents[0].third.values)
         assertEquals("5", sentEvents[0].third["conversationId"])
 
         dispatchOfflinePushEvent(

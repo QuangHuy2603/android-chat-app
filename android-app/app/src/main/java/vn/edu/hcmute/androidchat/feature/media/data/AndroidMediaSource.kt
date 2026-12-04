@@ -10,7 +10,7 @@ import vn.edu.hcmute.androidchat.feature.media.model.*
 import java.io.InputStream
 
 /** Uses content:// grants. Never resolves a content URI to an absolute filesystem path. */
-class AndroidMediaSource(private val resolver: ContentResolver) : MediaSource {
+class AndroidMediaSource(private val resolver: ContentResolver, private val ownAuthority: String? = null) : MediaSource {
     private val acquiredGrants = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     override suspend fun inspect(uri: String): SelectedMedia {
         try {
@@ -37,7 +37,17 @@ class AndroidMediaSource(private val resolver: ContentResolver) : MediaSource {
                 val persisted = resolver.persistedUriPermissions.any { it.uri == parsed && it.isReadPermission }
                 resolver.openInputStream(parsed)?.use { /* Verify access without loading the file into memory. */ }
                     ?: throw MediaException(MediaError.URI_ACCESS)
-                SelectedMedia(uri, name, resolver.getType(parsed)?.lowercase() ?: "application/octet-stream", size, persisted)
+                val mime = resolver.getType(parsed)?.lowercase() ?: "application/octet-stream"
+                val duration = if (mime.startsWith("video/")) runCatching {
+                    val retriever = android.media.MediaMetadataRetriever()
+                    try {
+                        resolver.openFileDescriptor(parsed, "r")?.use { descriptor ->
+                            retriever.setDataSource(descriptor.fileDescriptor)
+                            retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                        }
+                    } finally { retriever.release() }
+                }.getOrNull() else null
+                SelectedMedia(uri, name, mime, size, persisted, duration)
             }
         } catch (failure: Throwable) {
             releaseUri(uri)
@@ -53,6 +63,10 @@ class AndroidMediaSource(private val resolver: ContentResolver) : MediaSource {
     }
 
     private fun releaseUri(uri: String) {
+        val parsed = Uri.parse(uri)
+        if (ownAuthority != null && parsed.authority == ownAuthority && parsed.pathSegments.firstOrNull() == "media_capture") {
+            runCatching { resolver.delete(parsed, null, null) }
+        }
         // Only release grants acquired by this source; never revoke another feature's pre-existing grant.
         if (acquiredGrants.remove(uri)) {
             try { resolver.releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }

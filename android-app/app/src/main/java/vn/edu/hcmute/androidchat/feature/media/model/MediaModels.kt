@@ -5,7 +5,8 @@ data class SelectedMedia(
     val name: String,
     val mimeType: String,
     val byteSize: Long?,
-    val hasPersistedReadPermission: Boolean = false
+    val hasPersistedReadPermission: Boolean = false,
+    val durationMs: Long? = null
 )
 
 /** Upload completion is not CHAT delivery or a conversation-access grant. */

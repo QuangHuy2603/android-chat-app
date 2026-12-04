@@ -29,15 +29,14 @@ class DevicePushRegistrar private constructor(
         get() = getOrCreateDeviceId()
 
     fun currentToken(): String =
-        prefs.getString(KEY_LAST_TOKEN, null)?.takeIf { it.isNotBlank() }
-            ?: buildLocalToken(deviceId)
+        prefs.getString(KEY_LAST_TOKEN, null)?.takeIf { it.isNotBlank() && !it.startsWith("android-local-") }.orEmpty()
 
     suspend fun register(enabled: Boolean = true): String {
         val id = deviceId
-        val fcmToken = runCatching { fcmTokenProvider() }.getOrNull()?.takeIf { it.isNotBlank() }
+        val fcmToken = runCatching { fcmTokenProvider() }.getOrNull()?.takeIf { it.isNotBlank() && !it.startsWith("android-local-") }
         val resolvedToken = fcmToken
-            ?: prefs.getString(KEY_LAST_TOKEN, null)?.takeIf { it.isNotBlank() }
-            ?: buildLocalToken(id)
+            ?: currentToken().takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Firebase messaging token is unavailable")
         pushClientFactory().register(deviceId = id, token = resolvedToken, enabled = enabled)
         prefs.edit()
             .putString(KEY_LAST_TOKEN, resolvedToken)
@@ -48,7 +47,7 @@ class DevicePushRegistrar private constructor(
 
     suspend fun registerToken(token: String, enabled: Boolean = true): String {
         val cleaned = token.trim()
-        require(cleaned.isNotBlank()) { "Push token must not be blank" }
+        require(cleaned.isNotBlank() && !cleaned.startsWith("android-local-")) { "A valid Firebase messaging token is required" }
         prefs.edit()
             .putString(KEY_LAST_TOKEN, cleaned)
             .putBoolean(KEY_ENABLED, enabled)
@@ -71,6 +70,7 @@ class DevicePushRegistrar private constructor(
         prefs.edit()
             .putBoolean(KEY_ENABLED, false)
             .apply()
+        if (activeInstance === this) activeInstance = null
     }
 
     private fun getOrCreateDeviceId(): String {

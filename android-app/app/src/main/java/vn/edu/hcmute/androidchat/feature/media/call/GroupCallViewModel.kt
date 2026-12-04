@@ -2,329 +2,388 @@ package vn.edu.hcmute.androidchat.feature.media.call
 
 import android.content.Context
 import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import org.webrtc.EglBase
+import org.webrtc.PeerConnection
 import org.webrtc.SessionDescription
 import org.webrtc.VideoTrack
-import java.util.concurrent.ConcurrentHashMap
+import java.util.UUID
 
 class GroupCallViewModel(
     private var signalSender: CallSignalSender? = null,
-    private val peerClientFactory: ((Context, Long, GroupCallViewModel) -> WebRtcCallClient)? = null
+    private val peerClientFactory: ((Context, Long, GroupCallViewModel) -> WebRtcCallClient)? = null,
+    dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Main.immediate
 ) : ViewModel() {
+    private val state = MutableStateFlow(GroupCallUiState())
+    val uiState: StateFlow<GroupCallUiState> = state.asStateFlow()
+    private val localTrack = MutableStateFlow<VideoTrack?>(null)
+    val localVideoTrack: StateFlow<VideoTrack?> = localTrack.asStateFlow()
+    private val remoteTracks = MutableStateFlow<Map<Long, VideoTrack>>(emptyMap())
+    val remoteVideoTracks: StateFlow<Map<Long, VideoTrack>> = remoteTracks.asStateFlow()
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private var api: CallSessionApi? = null
+    private var localId = 0L
+    private var context: Context? = null
+    private val dismissedCalls = mutableSetOf<String>()
+    private var consented = false
+    @Volatile private var generation = 0L
+    private var media: LocalCallMedia? = null
+    private var focus: CallAudioFocus? = null
+    private var foreground = true
+    private val peers = java.util.concurrent.ConcurrentHashMap<Long, WebRtcCallClient>()
+    private val negotiations = java.util.concurrent.ConcurrentHashMap<Long, String>()
+    private val pendingIce = java.util.concurrent.ConcurrentHashMap<Long, java.util.concurrent.CopyOnWriteArrayList<Pair<String?, String>>>()
+    private val peerDeadlines = mutableMapOf<Long, Job>()
+    private val peerEpochs = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+    private val receivedOffers = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<Long, String>>()
+    private val receivedAnswers = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<Long, String>>()
+    private var nextPeerEpoch = 0L
+    private var invitationDeadline: Job? = null
+    private var transportDeadline: Job? = null
+    private var negotiationSender: NegotiationSignalSender? = null
+    val eglBaseContext: EglBase.Context? get() = media?.eglContext ?: peers.values.firstOrNull()?.eglBaseContext
+    val isAvailableForCall: Boolean get() = state.value.phase in setOf(GroupCallPhase.IDLE, GroupCallPhase.LEFT, GroupCallPhase.ERROR)
 
-    private val controller = GroupCallController()
+    fun configureLifecycle(api: CallSessionApi, userId: Long) { this.api = api; localId = userId }
+    fun attachSignaling(sender: CallSignalSender?) { signalSender = sender }
+    fun attachNegotiationSignaling(sender: NegotiationSignalSender) { negotiationSender = sender }
 
-    private val _uiState = MutableStateFlow(controller.state)
-    val uiState: StateFlow<GroupCallUiState> = _uiState.asStateFlow()
-
-    private val _localVideoTrack = MutableStateFlow<VideoTrack?>(null)
-    val localVideoTrack: StateFlow<VideoTrack?> = _localVideoTrack.asStateFlow()
-
-    private val _remoteVideoTracks = MutableStateFlow<Map<Long, VideoTrack>>(emptyMap())
-    val remoteVideoTracks: StateFlow<Map<Long, VideoTrack>> = _remoteVideoTracks.asStateFlow()
-
-    private val peerClients = ConcurrentHashMap<Long, WebRtcCallClient>()
-    private val pendingIceByPeer = ConcurrentHashMap<Long, MutableList<String>>()
-    private var audioFocus: CallAudioFocus? = null
-
-    val eglBaseContext: EglBase.Context?
-        get() = peerClients.values.firstOrNull()?.eglBaseContext
-
-    fun attachSignaling(sender: CallSignalSender?) {
-        signalSender = sender
-    }
-
-    fun joinCall(
-        context: Context?,
-        conversationId: Long,
-        callId: String,
-        localUserId: Long,
-        media: CallMedia = CallMedia.VIDEO,
-        initialParticipants: Set<Long> = emptySet()
-    ) {
-        require(conversationId > 0L && callId.isNotBlank() && localUserId > 0L)
-        closeAllPeers()
-        controller.configureSession(conversationId, localUserId, media)
-        controller.join(callId, localUserId)
-        syncState()
-
-        if (context != null) {
-            requestAudioFocusSafely(context)
-        }
-
-        sendSignal(conversationId, callId, CallSignalTypes.GROUP_JOIN, null, media.name)
-
-        initialParticipants
-            .filter { it > 0L && it != localUserId }
-            .forEach { peerId ->
-                onParticipantJoined(
-                    context = context,
-                    participantId = peerId,
-                    initiateOffer = localUserId < peerId
-                )
+    private var namesJob: Job? = null
+    private fun loadParticipantNames(conversationId: Long, callId: String) {
+        val service = api ?: return
+        namesJob?.cancel()
+        val epoch = generation
+        namesJob = scope.launch {
+            runCatching { service.memberNames(conversationId) }.onSuccess { names ->
+                state.update { if (it.callId == callId && generation == epoch) it.copy(participantNames = it.participantNames + names) else it }
             }
+        }
     }
 
-    fun onParticipantJoined(
-        context: Context?,
-        participantId: Long,
-        initiateOffer: Boolean = true
-    ) {
-        val current = controller.state
-        val callId = current.callId ?: return
-        val convId = current.conversationId ?: return
-        if (participantId <= 0L) return
+    fun switchCamera() { if (state.value.media == CallMedia.VIDEO && state.value.cameraEnabled) media?.switchCamera() }
+    fun toggleSpeaker() {
+        state.update { it.copy(speakerEnabled = !it.speakerEnabled) }
+        focus?.setSpeakerphoneOn(state.value.speakerEnabled)
+    }
 
-        controller.join(callId, participantId)
-        syncState()
-
-        if (participantId == current.localUserId || context == null) return
-
-        val client = getOrCreatePeerClient(context, participantId, current.media == CallMedia.VIDEO) ?: return
-        if (initiateOffer) {
-            client.createOffer(
-                onSdp = { sdp ->
-                    sendSignal(convId, callId, CallSignalTypes.OFFER, participantId, sdp)
-                },
-                onError = { err ->
-                    controller.setError(err)
-                    syncState()
-                }
-            )
+    fun onSessionSnapshot(context: Context?, snapshot: CallSessionSnapshot) {
+        if (snapshot.mode != "GROUP" || (!consented && snapshot.callId in dismissedCalls)) return
+        val current = state.value
+        if (!isAvailableForCall && current.callId != snapshot.callId) return
+        if (current.callId == snapshot.callId && snapshot.revision < current.revision) return
+        if (snapshot.isTerminal() || localId in snapshot.declinedParticipantIds) {
+            if (current.callId == snapshot.callId) finishLocal(GroupCallPhase.LEFT)
+            return
         }
+        if (consented && localId !in snapshot.activeParticipantIds) {
+            if (current.phase != GroupCallPhase.JOINING) {
+                finishLocal(GroupCallPhase.ERROR)
+                state.update { it.copy(error = "Call membership expired") }
+            }
+            return
+        }
+        if (context != null) this.context = context.applicationContext
+        state.value = current.copy(callId = snapshot.callId, conversationId = snapshot.conversationId,
+            localUserId = localId, media = snapshot.media, participantIds = snapshot.activeParticipantIds,
+            revision = snapshot.revision, expiresAt = snapshot.expiresAt,
+            participantNames = (if (current.callId == snapshot.callId) current.participantNames else emptyMap()) + snapshot.callerName?.let { mapOf(snapshot.callerId to it) }.orEmpty(),
+            speakerEnabled = if (current.callId == snapshot.callId) current.speakerEnabled else true,
+            connectedAtElapsedMs = if (current.callId == snapshot.callId) current.connectedAtElapsedMs else null,
+            phase = if (consented) GroupCallPhase.JOINED else GroupCallPhase.RINGING,
+            cameraEnabled = if (current.callId == snapshot.callId) current.cameraEnabled else snapshot.media == CallMedia.VIDEO)
+        val connected = snapshot.connectedAt?.let { raw -> runCatching {
+            android.os.SystemClock.elapsedRealtime() - java.time.Duration.between(java.time.Instant.parse(raw), java.time.Instant.now()).toMillis().coerceAtLeast(0)
+        }.getOrNull() }
+        state.update { it.copy(connectedAtElapsedMs = it.connectedAtElapsedMs ?: connected) }
+        if (current.callId != snapshot.callId || snapshot.activeParticipantIds.any { it != localId && it !in current.participantNames }) loadParticipantNames(snapshot.conversationId, snapshot.callId)
+        if (!consented) {
+            invitationDeadline?.cancel()
+            invitationDeadline = scope.launch { delay(30_000); if (!consented && state.value.callId == snapshot.callId) declineIncoming() }
+            return
+        }
+        invitationDeadline?.cancel()
+        val allowed = snapshot.activeParticipantIds - localId
+        (peers.keys - allowed).toList().forEach(::removePeer)
+        allowed.forEach { peer -> ensurePeer(peer, initiateOffer = localId < peer) }
+    }
+
+    fun joinCall(context: Context?, conversationId: Long, callId: String, localUserId: Long,
+        media: CallMedia = CallMedia.VIDEO, initialParticipants: Set<Long> = emptySet()) {
+        require(conversationId > 0 && localUserId > 0 && callId.isNotBlank())
+        val lifecycle = api
+        if (lifecycle == null) {
+            if (context != null && !hasCallPermissions(context, media)) return
+            state.value = GroupCallUiState(callId, initialParticipants + localUserId, GroupCallPhase.JOINED,
+                conversationId, localUserId, media, cameraEnabled = media == CallMedia.VIDEO)
+            consented = true
+            signalSender?.invoke(conversationId, callId, CallSignalTypes.GROUP_JOIN, null, media.name)
+            return
+        }
+        if (context == null || !hasCallPermissions(context, media) || consented || state.value.phase == GroupCallPhase.JOINING) return
+        val pending = state.value.takeIf { it.phase == GroupCallPhase.RINGING && it.conversationId == conversationId }
+        this.context = context.applicationContext
+        localId = localUserId
+        state.update { it.copy(phase = GroupCallPhase.JOINING, error = null) }
+        val requestGeneration = ++generation
+        scope.launch {
+            var session: CallSessionSnapshot? = null
+            runCatching {
+                session = pending?.callId?.let { lifecycle.get(it) }
+                    ?: lifecycle.active(conversationId).firstOrNull { !it.isTerminal() && it.mode == "GROUP" }
+                    ?: lifecycle.inviteGroup(conversationId, lifecycle.members(conversationId).ifEmpty { initialParticipants } - localId, media)
+                val resolved = requireNotNull(session)
+                dismissedCalls.remove(resolved.callId)
+                check(!resolved.isTerminal()) { "Call has ended" }
+                check(requestGeneration == generation) { "Call cancelled" }
+                state.value = GroupCallUiState(callId = resolved.callId, conversationId = conversationId,
+                    localUserId = localId, media = resolved.media, cameraEnabled = resolved.media == CallMedia.VIDEO,
+                    participantIds = resolved.activeParticipantIds + localId,
+                    phase = GroupCallPhase.JOINING)
+                check(CallSessionRuntime.acquire(context, resolved.callId, resolved.media == CallMedia.VIDEO,
+                    ::leaveCall, ::setAppForeground)) { "Another call is active" }
+                CallSessionRuntime.retain(this@GroupCallViewModel)
+                if (peerClientFactory == null) this@GroupCallViewModel.media = LocalCallMedia(context, resolved.media == CallMedia.VIDEO)
+                localTrack.value = this@GroupCallViewModel.media?.videoTrack
+                focus = CallAudioFocus(context) { if (!state.value.microphoneMuted) toggleMicrophone() }.also { check(it.request()) { "Audio focus unavailable" }; it.setSpeakerphoneOn(true) }
+                consented = true
+                val joined = lifecycle.joinGroup(resolved.callId)
+                if (requestGeneration == generation) onSessionSnapshot(context, joined)
+                else runCatching { lifecycle.leaveGroup(resolved.callId) }
+            }.onFailure { failure ->
+                session?.let { runCatching { lifecycle.leaveGroup(it.callId) } }
+                if (requestGeneration == generation) {
+                    finishLocal(GroupCallPhase.ERROR)
+                    state.update { it.copy(error = failure.message ?: "Call unavailable") }
+                }
+            }
+        }
+    }
+
+    fun acceptIncoming(context: Context) {
+        val current = state.value
+        joinCall(context, current.conversationId ?: return, current.callId ?: return,
+            localId, current.media, current.participantIds)
+    }
+
+    fun declineIncoming() {
+        val id = state.value.callId
+        api?.let { service -> if (id != null) scope.launch { runCatching { service.declineGroup(id) } } }
+        finishLocal(GroupCallPhase.LEFT)
+    }
+
+    fun onParticipantJoined(context: Context?, participantId: Long, initiateOffer: Boolean = true) {
+        if (!consented || participantId <= 0) return
+        state.update { it.copy(participantIds = it.participantIds + participantId) }
+        if (context != null) this.context = context.applicationContext
+        if (api != null) ensurePeer(participantId, initiateOffer)
     }
 
     fun onParticipantLeft(participantId: Long) {
-        if (participantId <= 0L) return
-        controller.leave(participantId)
-        syncState()
-        removePeerClient(participantId)
+        state.update { it.copy(participantIds = it.participantIds - participantId) }
+        removePeer(participantId)
     }
 
-    fun onIncomingSignal(
-        context: Context?,
-        conversationId: Long,
-        callId: String,
-        signalType: String,
-        fromUserId: Long,
-        targetUserId: Long? = null,
-        sdpOrCandidate: String? = null
-    ) {
-        val current = controller.state
-        if (current.callId != null && current.callId != callId) return
-        if (targetUserId != null && current.localUserId != null && targetUserId != current.localUserId) {
+    fun onIncomingSignal(context: Context?, conversationId: Long, callId: String, signalType: String,
+        fromUserId: Long, targetUserId: Long? = null, sdpOrCandidate: String? = null, negotiationId: String? = null) {
+        val current = state.value
+        if (!consented || current.callId != callId || current.conversationId != conversationId ||
+            (targetUserId != null && targetUserId != current.localUserId) || fromUserId == current.localUserId) return
+        if (api == null) {
+            when (signalType) {
+                CallSignalTypes.GROUP_JOIN -> onParticipantJoined(context, fromUserId)
+                CallSignalTypes.GROUP_LEAVE, CallSignalTypes.END -> onParticipantLeft(fromUserId)
+            }
             return
         }
-        if (fromUserId <= 0L) return
-
+        if (fromUserId !in current.participantIds) return
+        if (context != null) this.context = context.applicationContext
         when (signalType.uppercase()) {
-            CallSignalTypes.GROUP_JOIN -> {
-                val activeCallId = current.callId ?: callId
-                controller.join(activeCallId, fromUserId)
-                syncState()
-                val localId = controller.state.localUserId
-                if (context != null && localId != null && fromUserId != localId) {
-                    val shouldOffer = localId < fromUserId
-                    val client = getOrCreatePeerClient(
-                        context,
-                        fromUserId,
-                        controller.state.media == CallMedia.VIDEO
-                    )
-                    if (shouldOffer && client != null) {
-                        client.createOffer(onSdp = { sdp ->
-                            sendSignal(conversationId, activeCallId, CallSignalTypes.OFFER, fromUserId, sdp)
-                        })
-                    }
-                }
-            }
-
             CallSignalTypes.OFFER -> {
-                if (current.localUserId == null || current.phase != GroupCallPhase.JOINED) return // An incoming offer is not user consent to capture media.
-                val activeCallId = current.callId ?: callId
-                controller.join(activeCallId, fromUserId)
-                syncState()
-                if (context != null && sdpOrCandidate != null && fromUserId != controller.state.localUserId) {
-                    val client = getOrCreatePeerClient(
-                        context,
-                        fromUserId,
-                        controller.state.media == CallMedia.VIDEO
-                    ) ?: return
-                    client.setRemoteDescription(
-                        type = SessionDescription.Type.OFFER,
-                        sdp = sdpOrCandidate,
-                        onDone = {
-                            client.createAnswer(onSdp = { answer ->
-                                sendSignal(conversationId, activeCallId, CallSignalTypes.ANSWER, fromUserId, answer)
-                            })
-                        },
-                        onError = { err ->
-                            controller.setError(err)
-                            syncState()
-                        }
-                    )
-                }
+                if (fromUserId > localId || negotiationId.isNullOrBlank() || sdpOrCandidate == null) return
+                if (negotiations[fromUserId] != null && negotiations[fromUserId] != negotiationId) removePeer(fromUserId)
+                if (!receivedOffers.add(fromUserId to negotiationId)) return
+                negotiations[fromUserId] = negotiationId
+                val client = ensurePeer(fromUserId, false) ?: return
+                val sessionGeneration = generation
+                client.setRemoteDescription(SessionDescription.Type.OFFER, sdpOrCandidate, onDone = offerReady@ {
+                    if (sessionGeneration != generation || peers[fromUserId] !== client) return@offerReady
+                    flushIce(fromUserId, client)
+                    client.createAnswer(onSdp = {
+                        if (sessionGeneration == generation && peers[fromUserId] === client) send(fromUserId, CallSignalTypes.ANSWER, it)
+                    }, onError = { if (sessionGeneration == generation && peers[fromUserId] === client) failPeer(fromUserId, it) })
+                }, onError = { if (sessionGeneration == generation && peers[fromUserId] === client) failPeer(fromUserId, it) })
             }
-
             CallSignalTypes.ANSWER -> {
-                if (sdpOrCandidate == null) return
-                peerClients[fromUserId]?.setRemoteDescription(
-                    type = SessionDescription.Type.ANSWER,
-                    sdp = sdpOrCandidate,
-                    onError = { err ->
-                        controller.setError(err)
-                        syncState()
-                    }
-                )
+                if (negotiationId == null || negotiations[fromUserId] != negotiationId || sdpOrCandidate == null) return
+                if (!receivedAnswers.add(fromUserId to negotiationId)) return
+                val client = peers[fromUserId] ?: return
+                val sessionGeneration = generation
+                client.setRemoteDescription(SessionDescription.Type.ANSWER, sdpOrCandidate,
+                    onDone = { if (sessionGeneration == generation && peers[fromUserId] === client) flushIce(fromUserId, client) },
+                    onError = { if (sessionGeneration == generation && peers[fromUserId] === client) failPeer(fromUserId, it) })
             }
-
             CallSignalTypes.ICE_CANDIDATE -> {
-                if (sdpOrCandidate.isNullOrBlank()) return
-                val client = peerClients[fromUserId]
-                if (client != null) {
-                    client.addIceCandidateJson(sdpOrCandidate)
-                } else {
-                    pendingIceByPeer.getOrPut(fromUserId) { mutableListOf() }.add(sdpOrCandidate)
-                }
-            }
-
-            CallSignalTypes.GROUP_LEAVE, CallSignalTypes.END -> {
-                onParticipantLeft(fromUserId)
+                if (negotiationId == null || sdpOrCandidate == null) return
+                val client = peers[fromUserId]
+                if (client != null && negotiations[fromUserId] == negotiationId) client.addIceCandidateJson(sdpOrCandidate)
+                else pendingIce.getOrPut(fromUserId) { java.util.concurrent.CopyOnWriteArrayList() }.let { if (it.size < 64) it.add(negotiationId to sdpOrCandidate) }
             }
         }
     }
 
-    fun toggleMicrophone() {
-        val muted = controller.toggleMicrophone()
-        syncState()
-        peerClients.values.forEach { it.setMicEnabled(!muted) }
-    }
-
-    fun toggleCamera() {
-        val enabled = controller.toggleCamera()
-        syncState()
-        peerClients.values.forEach { it.setCameraEnabled(enabled) }
-    }
-
-    fun leaveCall() {
-        val current = controller.state
-        val convId = current.conversationId
-        val callId = current.callId
-        val localId = current.localUserId
-        if (current.phase == GroupCallPhase.JOINED && convId != null && callId != null) {
-            sendSignal(convId, callId, CallSignalTypes.GROUP_LEAVE, null, localId?.toString())
-        }
-        controller.markLeft()
-        syncState()
-        closeAllPeers()
-    }
-
-    private fun getOrCreatePeerClient(
-        context: Context,
-        peerId: Long,
-        isVideo: Boolean
-    ): WebRtcCallClient? {
-        if (!hasCallPermissions(context,if(isVideo) CallMedia.VIDEO else CallMedia.AUDIO)) return null
-        peerClients[peerId]?.let { return it }
-
-        val client = runCatching {
-            peerClientFactory?.invoke(context, peerId, this) ?: WebRtcCallClient(
-                context = context,
-                onLocalIceCandidate = { candidate ->
-                    val current = controller.state
-                    val convId = current.conversationId
-                    val callId = current.callId
-                    if (convId != null && callId != null) {
-                        sendSignal(
-                            convId,
-                            callId,
-                            CallSignalTypes.ICE_CANDIDATE,
-                            peerId,
-                            WebRtcCallClient.iceCandidateToJson(candidate)
-                        )
+    private fun ensurePeer(peerId: Long, initiateOffer: Boolean): WebRtcCallClient? {
+        if (!consented || peerId == localId) return null
+        peers[peerId]?.let { return it }
+        val app = context ?: return null
+        val epoch = generation
+        val peerEpoch = ++nextPeerEpoch
+        peerEpochs[peerId] = peerEpoch
+        val client = peerClientFactory?.invoke(app, peerId, this) ?: WebRtcCallClient(app,
+            onLocalIceCandidate = { if (epoch == generation && peerEpochs[peerId] == peerEpoch) send(peerId, CallSignalTypes.ICE_CANDIDATE, WebRtcCallClient.iceCandidateToJson(it)) },
+            onRemoteVideoTrack = { track -> if (epoch == generation && peerEpochs[peerId] == peerEpoch) remoteTracks.update { if (track == null) it - peerId else it + (peerId to track) } },
+            onConnectionStateChanged = { connection -> scope.launch {
+                if (epoch != generation || peerEpochs[peerId] != peerEpoch) return@launch
+                when (connection) {
+                    PeerConnection.PeerConnectionState.CONNECTED -> {
+                        peerDeadlines.remove(peerId)?.cancel()
+                        state.update { it.copy(connectedParticipantIds = it.connectedParticipantIds + peerId, connectedAtElapsedMs = it.connectedAtElapsedMs ?: android.os.SystemClock.elapsedRealtime(), error = null) }
+                        val callId = state.value.callId
+                        if (callId != null) api?.let { service -> runCatching { service.connected(callId) } }
                     }
-                },
-                onLocalVideoTrack = { track ->
-                    if (_localVideoTrack.value == null && track != null) {
-                        _localVideoTrack.value = track
-                    }
-                },
-                onRemoteVideoTrack = { track ->
-                    _remoteVideoTracks.update { currentMap ->
-                        if (track != null) currentMap + (peerId to track) else currentMap - peerId
-                    }
+                    PeerConnection.PeerConnectionState.DISCONNECTED -> armPeerDeadline(peerId, 15_000)
+                    PeerConnection.PeerConnectionState.FAILED -> failPeer(peerId, "Participant disconnected")
+                    else -> Unit
                 }
-            )
-        }.getOrNull() ?: return null
-
-        if (!client.start(isVideo)) {
-            client.close()
-            return null
-        }
-
-        client.setMicEnabled(!controller.state.microphoneMuted)
-        if (isVideo) {
-            client.setCameraEnabled(controller.state.cameraEnabled)
-        }
-        peerClients[peerId] = client
-        if (_localVideoTrack.value == null) {
-            _localVideoTrack.value = client.localVideoTrackFlow.value
-        }
-
-        pendingIceByPeer.remove(peerId)?.forEach { candidateJson ->
-            client.addIceCandidateJson(candidateJson)
+            } }, sharedMedia = media)
+        if (!client.start(state.value.media == CallMedia.VIDEO)) { client.close(); return null }
+        peers[peerId] = client
+        armPeerDeadline(peerId, 20_000)
+        if (initiateOffer) {
+            negotiations[peerId] = UUID.randomUUID().toString()
+            client.createOffer(onSdp = { if (epoch == generation && peerEpochs[peerId] == peerEpoch) send(peerId, CallSignalTypes.OFFER, it) },
+                onError = { if (epoch == generation && peerEpochs[peerId] == peerEpoch) failPeer(peerId, it) })
         }
         return client
     }
 
-    private fun removePeerClient(peerId: Long) {
-        pendingIceByPeer.remove(peerId)
-        peerClients.remove(peerId)?.let { client ->
-            runCatching { client.close() }
+    private fun flushIce(peerId: Long, client: WebRtcCallClient) {
+        pendingIce.remove(peerId)?.filter { it.first == negotiations[peerId] }?.forEach { client.addIceCandidateJson(it.second) }
+    }
+
+    private fun send(peerId: Long, type: String, payload: String?) {
+        val current = state.value
+        val conv = current.conversationId ?: return
+        val id = current.callId ?: return
+        negotiationSender?.invoke(conv, id, type, peerId, payload, negotiations[peerId])
+            ?: signalSender?.invoke(conv, id, type, peerId, payload)
+    }
+
+    private fun armPeerDeadline(peerId: Long, millis: Long) {
+        peerDeadlines.remove(peerId)?.cancel()
+        peerDeadlines[peerId] = scope.launch { delay(millis); failPeer(peerId, "Participant connection timed out") }
+    }
+
+    private fun failPeer(peerId: Long, message: String) {
+        removePeer(peerId)
+        state.update { it.copy(error = message) }
+    }
+
+    fun retryPeer(peerId: Long) {
+        if (peerId !in state.value.participantIds || !consented) return
+        reconnectCall()
+    }
+
+    fun reconnectCall() {
+        val current = state.value
+        val callId = current.callId ?: return
+        val conversationId = current.conversationId ?: return
+        val app = context ?: return
+        val service = api ?: return
+        finishLocal(GroupCallPhase.LEFT)
+        scope.launch {
+            runCatching { service.leaveGroup(callId) }.onSuccess {
+                joinCall(app, conversationId, callId, localId, current.media, current.participantIds)
+            }.onFailure { failure -> state.update { it.copy(phase = GroupCallPhase.ERROR, error = failure.message) } }
         }
-        _remoteVideoTracks.update { it - peerId }
     }
 
-    private fun closeAllPeers() {
-        pendingIceByPeer.clear()
-        val clients = peerClients.values.toList()
-        peerClients.clear()
-        clients.forEach { client -> runCatching { client.close() } }
-        _remoteVideoTracks.value = emptyMap()
-        _localVideoTrack.value = null
-        runCatching { audioFocus?.abandon() }
-        audioFocus = null
+    fun setAppForeground(visible: Boolean) {
+        foreground = visible
+        media?.setCameraEnabled(visible && state.value.cameraEnabled && state.value.media == CallMedia.VIDEO)
     }
 
-    private fun requestAudioFocusSafely(context: Context) {
-        runCatching {
-            audioFocus?.abandon()
-            audioFocus = CallAudioFocus(context) {
-                if (!controller.state.microphoneMuted && controller.state.phase == GroupCallPhase.JOINED) {
-                    toggleMicrophone()
-                }
-            }.also { it.request() }
-        }
+    fun onTransportLost() {
+        if (!consented) return
+        state.update { it.copy(phase = GroupCallPhase.RECONNECTING) }
+        transportDeadline?.cancel()
+        transportDeadline = scope.launch { delay(15_000); leaveCall() }
     }
 
-    private fun sendSignal(
-        conversationId: Long,
-        callId: String,
-        signalType: String,
-        targetUserId: Long?,
-        sdpOrCandidate: String?
-    ) {
-        signalSender?.invoke(conversationId, callId, signalType, targetUserId, sdpOrCandidate)
+    fun onTransportRestored() {
+        transportDeadline?.cancel()
+        val id = state.value.callId ?: return
+        api?.let { service -> scope.launch { runCatching { service.get(id) }.onSuccess { onSessionSnapshot(context, it) }.onFailure { leaveCall() } } }
     }
 
-    private fun syncState() {
-        _uiState.value = controller.state
+    fun toggleMicrophone() {
+        state.update { it.copy(microphoneMuted = !it.microphoneMuted) }
+        media?.setMicEnabled(!state.value.microphoneMuted)
+    }
+
+    fun toggleCamera() {
+        state.update { it.copy(cameraEnabled = !it.cameraEnabled) }
+        setAppForeground(foreground)
+    }
+
+    fun leaveCall() {
+        val current = state.value
+        api?.let { service -> current.callId?.let { id -> scope.launch { runCatching { service.leaveGroup(id) } } } }
+            ?: current.callId?.let { id -> current.conversationId?.let { conv -> signalSender?.invoke(conv, id, CallSignalTypes.GROUP_LEAVE, null, null) } }
+        finishLocal(GroupCallPhase.LEFT)
+    }
+
+    private fun removePeer(peerId: Long) {
+        peerEpochs.remove(peerId)
+        receivedOffers.removeAll { it.first == peerId }
+        receivedAnswers.removeAll { it.first == peerId }
+        peerDeadlines.remove(peerId)?.cancel()
+        pendingIce.remove(peerId)
+        negotiations.remove(peerId)
+        peers.remove(peerId)?.close()
+        remoteTracks.update { it - peerId }
+        state.update { it.copy(connectedParticipantIds = it.connectedParticipantIds - peerId) }
+    }
+
+    private fun finishLocal(phase: GroupCallPhase) {
+        state.value.callId?.let { dismissedCalls.add(it) }
+        generation++
+        consented = false
+        namesJob?.cancel(); invitationDeadline?.cancel(); transportDeadline?.cancel()
+        peers.keys.toList().forEach(::removePeer)
+        negotiations.clear()
+        receivedOffers.clear()
+        receivedAnswers.clear()
+        pendingIce.clear()
+        media?.close(); media = null
+        localTrack.value = null
+        focus?.abandon(); focus = null
+        CallSessionRuntime.release(state.value.callId)
+        state.update { it.copy(phase = phase, participantIds = emptySet(), connectedParticipantIds = emptySet()) }
     }
 
     override fun onCleared() {
+        if (CallSessionRuntime.owns(state.value.callId)) return
         leaveCall()
+        scope.cancel()
     }
 }

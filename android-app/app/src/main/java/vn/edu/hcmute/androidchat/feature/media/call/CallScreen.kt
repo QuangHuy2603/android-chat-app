@@ -48,8 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import org.webrtc.EglBase
-import org.webrtc.RendererCommon
-import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoTrack
 import java.util.Locale
 
@@ -75,7 +73,10 @@ fun CallScreen(
     val hasVideoBackground = state.media == CallMedia.VIDEO && remoteTrack != null && eglContext != null
 
     LaunchedEffect(state.phase) {
-        if (state.phase == CallPhase.ENDED || state.phase == CallPhase.DECLINED) {
+        if (state.phase == CallPhase.ERROR || state.phase == CallPhase.MISSED) {
+            state.error?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show() }
+            onCallEnded?.invoke()
+        } else if (state.phase == CallPhase.ENDED || state.phase == CallPhase.DECLINED) {
             onCallEnded?.invoke()
         }
     }
@@ -254,22 +255,18 @@ internal fun WebRtcVideoSurface(
 ) {
     val context = LocalContext.current
     val renderer = remember(eglContext, zOrderMediaOverlay) {
-        SurfaceViewRenderer(context).apply {
-            init(eglContext, null)
-            setEnableHardwareScaler(true)
-            setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL)
+        CallVideoTextureView(context, eglContext, if (zOrderMediaOverlay) "local-preview" else "remote-video").apply {
             setMirror(mirror)
-            setZOrderMediaOverlay(zOrderMediaOverlay)
         }
     }
 
     DisposableEffect(renderer, videoTrack) {
         if (videoTrack != null) {
-            runCatching { videoTrack.addSink(renderer) }
+            runCatching { CallVideoSinks.attach(videoTrack, renderer) }
         }
         onDispose {
             if (videoTrack != null) {
-                runCatching { videoTrack.removeSink(renderer) }
+                runCatching { CallVideoSinks.detach(videoTrack, renderer) }
             }
         }
     }
@@ -313,7 +310,6 @@ private fun AudioOrPlaceholderOverlay(
         }
         Text(
             text = state.peerName?.takeIf { it.isNotBlank() }
-                ?: state.peerId?.let { "Người dùng #$it" }
                 ?: "Cuộc gọi",
             color = MaterialTheme.colorScheme.onSurface,
             fontSize = 22.sp,
@@ -370,6 +366,7 @@ private fun callStatusLabel(state: CallUiState): String = when (state.phase) {
     CallPhase.DECLINED -> "Đã từ chối"
     CallPhase.ENDED -> "Đã kết thúc"
     CallPhase.ERROR -> "Lỗi kết nối"
+    CallPhase.MISSED -> "Không có trả lời"
 }
 
 private fun formatElapsed(seconds: Long): String {

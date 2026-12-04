@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -85,6 +86,7 @@ fun BatchMediaScreen(
     onBackClick: () -> Unit = {},
     onSendUploaded: (List<Pair<UploadedMedia, SelectedMedia>>) -> Unit = {}
 ) {
+    androidx.activity.compose.BackHandler { onBackClick() }
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     var pickerLaunchError by remember { mutableStateOf<String?>(null) }
@@ -120,10 +122,11 @@ fun BatchMediaScreen(
             item.uploaded?.let { uploaded -> uploaded to item.selected }
         }
     }
-    val hasPendingOrFailed = state.items.any {
-        it.phase == BatchItemPhase.READY || it.phase == BatchItemPhase.ERROR
-    }
     val isUploading = state.items.any { it.phase == BatchItemPhase.UPLOADING }
+
+    LaunchedEffect(state.items, state.sendRequested) {
+        viewModel.takeReadyToSend()?.let(onSendUploaded)
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -146,7 +149,7 @@ fun BatchMediaScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Gửi nhiều ảnh",
+                            text = stringResource(R.string.media_photos_title),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = ChatStitchTokens.TextPrimary
@@ -181,28 +184,14 @@ fun BatchMediaScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (hasPendingOrFailed) {
-                            OutlinedButton(
-                                onClick = { viewModel.uploadAll(conversationId) },
-                                enabled = !state.isSelecting,
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(24.dp)
-                            ) {
-                                Text(
-                                    text = if (isUploading) "Đang tải..." else "Tải lên tất cả",
-                                    color = ChatStitchTokens.BrandBlue
-                                )
-                            }
-                        }
-                        if (uploadedPairs.isNotEmpty()) {
-                            Button(
-                                onClick = { onSendUploaded(uploadedPairs) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(24.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = ChatStitchTokens.BrandBlue)
-                            ) {
-                                Text("Gửi ${uploadedPairs.size} ảnh")
-                            }
+                        Button(
+                            onClick = { viewModel.requestSend(conversationId) },
+                            enabled = !state.isSelecting && !isUploading,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(24.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ChatStitchTokens.BrandBlue)
+                        ) {
+                            Text(if (isUploading) stringResource(R.string.media_uploading_photos) else stringResource(R.string.media_send_photos, state.items.size))
                         }
                     }
                 }

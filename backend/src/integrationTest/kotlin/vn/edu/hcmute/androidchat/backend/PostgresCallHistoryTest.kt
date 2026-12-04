@@ -12,7 +12,7 @@ import vn.edu.hcmute.androidchat.backend.media.JdbcCallHistoryRepository
 class PostgresCallHistoryTest {
     @Test fun participantsPagingIdentityPrivacyAndMissedAreReadCorrectly() = runBlocking<Unit> {
         val url = requireNotNull(System.getenv("QA_DB_URL"))
-        require(url == "jdbc:postgresql://127.0.0.1:55484/android_chat_qa")
+        requireIsolatedQaDatabase(url)
         val ds = PGSimpleDataSource().apply { setURL(url); user = "postgres"; password = requireNotNull(System.getenv("QA_DB_PASSWORD")) }
         ds.connection.use { connection ->
             connection.autoCommit = false

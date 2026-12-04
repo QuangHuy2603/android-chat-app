@@ -15,7 +15,7 @@ class CallViewModelTest {
         assertTrue(callPermissionsSatisfied(CallMedia.AUDIO,true,false))
         org.junit.Assert.assertFalse(callPermissionsSatisfied(CallMedia.VIDEO,true,false))
         org.junit.Assert.assertFalse(callPermissionsSatisfied(CallMedia.AUDIO,false,true))
-        val vm=CallViewModel();vm.startOutgoing(8,CallMedia.AUDIO,"first",55)
+        val vm=CallViewModel(timerDispatcher = StandardTestDispatcher());vm.startOutgoing(8,CallMedia.AUDIO,"first",55)
         vm.startOutgoing(9,CallMedia.VIDEO,"second",56)
         assertEquals("first",vm.uiState.value.callId)
         vm.onIncomingSignal(null,55,"first",CallSignalTypes.ACCEPT,8,null)
@@ -32,7 +32,7 @@ class CallViewModelTest {
 
     @Test
     fun incomingCallCanBeAcceptedAndEnded() {
-        val viewModel = CallViewModel()
+        val viewModel = CallViewModel(timerDispatcher = StandardTestDispatcher())
         viewModel.showIncoming("call-1", 8L, CallMedia.AUDIO)
         assertEquals(CallPhase.INCOMING_RINGING, viewModel.uiState.value.phase)
 
@@ -48,7 +48,7 @@ class CallViewModelTest {
 
     @Test
     fun outgoingVideoCallControlsCamera() {
-        val viewModel = CallViewModel()
+        val viewModel = CallViewModel(timerDispatcher = StandardTestDispatcher())
         viewModel.startOutgoing(8L, CallMedia.VIDEO, "call-2")
         viewModel.markConnected()
         viewModel.toggleCamera()
@@ -61,13 +61,18 @@ class CallViewModelTest {
     }
 
     @Test
-    fun ringingCallTimesOutWithVisibleError() {
-        val viewModel = CallViewModel()
+    fun ringingCallTimesOutAsMissedAndCanStartAnotherCall() {
+        val viewModel = CallViewModel(timerDispatcher = StandardTestDispatcher())
         viewModel.startOutgoing(8L, CallMedia.AUDIO, "call-timeout")
         viewModel.onTimeout()
 
-        assertEquals(CallPhase.ERROR, viewModel.uiState.value.phase)
-        assertEquals("Call timed out", viewModel.uiState.value.error)
+        assertEquals(CallPhase.MISSED, viewModel.uiState.value.phase)
+        assertEquals("Người nhận không bắt máy", viewModel.uiState.value.error)
+        assertTrue(viewModel.isAvailableForCall)
+        viewModel.showIncoming("next-call", 9, CallMedia.AUDIO)
+        viewModel.onTimeout()
+        assertEquals(CallPhase.MISSED, viewModel.uiState.value.phase)
+        assertEquals(null, viewModel.uiState.value.error)
     }
 
     @Test
@@ -112,7 +117,8 @@ class CallViewModelTest {
     fun declineIncomingSendsDeclineSignal() {
         val sentSignals = mutableListOf<String>()
         val viewModel = CallViewModel(
-            signalSender = { _, _, signalType, _, _ -> sentSignals.add(signalType) }
+            signalSender = { _, _, signalType, _, _ -> sentSignals.add(signalType) },
+            timerDispatcher = StandardTestDispatcher()
         )
         viewModel.showIncoming("call-decline", 9L, CallMedia.AUDIO, conversationId = 33L)
         viewModel.declineIncoming()

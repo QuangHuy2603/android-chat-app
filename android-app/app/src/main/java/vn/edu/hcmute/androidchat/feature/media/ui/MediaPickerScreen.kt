@@ -60,6 +60,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -88,7 +89,7 @@ import vn.edu.hcmute.androidchat.feature.media.model.UploadedMedia
 import vn.edu.hcmute.androidchat.feature.media.viewmodel.MediaViewModel
 import vn.edu.hcmute.androidchat.ui.theme.AndroidChatTheme
 
-private enum class MediaPickerKind { PHOTO, VIDEO, AUDIO, DOCUMENT }
+private enum class MediaPickerKind { PHOTO, VIDEO, AUDIO, DOCUMENT, CAPTURE_PHOTO, CAPTURE_VIDEO }
 
 /** MEDIA entrypoint remains independently embeddable; chat navigation can host it later. */
 @Composable
@@ -97,7 +98,9 @@ fun MediaPickerScreen(
     modifier: Modifier = Modifier,
     conversationId: Long? = null,
     onBackClick: (() -> Unit)? = null,
-    onMediaUploaded: ((UploadedMedia, SelectedMedia) -> Unit)? = null
+    onMediaUploaded: ((UploadedMedia, SelectedMedia) -> Unit)? = null,
+    batchViewModel: vn.edu.hcmute.androidchat.feature.media.batch.BatchMediaViewModel? = null,
+    onPhotosUploaded: (List<Pair<UploadedMedia, SelectedMedia>>) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -116,12 +119,72 @@ fun MediaPickerScreen(
         }
     }
 
+    var photosMode by rememberSaveable { mutableStateOf(batchViewModel?.uiState?.value?.items?.isNotEmpty() == true) }
+    val multiPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        viewModel.onPickerResult(null)
+        if (uris.isNotEmpty() && batchViewModel != null) {
+            photosMode = true
+            batchViewModel.select(uris.map { it.toString() })
+        } else if (uris.isNotEmpty()) viewModel.onPickerResult(uris.first().toString())
+    }
+    if (photosMode && batchViewModel != null) {
+        vn.edu.hcmute.androidchat.feature.media.batch.BatchMediaScreen(
+            viewModel = batchViewModel,
+            conversationId = conversationId,
+            onBackClick = { batchViewModel.clear(); photosMode = false },
+            onSendUploaded = onPhotosUploaded,
+            modifier = modifier
+        )
+        return
+    }
+
+    var pendingCapture by rememberSaveable { mutableStateOf<String?>(null) }
+    var captureVideo by rememberSaveable { mutableStateOf(false) }
+    fun discardCapture() {
+        pendingCapture?.let { uri -> runCatching { context.contentResolver.delete(Uri.parse(uri), null, null) } }
+        pendingCapture = null
+    }
+    fun captureResult(success: Boolean) {
+        val uri = pendingCapture
+        if (success && uri != null) {
+            pendingCapture = null
+            viewModel.onPickerResult(uri)
+        } else {
+            discardCapture()
+            viewModel.onPickerResult(null)
+        }
+    }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captureResult(it) }
+    val takeVideo = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { captureResult(it) }
+    val launchCapture: () -> Unit = {
+        try {
+            discardCapture()
+            val directory = java.io.File(context.cacheDir, "media_capture").apply { mkdirs() }
+            directory.listFiles()?.filter { it.isFile && it.name.startsWith("capture_") && System.currentTimeMillis() - it.lastModified() > 86_400_000L }?.forEach { it.delete() }
+            val file = java.io.File.createTempFile("capture_", if (captureVideo) ".mp4" else ".jpg", directory)
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            pendingCapture = uri.toString()
+            if (captureVideo) takeVideo.launch(uri) else takePhoto.launch(uri)
+        } catch (_: Exception) {
+            discardCapture()
+            viewModel.pickerLaunchFailed()
+        }
+    }
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) launchCapture() else {
+            viewModel.onPickerResult(null)
+            android.widget.Toast.makeText(context, R.string.media_camera_denied, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     val visualPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         viewModel.onPickerResult(uri?.toString())
     }
     val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         viewModel.onPickerResult(uri?.toString())
     }
+
+    androidx.activity.compose.BackHandler(enabled = onBackClick != null) { onBackClick?.invoke() }
 
     MediaPickerContent(
         state = state,
@@ -130,12 +193,17 @@ fun MediaPickerScreen(
             viewModel.pickerOpened()
             try {
                 when (kind) {
-                    MediaPickerKind.PHOTO -> visualPicker.launch(
+                    MediaPickerKind.PHOTO -> multiPicker.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
                     MediaPickerKind.VIDEO -> visualPicker.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
                     )
+                    MediaPickerKind.CAPTURE_PHOTO, MediaPickerKind.CAPTURE_VIDEO -> {
+                        captureVideo = kind == MediaPickerKind.CAPTURE_VIDEO
+                        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) launchCapture()
+                        else cameraPermission.launch(android.Manifest.permission.CAMERA)
+                    }
                     MediaPickerKind.AUDIO -> documentPicker.launch(arrayOf("audio/mp4", "audio/3gpp", "audio/*"))
                     MediaPickerKind.DOCUMENT -> documentPicker.launch(
                         arrayOf("application/pdf", "text/plain")
@@ -167,6 +235,7 @@ fun MediaPickerScreen(
             }
         },
         selectedMediaContent = { media -> MediaThumbnail(media, viewModel::previewFailed) },
+        sendOnUpload = onMediaUploaded != null,
         modifier = modifier
     )
 }
@@ -184,6 +253,7 @@ private fun MediaPickerContent(
     onClearClick: () -> Unit,
     onPreviewClick: () -> Unit,
     selectedMediaContent: @Composable (SelectedMedia) -> Unit,
+    sendOnUpload: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val media = state.selected
@@ -256,7 +326,8 @@ private fun MediaPickerContent(
                     onUploadClick = onUploadClick,
                     onCancelClick = onCancelClick,
                     onRetryClick = onRetryClick,
-                    onClearClick = onClearClick
+                    onClearClick = onClearClick,
+                    sendOnUpload = sendOnUpload
                 )
             }
         }
@@ -356,6 +427,10 @@ private fun EmptyPickerContent(
                 onClick = { onChooseClick(MediaPickerKind.DOCUMENT) },
                 modifier = Modifier.weight(1f)
             )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MediaKindTile(stringResource(R.string.media_capture_photo), Icons.Outlined.Image, enabled, { onChooseClick(MediaPickerKind.CAPTURE_PHOTO) }, Modifier.weight(1f))
+            MediaKindTile(stringResource(R.string.media_capture_video), Icons.Outlined.Videocam, enabled, { onChooseClick(MediaPickerKind.CAPTURE_VIDEO) }, Modifier.weight(1f))
         }
         if (!enabled) CircularProgressIndicator(color = ChatStitchTokens.BrandBlue)
     }
@@ -659,7 +734,8 @@ private fun MediaActionBar(
     onUploadClick: () -> Unit,
     onCancelClick: () -> Unit,
     onRetryClick: () -> Unit,
-    onClearClick: () -> Unit
+    onClearClick: () -> Unit,
+    sendOnUpload: Boolean = false
 ) {
     Surface(color = ChatStitchTokens.CardWhite, tonalElevation = 3.dp) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
@@ -685,7 +761,7 @@ private fun MediaActionBar(
                                 when (phase) {
                                     MediaPhase.ERROR, MediaPhase.CANCELLED -> R.string.media_retry
                                     MediaPhase.UPLOADED -> R.string.media_uploaded_action
-                                    else -> R.string.media_upload
+                                    else -> if (sendOnUpload) R.string.chat_send else R.string.media_upload
                                 }
                             )
                         )

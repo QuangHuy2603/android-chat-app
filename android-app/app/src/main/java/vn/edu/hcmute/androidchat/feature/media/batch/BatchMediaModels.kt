@@ -17,5 +17,6 @@ data class BatchMediaItem(
 data class BatchMediaUiState(
     val items: List<BatchMediaItem> = emptyList(),
     val isSelecting: Boolean = false,
+    val sendRequested: Boolean = false,
     val selectionErrors: Map<String, MediaError> = emptyMap()
 )

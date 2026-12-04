@@ -35,7 +35,12 @@ class BatchMediaViewModel(private val repository: MediaRepository) : ViewModel()
             val selected = buildList {
                 for (uri in uris.distinct()) {
                     try {
-                        add(BatchMediaItem(repository.select(uri)))
+                        val media = repository.select(uri)
+                        if (!media.mimeType.startsWith("image/")) {
+                            repository.release(media)
+                            throw MediaException(MediaError.UNSUPPORTED_TYPE)
+                        }
+                        add(BatchMediaItem(media))
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (failure: Exception) {
@@ -49,6 +54,19 @@ class BatchMediaViewModel(private val repository: MediaRepository) : ViewModel()
                 selected.forEach { repository.release(it.selected) }
             }
         }
+    }
+
+    fun requestSend(conversationId: Long?) {
+        if (state.value.isSelecting || state.value.items.isEmpty()) return
+        state.update { it.copy(sendRequested = true) }
+        uploadAll(conversationId)
+    }
+
+    fun takeReadyToSend(): List<Pair<vn.edu.hcmute.androidchat.feature.media.model.UploadedMedia, vn.edu.hcmute.androidchat.feature.media.model.SelectedMedia>>? {
+        val current = state.value
+        if (!current.sendRequested || current.isSelecting || current.items.isEmpty() || current.items.any { it.uploaded == null }) return null
+        state.update { it.copy(sendRequested = false) }
+        return current.items.map { requireNotNull(it.uploaded) to it.selected }
     }
 
     fun uploadAll(conversationId: Long? = null) {

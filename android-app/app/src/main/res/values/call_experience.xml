@@ -1,0 +1,12 @@
+<resources>
+    <string name="call_missed_audio">Đã nhỡ cuộc gọi thoại</string>
+    <string name="call_missed_video">Đã nhỡ cuộc gọi video</string>
+    <string name="call_audio">Cuộc gọi thoại</string>
+    <string name="call_video">Cuộc gọi video</string>
+    <string name="call_failed">Gọi thất bại</string>
+    <string name="call_declined">Cuộc gọi bị từ chối</string>
+    <string name="call_canceled">Cuộc gọi đã hủy</string>
+    <string name="call_again">Gọi lại</string>
+    <string name="call_duration_seconds">%1$d giây</string>
+    <string name="call_duration_minutes">%1$d phút %2$d giây</string>
+</resources>
