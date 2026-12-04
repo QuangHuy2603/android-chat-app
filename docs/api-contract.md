@@ -1,5 +1,28 @@
 # API & Realtime Contract (`docs/api-contract.md`)
 
+## Call experience corrections — 2026-12-05
+
+- Apply new migration `V011__call_chat_events.sql` before running the matching backend. It adds server timestamps (`created_at`, `connected_at`, `ended_at`), terminal `outcome`, and a durable pending chat-event flag. Historical terminal calls are left without invented durations or new cards. Migration has NOT been applied in this code-only revision.
+- Authenticated `POST /calls/connected` accepts `{ "callId": "<uuid>" }`. Only an active participant bound to the call may report native media connection after acceptance; the first report sets `connectedAt` and state `ACTIVE`. WebSocket `call.connected` uses the normal revisioned session snapshot. This is client-reported media evidence, not a server measurement of RTP traffic.
+- `POST /calls/end` additionally accepts optional `reason`: `HANGUP` (default, preserves manual hangup), `TIMEOUT`, or `FAILED`. An unanswered ringing timeout becomes `EXPIRED`/`MISSED`; accepted calls with no media connection never become successful duration records. Snapshots add `createdAt`, `connectedAt?`, `endedAt?`, `outcome?`, `callerName?`. Active/single-call recovery resolves the caller name from the user profile when available. Existing 30-second ringing, 20-second negotiation and 15-second disconnect deadlines remain.
+- Terminal outcomes: `COMPLETED`, `MISSED`, `DECLINED`, `CANCELED`, `FAILED`. A terminal session with `conversationId` produces one server-generated `SYSTEM` chat message, with deterministic UUID derived from `callId`. Metadata: `{event:"call.ended",callId,media,mode,outcome,durationSeconds,callerId,calleeId?,startedAt,endedAt}`. Duration counts from the first connection report to terminal time, and is zero for unsuccessful calls. The message is stored via the chat repository and broadcast as `message.created` to current members; a persisted pending flag retries failures after process restart without inserting duplicate messages. REST message history remains the recovery source if delivery fails after insertion.
+- Clients cannot send `SYSTEM` messages or arbitrary `event` metadata via `message.send`; system cards cannot be forwarded into a different conversation. Client send/forward operations reject UUID v3 identifiers, reserving the server's derived event identifiers so a client cannot occupy a call-card deduplication key; normal clients continue generating the documented UUID v4. Call cards use the current room's existing voice/video call action for “Gọi lại”.
+- Call FCM payloads additionally carry `callerId`, `calleeId`, `outcome` when available. Android handles `EXPIRED`/`MISSED` for the recipient using a deduplicated missed-call notification that opens the conversation. Incoming caller display names prioritize the account's local conversation nickname. System call cards do not generate an additional ordinary message push.
+- Android distinguishes `MISSED` from connection `ERROR` and dismisses both terminal screens; the caller sees a short Vietnamese explanation. Signaling logs contain call/negotiation IDs and state only, never SDP, ICE payloads, addresses or credentials. Video rendering uses TextureView/EglRenderer with track sink and EGL ownership cleanup.
+- This revision is source-only: no build, APK, migration, unit/integration test execution, or device validation was performed. Native crash/video recovery is NOT TESTED ON DEVICE.
+
+## Stable local QA integration — 2026-12-04
+
+Approved task scope: current features plus three-device group audio/video, real FCM and ongoing audio while backgrounded. All devices must install the matching QA APK; the legacy deterministic `group-<conversationId>` call flow is replaced.
+
+- Existing `/calls/invite`, `/calls/answer`, `/calls/decline`, `/calls/end` and group invite/join/leave REST routes own lifecycle mutations. `GET /calls/active` returns an array of authorized session snapshots, optionally filtered by `conversationId`; `POST /calls/group/{callId}/decline` declines one invitation.
+- Snapshots retain existing fields and add `revision: Long`, `expiresAt: ISO-8601?`, `declinedParticipantIds: Long[]`. Lifecycle WebSocket events carry the same snapshot. Each call uses a server-issued UUID, and an invitation never constitutes consent to capture audio/video.
+- `call.signal` carries OFFER/ANSWER/ICE between authorized joined peers, with optional `negotiationId: UUID`. One local call per account; 30-second invitation expiry, 20-second negotiation timeout and 15-second disconnect grace. Group peers use one shared local media capture per device.
+- Push payloads include `eventId`, `recipientUserId` and message/call identifiers; call payloads include revision and expiry. They never contain SDP, credentials or private keys. Android deduplicates WebSocket/FCM notifications and resolves cold-start invitations against the authenticated REST snapshot.
+- Migration V009 adds server-created `forwarded_media_grants(message_id, media_id, conversation_id)`. Only an authorized forward operation creates a grant transactionally; media downloads additionally check active destination membership and a nonrecalled forwarded message. Arbitrary message payloads do not grant media access.
+- Migration V010 adds durable call lifecycle metadata. Existing migrations remain unchanged. Caller identity and session binding come from JWT, never request-body identity.
+- Media format/size policy remains unchanged. OTP authentication, E2EE, retained multi-account switching and cross-network TURN deployment are outside this QA task. Runtime readiness requires actual three-device and FCM evidence, not only source/build tests.
+
 > **Trạng thái:** `DRAFT v0.1` — Chủ trì soạn thảo: **Xuân Hoàng (CHAT)** (mốc D02)  
 > **Cần review & chốt chung:** **Đinh Công Huy (AUTH)** · **Nguyễn Quang Huy (MEDIA)**  
 > **Tham chiếu:** [ke_hoach_40_ngay_android_chat_kotlin.md](../ke_hoach_40_ngay_android_chat_kotlin.md) · [AGENTS.md](../AGENTS.md)
@@ -451,3 +474,98 @@ The shipped Android client is WS-first: valid DIRECT INVITE with a UUID call ID 
 - 401: no valid active JWT/session. 400: malformed request. 429: more than five checks per owner within five minutes (in-process limiter; resets on server restart).
 - Clients must keep password ephemeral and never log/store it. Production uses the existing HTTPS transport policy.
 - Android consumes this for enabling device-local hidden conversation. OFF requires no password. This is a local display preference, not server-side access control or encryption.
+
+## Friend request realtime and offline push
+
+After a successful create, accept, reject or cancel transaction, `/ws/chat` broadcasts
+`friend_request.created` (PENDING) or `friend_request.updated` (ACCEPTED, REJECTED,
+CANCELED) to both participants, including the actor for multi-device synchronization.
+Payload: `{requestId: string, senderId: Long, recipientId: Long, actorUserId: Long,
+status: string, createdAt: ISO-8601, eventId: string}`. Event ID is
+`friend-request:<requestId>:<status>` and carries no email/phone data. Existing REST
+response bodies/status codes and ownership checks remain unchanged, including DELETE 204.
+
+`ChatSessionRegistry.onOfflineBroadcast` dispatches these events through
+`dispatchOfflinePushEvent` only for offline participants other than the actor.
+FCM data contains `type`, `requestId`, `status`, `eventId`, `recipientUserId`.
+Android deduplicates notifications across WS/FCM, verifies the active account, and opens
+FRIEND_REQUESTS on tap. It reloads connections at session readiness, on each event and
+on reconnect. Pending incoming count feeds the contacts tab, plus button and requests
+menu badge. Both request lists render server `createdAt` as relative VI/EN time;
+invalid timestamps are omitted and future clock skew displays Just now.
+
+UI reference: NOT VERIFIED for MainTabScaffold, MainSearchTopBar and FriendRequestRow;
+only the requested Material 3 badges and timestamp text were added to existing layouts.
+
+## Offline restore and notification display names
+
+Android restores a cached authenticated user/session when validation or token refresh
+cannot reach the server, provided the stored refresh session is neither expired nor
+marked revoked. This grants local access to cached data only; protected server requests
+still require valid JWT/session authorization. The local AuthResult marks `isOffline`;
+background validation retries with delay capped at 30 seconds, refreshes GET /users/me
+and the encrypted cached profile, then reconnects chat. A definitive 401 after authorized
+refresh/retry, revoked refresh token or expired refresh session clears the session.
+Late profile responses/cleanup cannot replace or delete a different local session.
+
+The backend registry enriches `message.created` with optional `senderName` and call
+lifecycle events with optional `callerName`, resolved from server AUTH profiles before
+WebSocket and push callbacks. Lookup failure does not prevent event delivery. FCM forwards
+these names and uses them as notification titles; message content remains omitted from
+the push data. Android accepts these optional fields, including optional `conversationTitle`
+for compatible message producers. Legacy events without names use current ViewModel/contact
+state or a generic message/call label, rather than inventing a name from a numeric ID.
+
+## Shared conversation wallpaper
+
+Authenticated active members can read `GET /conversations/{id}/appearance` or update
+`PATCH /conversations/{id}/appearance` with `{ "wallpaper": "pink" }`. Both return
+`{ "conversationId": Long, "wallpaper": string, "revision": Long }`.
+Allowed keys are `default`, `soft_blue`, `soft_green`, `warm`, `pink`; invalid IDs/body/keys
+return 400, absent/non-member conversations return 404, missing JWT returns 401. Direct
+updates apply the existing messages block policy. This operation changes the shared
+conversation, not the viewer's local presentation settings.
+
+PostgreSQL stores `wallpaper` and `appearanceRevision` in the existing
+`conversations.metadata` JSONB column, preserving unrelated metadata. An atomic update
+increments revision under the conversation row lock; no schema migration is needed.
+Missing appearance metadata reads as `default`, revision 0. Each successful write emits
+`conversation.appearance_changed` with the response payload to all active members,
+including the actor's other sessions. No FCM notification is emitted for this event.
+Clients ignore older revisions, fetch the authoritative value on entry/reconnect, and
+only apply acknowledged updates or server events. Failed writes retain the old theme
+and show a retry message. Legacy device-local wallpaper choices are not automatically
+published to the server; choosing a wallpaper again sets the shared value explicitly.
+
+Nickname/alias, mute and visibility remain device-local and account-scoped in
+`DirectConversationPreferences`. Its writes publish an in-process StateFlow revision so
+chat list and room title recompute immediately. Alias changes do not call the backend
+and emit no WebSocket, FCM or success notification.
+
+## Media presentation and friend presence (items 17–23)
+
+- Clients may send `presence.sync` with the normal envelope (`type`, `requestId`, ISO `timestamp`, empty `payload`). The server emits `presence` snapshots with the same requestId for conversation peers and AUTH friends, filtering blocked peers. The server computes recipients; client-supplied peer IDs have no effect. Empty lastSeenAt denotes an unknown last-seen time. Friends also receive normal connect/disconnect broadcasts without needing a shared conversation.
+- Android pauses its shared chat WebSocket when the activity stops, except for a retained ongoing call. Foreground resume reconnects using the existing current-token resolver. Logout clears reconnect state. Server presence remains based on registered sessions: another online device can keep the same account online.
+- REST conversation `lastMessage` may include nullable `senderName`, resolved from AUTH. Existing message types, mediaRef and upload endpoints remain unchanged.
+- IMAGE metadata may add `batchId` (UUID string) and `imageCount` (positive integer) to describe a single photo selection. Each image is still a separate normal IMAGE message. These fields are presentation hints, not authorization or an atomic album transaction. VIDEO metadata may add `durationMs` when locally available; missing duration is valid.
+- `message.created` FCM data adds `messageType` and, for images, `imageCount`. Photo/video bodies describe the media and sender; FILE bodies preserve the filename. Android localizes image/video descriptions from these fields. Existing generic text push behavior and recipient/event deduplication are preserved. Media bytes and text-message content are not added to push data.
+- Direct captures use the same authenticated upload/CHAT flow and existing MIME/10 MiB policy. No database migration is required for these additive metadata fields.
+
+## Group experience fixes (December 2026)
+
+- Android's shared CHAT HTTP client resolves `AuthTokenProvider.accessToken()` for every request. An HTTP 401 closes the response, calls `refreshAfterUnauthorized()`, and retries once. A second 401 or a transport error terminates the request. A caller-supplied old bearer token cannot override the configured provider. Call-session HTTP and media downloads follow the same single-401-retry policy. List/room reloads do not retain a bearer token field.
+- `PATCH /conversations/{id}` accepts `{ "name": "New group name" }`. An active OWNER or ADMIN may rename a GROUP; names are trimmed and must contain 1–120 characters. Missing/invalid authentication returns 401; invalid ID/body/name or a direct conversation returns 400; insufficient membership/role returns 403; absent conversations return 404. Success returns the normal `ConversationSummaryDto`.
+- `PATCH /conversations/{id}/members/{userId}` additionally accepts `role: "OWNER"` for an existing active member. Only the current OWNER may transfer ownership to another member; the former owner becomes ADMIN. PostgreSQL serializes role/member/name mutations with the conversation row lock.
+- Group creation, member additions/removals/leaving, role changes/transfers and renaming persist a server-generated SYSTEM message and broadcast `message.created` to active members. Metadata contains `event: "group.<ACTION>"`, `textVi`, and `textEn`. Existing `group.members_changed` still reaches active and affected users; it additionally includes nullable `conversationName` for renames. Client-sent SYSTEM messages remain forbidden. The server persistence path supports the actor having just left the group.
+- Message DTOs additionally return `readBy: [{ userId, readAt, displayName?, avatarUrl? }]`, defaulting to an empty list. PostgreSQL batches the receipt query, excludes the sender and readers who disable read receipts. Existing live receipt events retain userId/timestamp; Android merges them per reader and stores the list in local cache schema 4. Group sent messages expose a tappable reader-name summary and details.
+- Actual group-call joins and departures persist SYSTEM entries (`call.group.JOINED`, `call.group.LEFT`) with bilingual text. Repeated join/leave requests do not generate another participation entry. End cards reuse `call.ended` metadata with `mode: "GROUP"` and the existing duration/outcome fields. Android resolves participant names from the member endpoint; phase labels and controls are localized, and elapsed time uses a monotonic clock anchored to connectedAt.
+
+These fields require no new backend migration beyond the pending call-session/card migrations already documented. Group mutations and their chat-event insert currently use separate transactions; participation callbacks also follow session persistence. A server failure between these steps can omit the corresponding system entry. They do not provide a durable transactional outbox. Terminal call cards retain the existing durable retry flag. Source changes and static checks are recorded in `docs/qa/group_experience.md`; compilation, runtime and device behavior remain unverified.
+
+## QR, profile audience and conversation alerts
+
+Android adds CameraX 1.4.2 camera preview/analysis with the existing ZXing 3.5.3 decoder and system photo picker. Camera permission is requested only in the scanner; gallery scanning remains available if denied. Only a QR payload matching `androidchat://profile/<positive Long ID>` is submitted to the existing authenticated `POST /users/resolve-profile`; scanned arbitrary URLs are not opened. The backend remains responsible for active-user, block and discovery/privacy checks. Scanning does not automatically send a friend request. The QR UI exposes copy-link and share-image actions instead of a raw payload label. PNG sharing uses a read grant to a file in the dedicated FileProvider `qr_share/` cache path.
+
+Personal information retains its existing `ONLY_ME` default and saved visibility. Each editor-list row displays its audience, and the editor explains that private fields remain hidden from others. No profile value or visibility is automatically published and no backend API/schema change is required.
+
+Conversation notification settings remain device-local and account/conversation scoped. Both direct and group chats use the existing preference store: `muteUntil` controls messages; `callAlerts` controls incoming calls independently; `hidden` suppresses both. Group members may change their own notification settings without OWNER/ADMIN privileges. Foreground incoming snapshots and background/missed-call notifications honor the same call-alert predicate. Suppressed invitations do not navigate to the call screen or auto-decline the remote call. Locally accepted/ongoing and outgoing calls keep receiving state updates, and terminal events still clean up call state. New UI labels explain message-only mute and the separate incoming-call switch. Settings are not synchronized to other devices or the server by this change.
