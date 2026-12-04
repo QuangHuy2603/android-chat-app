@@ -149,3 +149,5 @@ AI hỗ trợ các mục 17–23: gộp chọn/gửi ảnh, chụp ảnh/quay vi
 AI hỗ trợ sửa 6 mục Nhóm: token hiện hành/retry 401, sự kiện hệ thống, giao diện và nhật ký gọi nhóm, người đã xem, đổi tên/chuyển nhóm trưởng. Chưa build APK, chạy test hoặc xác minh trên thiết bị; báo cáo và giới hạn đồng bộ: [group_experience.md](docs/qa/group_experience.md).
 
 AI hỗ trợ các cải tiến QR/hồ sơ/thông báo: CameraX + ZXing quét camera/ảnh, sao chép/chia sẻ QR, nhãn quyền riêng tư và tùy chọn thông báo chat riêng/nhóm áp dụng cả foreground. Chỉ sửa source/test/tài liệu; chưa build APK hoặc chạy test/thiết bị. Xem [qr_profile_notifications.md](docs/qa/qr_profile_notifications.md).
+
+AI hỗ trợ sửa ba lỗi còn lại sau review: token refresh lỗi mạng trong thao tác UI, WebSocket dừng reconnect và gọi nhóm tự đóng khi khôi phục. Chưa build APK hoặc chạy test/thiết bị ở lượt sửa này; xem [session_recovery_followup.md](docs/qa/session_recovery_followup.md).
