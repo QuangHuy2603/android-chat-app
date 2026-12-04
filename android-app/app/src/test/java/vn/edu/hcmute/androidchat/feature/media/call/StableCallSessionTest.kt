@@ -14,6 +14,63 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 
 class StableCallSessionTest {
+    @Test fun higherIdRecoveryRequestsRemoteOfferWithoutLeavingMembership() = runTest {
+        val api = object : UnusedApi() {
+            override suspend fun get(callId: String) = group(3).copy(state = "ACTIVE", activeParticipantIds = setOf(10, 20))
+            override suspend fun leaveGroup(callId: String) = group(4)
+        }
+        val vm = GroupCallViewModel(dispatcher = StandardTestDispatcher(testScheduler))
+        vm.joinCall(null, 55, "group-call", 20)
+        vm.configureLifecycle(api, 20)
+        val requests = mutableListOf<Pair<Long?, String?>>()
+        vm.attachNegotiationSignaling { conv, call, kind, target, payload, epoch ->
+            assertEquals(55L, conv)
+            assertEquals("group-call", call)
+            assertEquals(CallSignalTypes.RENEGOTIATE, kind)
+            assertNull(payload)
+            requests += target to epoch
+        }
+        vm.reconnectCall(); runCurrent()
+        assertEquals(GroupCallPhase.JOINED, vm.uiState.value.phase)
+        assertEquals(10L, requests.single().first)
+        java.util.UUID.fromString(requests.single().second)
+        vm.leaveCall(); runCurrent()
+    }
+
+    @Test fun leavingDuringPendingRejoinCompensatesLateServerMembership() = runTest {
+        val joinReply = CompletableDeferred<Unit>()
+        val operations = mutableListOf<String>()
+        var active = false
+        val api = object : UnusedApi() {
+            override suspend fun get(callId: String) = group(3).copy(state = "ACTIVE", activeParticipantIds = setOf(10))
+            override suspend fun joinGroup(callId: String): CallSessionSnapshot {
+                operations += "join-start"
+                joinReply.await()
+                active = true
+                operations += "join-done"
+                return group(4).copy(state = "ACTIVE", activeParticipantIds = setOf(10, 20))
+            }
+            override suspend fun leaveGroup(callId: String): CallSessionSnapshot {
+                active = false
+                operations += "leave"
+                return group(5)
+            }
+        }
+        val vm = GroupCallViewModel(dispatcher = StandardTestDispatcher(testScheduler))
+        vm.joinCall(null, 55, "group-call", 20)
+        vm.configureLifecycle(api, 20)
+        vm.reconnectCall(); runCurrent()
+        assertEquals(listOf("join-start"), operations)
+        vm.leaveCall(); runCurrent()
+        assertEquals(GroupCallPhase.LEFT, vm.uiState.value.phase)
+        assertEquals(listOf("join-start"), operations)
+        joinReply.complete(Unit); runCurrent()
+        assertFalse(active)
+        assertEquals(listOf("join-start", "join-done", "leave", "leave"), operations)
+        assertEquals(GroupCallPhase.LEFT, vm.uiState.value.phase)
+        assertTrue(vm.uiState.value.participantIds.isEmpty())
+    }
+
     @Test fun groupReconnectStaysOnScreenAndRebuildsWithinTheSameMembership() = runTest {
         val reply = CompletableDeferred<CallSessionSnapshot>()
         var leaves = 0

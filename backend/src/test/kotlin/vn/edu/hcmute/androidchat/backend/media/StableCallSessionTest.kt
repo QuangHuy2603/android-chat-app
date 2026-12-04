@@ -10,6 +10,27 @@ import kotlin.test.*
 import vn.edu.hcmute.androidchat.backend.chat.CallSignalPayload
 
 class StableCallSessionTest {
+    @Test fun recoveryRequestsRequireJoinedGroupPeersAndNewOfferEpoch() = runBlocking<Unit> {
+        val registry = CallSessionRegistry(isConversationMember = { _, user -> user in 1L..3L })
+        val call = registry.groupInvite(1, GroupCallInviteRequest(20, listOf(2, 3), "video"), sessionId = "one")
+        val request = CallSignalPayload(20, call.callId, "RENEGOTIATE", targetUserId = 1,
+            negotiationId = UUID.randomUUID().toString())
+        assertFalse(registry.authorizeSignal(2, request, "two"))
+        registry.groupJoin(2, call.callId, sessionId = "two")
+        assertTrue(registry.authorizeSignal(2, request, "two"))
+        assertFalse(registry.authorizeSignal(1, request.copy(targetUserId = 2), "one"))
+        assertFalse(registry.authorizeSignal(2, request.copy(targetUserId = 3), "two"))
+        assertFalse(registry.authorizeSignal(2, request.copy(negotiationId = null), "two"))
+        assertFalse(registry.authorizeSignal(2, request.copy(negotiationId = "invalid"), "two"))
+        registry.groupLeave(2, call.callId)
+        assertFalse(registry.authorizeSignal(2, request, "two"))
+        registry.groupLeave(1, call.callId)
+        assertFalse(registry.authorizeSignal(2, request, "two"))
+        val direct = registry.invite(1, CallInviteRequest(2, conversationId = 20))
+        registry.answer(2, direct.callId, accepted = true)
+        assertFalse(registry.authorizeSignal(2, request.copy(callId = direct.callId)))
+    }
+
     @Test fun groupHistoryEmitsActualTransitionsOnceAndEndsAfterLastLeave() = runBlocking<Unit> {
         val events = mutableListOf<String>()
         val registry = CallSessionRegistry(
