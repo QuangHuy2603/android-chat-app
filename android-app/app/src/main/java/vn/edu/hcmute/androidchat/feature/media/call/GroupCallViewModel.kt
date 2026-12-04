@@ -50,6 +50,7 @@ class GroupCallViewModel(
     private var nextPeerEpoch = 0L
     private var invitationDeadline: Job? = null
     private var transportDeadline: Job? = null
+    private var recoveryJob: Job? = null
     private var negotiationSender: NegotiationSignalSender? = null
     val eglBaseContext: EglBase.Context? get() = media?.eglContext ?: peers.values.firstOrNull()?.eglBaseContext
     val isAvailableForCall: Boolean get() = state.value.phase in setOf(GroupCallPhase.IDLE, GroupCallPhase.LEFT, GroupCallPhase.ERROR)
@@ -304,16 +305,36 @@ class GroupCallViewModel(
     }
 
     fun reconnectCall() {
+        if (recoveryJob?.isActive == true || state.value.phase == GroupCallPhase.JOINING) return
         val current = state.value
         val callId = current.callId ?: return
         val conversationId = current.conversationId ?: return
-        val app = context ?: return
+        val app = context
+        if (!consented && app == null) return
         val service = api ?: return
-        finishLocal(GroupCallPhase.LEFT)
-        scope.launch {
-            runCatching { service.leaveGroup(callId) }.onSuccess {
-                joinCall(app, conversationId, callId, localId, current.media, current.participantIds)
-            }.onFailure { failure -> state.update { it.copy(phase = GroupCallPhase.ERROR, error = failure.message) } }
+        val epoch = ++generation
+        transportDeadline?.cancel()
+        state.update { it.copy(phase = GroupCallPhase.RECONNECTING, error = null) }
+        peers.keys.toList().forEach(::removePeer)
+        negotiations.clear(); pendingIce.clear(); receivedOffers.clear(); receivedAnswers.clear()
+        recoveryJob = scope.launch {
+            try {
+                val snapshot = service.get(callId)
+                if (generation != epoch || state.value.callId != callId) return@launch
+                if (snapshot.isTerminal()) {
+                    onSessionSnapshot(app, snapshot)
+                } else if (consented) {
+                    val joined = if (localId in snapshot.activeParticipantIds) snapshot else service.joinGroup(callId)
+                    if (generation == epoch && state.value.callId == callId) onSessionSnapshot(app, joined)
+                } else {
+                    joinCall(app, conversationId, callId, localId, current.media, current.participantIds)
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                if (generation == epoch && state.value.callId == callId)
+                    state.update { it.copy(phase = GroupCallPhase.ERROR, error = failure.message ?: "Call unavailable") }
+            }
         }
     }
 
@@ -331,6 +352,7 @@ class GroupCallViewModel(
 
     fun onTransportRestored() {
         transportDeadline?.cancel()
+        if (recoveryJob?.isActive == true) return
         val id = state.value.callId ?: return
         api?.let { service -> scope.launch { runCatching { service.get(id) }.onSuccess { onSessionSnapshot(context, it) }.onFailure { leaveCall() } } }
     }
@@ -367,6 +389,7 @@ class GroupCallViewModel(
     private fun finishLocal(phase: GroupCallPhase) {
         state.value.callId?.let { dismissedCalls.add(it) }
         generation++
+        recoveryJob?.cancel(); recoveryJob = null
         consented = false
         namesJob?.cancel(); invitationDeadline?.cancel(); transportDeadline?.cancel()
         peers.keys.toList().forEach(::removePeer)
