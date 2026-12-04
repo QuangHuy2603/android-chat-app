@@ -1,0 +1,16 @@
+<resources>
+  <string name="stable_location_1">Chia sẻ vị trí</string>
+  <string name="stable_location_2">Chưa chọn vị trí</string>
+  <string name="stable_location_3">Gửi toạ độ GPS vào cuộc trò chuyện</string>
+  <string name="stable_location_4">Gửi vị trí</string>
+  <string name="stable_location_5">Không lấy được GPS (mất tín hiệu trong nhà). Bạn có thể chọn nhanh vị trí UTE.</string>
+  <string name="stable_location_6">Nhãn địa điểm (tuỳ chọn)</string>
+  <string name="stable_location_7">Nhấn để lấy vị trí hiện tại hoặc chọn điểm mẫu</string>
+  <string name="stable_location_8">Quyền truy cập vị trí bị từ chối. Bạn vẫn có thể chọn vị trí mẫu bên dưới.</string>
+  <string name="stable_location_9">Ví dụ: Cổng chính HCMUTE</string>
+  <string name="stable_location_10">Vị trí hiện tại</string>
+  <string name="stable_location_11">Vị trí đã chọn</string>
+  <string name="stable_location_12">Đang tìm tín hiệu GPS/Mạng...</string>
+  <string name="stable_location_13">Đã chọn vị trí mẫu ĐH SPKT TP.HCM</string>
+  <string name="stable_location_14">Đã xác định vị trí hiện tại</string>
+</resources>

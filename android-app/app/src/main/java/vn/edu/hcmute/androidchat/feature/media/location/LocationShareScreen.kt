@@ -74,23 +74,39 @@ fun LocationShareScreen(
     modifier: Modifier = Modifier,
     onBackClick: (() -> Unit)? = null
 ) {
+    val locationStrings = mapOf(
+        R.string.stable_location_1 to stringResource(R.string.stable_location_1),
+        R.string.stable_location_2 to stringResource(R.string.stable_location_2),
+        R.string.stable_location_3 to stringResource(R.string.stable_location_3),
+        R.string.stable_location_4 to stringResource(R.string.stable_location_4),
+        R.string.stable_location_5 to stringResource(R.string.stable_location_5),
+        R.string.stable_location_6 to stringResource(R.string.stable_location_6),
+        R.string.stable_location_7 to stringResource(R.string.stable_location_7),
+        R.string.stable_location_8 to stringResource(R.string.stable_location_8),
+        R.string.stable_location_9 to stringResource(R.string.stable_location_9),
+        R.string.stable_location_10 to stringResource(R.string.stable_location_10),
+        R.string.stable_location_11 to stringResource(R.string.stable_location_11),
+        R.string.stable_location_12 to stringResource(R.string.stable_location_12),
+        R.string.stable_location_13 to stringResource(R.string.stable_location_13),
+        R.string.stable_location_14 to stringResource(R.string.stable_location_14)
+    )
     val scope = rememberCoroutineScope()
     var selectedLocation by remember { mutableStateOf<LocationAttachment?>(null) }
     var labelInput by remember { mutableStateOf("") }
     var isFetching by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Nhấn để lấy vị trí hiện tại hoặc chọn điểm mẫu") }
+    var status by remember(locationStrings.getValue(R.string.stable_location_7)) { mutableStateOf(locationStrings.getValue(R.string.stable_location_7)) }
 
     val triggerFetch: () -> Unit = {
         scope.launch {
             isFetching = true
-            status = "Đang tìm tín hiệu GPS/Mạng..."
+            status = locationStrings.getValue(R.string.stable_location_12)
             val fetched = fetchBestLocation(context)
             isFetching = false
             if (fetched != null) {
                 selectedLocation = fetched
-                status = "Đã xác định vị trí hiện tại"
+                status = locationStrings.getValue(R.string.stable_location_14)
             } else {
-                status = "Không lấy được GPS (mất tín hiệu trong nhà). Bạn có thể chọn nhanh vị trí UTE."
+                status = locationStrings.getValue(R.string.stable_location_5)
             }
         }
     }
@@ -101,7 +117,7 @@ fun LocationShareScreen(
         if (permissions.values.any { it }) {
             triggerFetch()
         } else {
-            status = "Quyền truy cập vị trí bị từ chối. Bạn vẫn có thể chọn vị trí mẫu bên dưới."
+            status = locationStrings.getValue(R.string.stable_location_8)
         }
     }
 
@@ -128,13 +144,13 @@ fun LocationShareScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Chia sẻ vị trí",
+                            text = locationStrings.getValue(R.string.stable_location_1),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = ChatStitchTokens.TextPrimary
                         )
                         Text(
-                            text = "Gửi toạ độ GPS vào cuộc trò chuyện",
+                            text = locationStrings.getValue(R.string.stable_location_3),
                             fontSize = 12.sp,
                             color = ChatStitchTokens.TextMuted
                         )
@@ -159,7 +175,7 @@ fun LocationShareScreen(
                     shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = ChatStitchTokens.BrandBlue)
                 ) {
-                    Text("Gửi vị trí")
+                    Text(locationStrings.getValue(R.string.stable_location_4))
                 }
             }
         }
@@ -203,8 +219,8 @@ fun LocationShareScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = selectedLocation?.let {
-                                    labelInput.trim().ifBlank { it.label ?: "Vị trí đã chọn" }
-                                } ?: "Chưa chọn vị trí",
+                                    labelInput.trim().ifBlank { it.label ?: locationStrings.getValue(R.string.stable_location_11) }
+                                } ?: locationStrings.getValue(R.string.stable_location_2),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = ChatStitchTokens.TextPrimary
@@ -236,8 +252,8 @@ fun LocationShareScreen(
                     OutlinedTextField(
                         value = labelInput,
                         onValueChange = { labelInput = it },
-                        label = { Text("Nhãn địa điểm (tuỳ chọn)") },
-                        placeholder = { Text("Ví dụ: Cổng chính HCMUTE") },
+                        label = { Text(locationStrings.getValue(R.string.stable_location_6)) },
+                        placeholder = { Text(locationStrings.getValue(R.string.stable_location_9)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -274,7 +290,7 @@ fun LocationShareScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Vị trí hiện tại")
+                    Text(locationStrings.getValue(R.string.stable_location_10))
                 }
 
                 OutlinedButton(
@@ -287,7 +303,7 @@ fun LocationShareScreen(
                         if (labelInput.isBlank()) {
                             labelInput = preset.label.orEmpty()
                         }
-                        status = "Đã chọn vị trí mẫu ĐH SPKT TP.HCM"
+                        status = locationStrings.getValue(R.string.stable_location_13)
                     }
                 ) {
                     Icon(

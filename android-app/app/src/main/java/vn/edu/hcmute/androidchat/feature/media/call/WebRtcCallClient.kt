@@ -35,10 +35,15 @@ open class WebRtcCallClient(
     private val onLocalIceCandidate: (IceCandidate) -> Unit = {},
     private val onRemoteVideoTrack: (VideoTrack?) -> Unit = {},
     private val onConnectionStateChanged: (PeerConnection.PeerConnectionState) -> Unit = {},
-    private val onLocalVideoTrack: (VideoTrack?) -> Unit = {}
+    private val onLocalVideoTrack: (VideoTrack?) -> Unit = {},
+    private val sharedMedia: LocalCallMedia? = null
 ) {
+    private fun onNativeThread() = NativeWebRtcRuntime.isNativeThread
+    private fun deliver(block: () -> Unit) = NativeWebRtcRuntime.deliver { if (!isClosed) block() }
+
     private val appContext = context.applicationContext
     private var eglBase: EglBase? = null
+    private var sharedEglContext: EglBase.Context? = null
     private var audioDeviceModule: JavaAudioDeviceModule? = null
     private var peerConnectionFactory: PeerConnectionFactory? = null
     private var peerConnection: PeerConnection? = null
@@ -51,8 +56,12 @@ open class WebRtcCallClient(
 
     private var remoteDescriptionSet = false
     private val pendingIceCandidates = CopyOnWriteArrayList<IceCandidate>()
+    private val receivedVideoTracks = java.util.concurrent.CopyOnWriteArraySet<VideoTrack>()
+    private var cameraCaptureRunning = false
     private var isVideoCall = false
-    private var isClosed = false
+    @Volatile private var isClosed = false
+    @Volatile private var latestConnectionState = PeerConnection.PeerConnectionState.NEW
+    open fun isConnected(): Boolean = latestConnectionState == PeerConnection.PeerConnectionState.CONNECTED
 
     private val _localVideoTrackFlow = MutableStateFlow<VideoTrack?>(null)
     val localVideoTrackFlow: StateFlow<VideoTrack?> = _localVideoTrackFlow.asStateFlow()
@@ -61,16 +70,17 @@ open class WebRtcCallClient(
     val remoteVideoTrackFlow: StateFlow<VideoTrack?> = _remoteVideoTrackFlow.asStateFlow()
 
     val eglBaseContext: EglBase.Context?
-        get() = eglBase?.eglBaseContext
+        get() = sharedMedia?.eglContext ?: sharedEglContext
 
     open fun start(isVideo: Boolean): Boolean {
+        if (!onNativeThread()) return NativeWebRtcRuntime.call { start(isVideo) }
         if (isClosed) return false
         isVideoCall = isVideo
         return runCatching {
             ensureInitialized()
             if (peerConnection != null) return@runCatching true
 
-            val factory = peerConnectionFactory ?: return@runCatching false
+            val factory = sharedMedia?.factory ?: peerConnectionFactory ?: return@runCatching false
             val rtcConfig = PeerConnection.RTCConfiguration(iceServers).apply {
                 sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
                 continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
@@ -80,6 +90,15 @@ open class WebRtcCallClient(
                 ?: return@runCatching false
             peerConnection = pc
 
+            if (sharedMedia != null) {
+                pc.addTrack(sharedMedia.audioTrack, listOf(STREAM_ID))
+                sharedMedia.videoTrack?.let { track ->
+                    pc.addTrack(track, listOf(STREAM_ID))
+                    _localVideoTrackFlow.value = track
+                    deliver { onLocalVideoTrack(track) }
+                }
+                return@runCatching true
+            }
             val audioConstraints = MediaConstraints()
             val createdAudioSource = factory.createAudioSource(audioConstraints)
             audioSource = createdAudioSource
@@ -95,20 +114,10 @@ open class WebRtcCallClient(
     }
 
     private fun ensureInitialized() {
-        if (!factoryInitialized) {
-            synchronized(initLock) {
-                if (!factoryInitialized) {
-                    PeerConnectionFactory.initialize(
-                        PeerConnectionFactory.InitializationOptions.builder(appContext)
-                            .setEnableInternalTracer(false)
-                            .createInitializationOptions()
-                    )
-                    factoryInitialized = true
-                }
-            }
-        }
+        if (sharedMedia != null) return
+        NativeWebRtcRuntime.initialize(appContext)
         if (eglBase == null) {
-            eglBase = EglBase.create()
+            eglBase = EglBase.create().also { sharedEglContext = CallEglContexts.register(it) }
         }
         if (peerConnectionFactory == null) {
             val eglCtx = eglBase?.eglBaseContext
@@ -123,19 +132,20 @@ open class WebRtcCallClient(
     }
 
     private fun setupLocalVideo(factory: PeerConnectionFactory, pc: PeerConnection) {
-        val capturer = createCameraCapturer() ?: return
+        val capturer = createCameraCapturer() ?: error("Camera unavailable")
         videoCapturer = capturer
         val textureHelper = SurfaceTextureHelper.create("WebRtcCaptureThread", eglBase?.eglBaseContext)
         surfaceTextureHelper = textureHelper
         val source = factory.createVideoSource(capturer.isScreencast)
         videoSource = source
         capturer.initialize(textureHelper, appContext, source.capturerObserver)
-        runCatching { capturer.startCapture(720, 1280, 30) }
+        capturer.startCapture(720, 1280, 30)
+        cameraCaptureRunning = true
         val track = factory.createVideoTrack(VIDEO_TRACK_ID, source)
         track.setEnabled(true)
         localVideoTrack = track
         _localVideoTrackFlow.value = track
-        onLocalVideoTrack(track)
+        deliver { onLocalVideoTrack(track) }
         pc.addTrack(track, listOf(STREAM_ID))
     }
 
@@ -151,25 +161,31 @@ open class WebRtcCallClient(
     }
 
     private fun createObserver(): PeerConnection.Observer = object : PeerConnection.Observer {
-        override fun onSignalingChange(newState: PeerConnection.SignalingState?) {}
+        override fun onSignalingChange(newState: PeerConnection.SignalingState?) {
+            if (!isClosed) android.util.Log.d("CallWebRtc", "signaling=$newState")
+        }
 
         override fun onIceConnectionChange(newState: PeerConnection.IceConnectionState?) {
+            if (isClosed) return
+            android.util.Log.d("CallWebRtc", "ice=$newState")
             when (newState) {
                 PeerConnection.IceConnectionState.CONNECTED,
                 PeerConnection.IceConnectionState.COMPLETED ->
-                    onConnectionStateChanged(PeerConnection.PeerConnectionState.CONNECTED)
+                    deliver { onConnectionStateChanged(PeerConnection.PeerConnectionState.CONNECTED) }
                 PeerConnection.IceConnectionState.DISCONNECTED ->
-                    onConnectionStateChanged(PeerConnection.PeerConnectionState.DISCONNECTED)
+                    deliver { onConnectionStateChanged(PeerConnection.PeerConnectionState.DISCONNECTED) }
                 PeerConnection.IceConnectionState.FAILED ->
-                    onConnectionStateChanged(PeerConnection.PeerConnectionState.FAILED)
+                    deliver { onConnectionStateChanged(PeerConnection.PeerConnectionState.FAILED) }
                 PeerConnection.IceConnectionState.CLOSED ->
-                    onConnectionStateChanged(PeerConnection.PeerConnectionState.CLOSED)
+                    deliver { onConnectionStateChanged(PeerConnection.PeerConnectionState.CLOSED) }
                 else -> Unit
             }
         }
 
         override fun onConnectionChange(newState: PeerConnection.PeerConnectionState?) {
-            if (newState != null) onConnectionStateChanged(newState)
+            if (isClosed) return
+            if (newState != null) latestConnectionState = newState
+            if (newState != null) deliver { onConnectionStateChanged(newState) }
         }
 
         override fun onIceConnectionReceivingChange(receiving: Boolean) {}
@@ -177,21 +193,25 @@ open class WebRtcCallClient(
         override fun onIceGatheringChange(newState: PeerConnection.IceGatheringState?) {}
 
         override fun onIceCandidate(candidate: IceCandidate?) {
-            if (candidate != null) onLocalIceCandidate(candidate)
+            if (isClosed) return
+            if (candidate != null) deliver { onLocalIceCandidate(candidate) }
         }
 
         override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) {}
 
         override fun onAddStream(stream: MediaStream?) {
+            if (isClosed) return
             val track = stream?.videoTracks?.firstOrNull() ?: return
+            receivedVideoTracks.add(track)
             _remoteVideoTrackFlow.value = track
-            onRemoteVideoTrack(track)
+            deliver { onRemoteVideoTrack(track) }
         }
 
         override fun onRemoveStream(stream: MediaStream?) {
+            if (isClosed) return
             if (stream?.videoTracks?.any { it.id() == _remoteVideoTrackFlow.value?.id() } == true) {
                 _remoteVideoTrackFlow.value = null
-                onRemoteVideoTrack(null)
+                deliver { onRemoteVideoTrack(null) }
             }
         }
 
@@ -200,21 +220,27 @@ open class WebRtcCallClient(
         override fun onRenegotiationNeeded() {}
 
         override fun onAddTrack(receiver: RtpReceiver?, mediaStreams: Array<out MediaStream>?) {
+            if (isClosed) return
             val track = receiver?.track() as? VideoTrack ?: return
+            receivedVideoTracks.add(track)
             _remoteVideoTrackFlow.value = track
-            onRemoteVideoTrack(track)
+            deliver { onRemoteVideoTrack(track) }
         }
 
         override fun onTrack(transceiver: RtpTransceiver?) {
+            if (isClosed) return
             val track = transceiver?.receiver?.track() as? VideoTrack ?: return
+            receivedVideoTracks.add(track)
             _remoteVideoTrackFlow.value = track
-            onRemoteVideoTrack(track)
+            deliver { onRemoteVideoTrack(track) }
         }
     }
 
     open fun createOffer(onSdp: (String) -> Unit, onError: (String) -> Unit = {}) {
+        if (!onNativeThread()) { NativeWebRtcRuntime.execute { createOffer(onSdp, onError) }; return }
+        if (isClosed) return
         val pc = peerConnection ?: run {
-            onError("PeerConnection not initialized")
+            deliver { onError("PeerConnection not initialized") }
             return
         }
         val constraints = MediaConstraints().apply {
@@ -223,27 +249,30 @@ open class WebRtcCallClient(
         }
         runCatching {
             pc.createOffer(object : SdpObserver {
-                override fun onCreateSuccess(sdp: SessionDescription?) {
+                override fun onCreateSuccess(sdp: SessionDescription?) = NativeWebRtcRuntime.execute {
+                    if (isClosed) return@execute
                     if (sdp == null) {
-                        onError("Empty SDP offer")
-                        return
+                        deliver { onError("Empty SDP offer") }
+                        return@execute
                     }
                     pc.setLocalDescription(object : SimpleSdpObserver() {
-                        override fun onSetSuccess() = onSdp(sdp.description)
-                        override fun onSetFailure(error: String?) = onError(error ?: "Failed to set local offer")
+                        override fun onSetSuccess() { deliver { onSdp(sdp.description) } }
+                        override fun onSetFailure(error: String?) = deliver { onError(error ?: "Failed to set local offer") }
                     }, sdp)
                 }
 
                 override fun onSetSuccess() {}
-                override fun onCreateFailure(error: String?) = onError(error ?: "Failed to create offer")
-                override fun onSetFailure(error: String?) = onError(error ?: "Failed to set local offer")
+                override fun onCreateFailure(error: String?) = deliver { onError(error ?: "Failed to create offer") }
+                override fun onSetFailure(error: String?) = deliver { onError(error ?: "Failed to set local offer") }
             }, constraints)
-        }.onFailure { onError(it.message ?: "createOffer failed") }
+        }.onFailure { failure -> deliver { onError(failure.message ?: "createOffer failed") } }
     }
 
     open fun createAnswer(onSdp: (String) -> Unit, onError: (String) -> Unit = {}) {
+        if (!onNativeThread()) { NativeWebRtcRuntime.execute { createAnswer(onSdp, onError) }; return }
+        if (isClosed) return
         val pc = peerConnection ?: run {
-            onError("PeerConnection not initialized")
+            deliver { onError("PeerConnection not initialized") }
             return
         }
         val constraints = MediaConstraints().apply {
@@ -252,22 +281,23 @@ open class WebRtcCallClient(
         }
         runCatching {
             pc.createAnswer(object : SdpObserver {
-                override fun onCreateSuccess(sdp: SessionDescription?) {
+                override fun onCreateSuccess(sdp: SessionDescription?) = NativeWebRtcRuntime.execute {
+                    if (isClosed) return@execute
                     if (sdp == null) {
-                        onError("Empty SDP answer")
-                        return
+                        deliver { onError("Empty SDP answer") }
+                        return@execute
                     }
                     pc.setLocalDescription(object : SimpleSdpObserver() {
-                        override fun onSetSuccess() = onSdp(sdp.description)
-                        override fun onSetFailure(error: String?) = onError(error ?: "Failed to set local answer")
+                        override fun onSetSuccess() { deliver { onSdp(sdp.description) } }
+                        override fun onSetFailure(error: String?) = deliver { onError(error ?: "Failed to set local answer") }
                     }, sdp)
                 }
 
                 override fun onSetSuccess() {}
-                override fun onCreateFailure(error: String?) = onError(error ?: "Failed to create answer")
-                override fun onSetFailure(error: String?) = onError(error ?: "Failed to set local answer")
+                override fun onCreateFailure(error: String?) = deliver { onError(error ?: "Failed to create answer") }
+                override fun onSetFailure(error: String?) = deliver { onError(error ?: "Failed to set local answer") }
             }, constraints)
-        }.onFailure { onError(it.message ?: "createAnswer failed") }
+        }.onFailure { failure -> deliver { onError(failure.message ?: "createAnswer failed") } }
     }
 
     open fun setRemoteDescription(
@@ -276,27 +306,32 @@ open class WebRtcCallClient(
         onDone: () -> Unit = {},
         onError: (String) -> Unit = {}
     ) {
+        if (!onNativeThread()) { NativeWebRtcRuntime.execute { setRemoteDescription(type, sdp, onDone, onError) }; return }
+        if (isClosed) return
         val pc = peerConnection ?: run {
-            onError("PeerConnection not initialized")
+            deliver { onError("PeerConnection not initialized") }
             return
         }
         runCatching {
             val sessionDescription = SessionDescription(type, sdp)
             pc.setRemoteDescription(object : SimpleSdpObserver() {
-                override fun onSetSuccess() {
+                override fun onSetSuccess() = NativeWebRtcRuntime.execute {
+                    if (isClosed) return@execute
                     remoteDescriptionSet = true
                     flushPendingIceCandidates(pc)
-                    onDone()
+                    deliver(onDone)
                 }
 
                 override fun onSetFailure(error: String?) {
-                    onError(error ?: "Failed to set remote description")
+                    deliver { onError(error ?: "Failed to set remote description") }
                 }
             }, sessionDescription)
-        }.onFailure { onError(it.message ?: "setRemoteDescription failed") }
+        }.onFailure { failure -> deliver { onError(failure.message ?: "setRemoteDescription failed") } }
     }
 
     open fun addIceCandidate(sdpMid: String, sdpMLineIndex: Int, candidate: String) {
+        if (!onNativeThread()) { NativeWebRtcRuntime.execute { addIceCandidate(sdpMid, sdpMLineIndex, candidate) }; return }
+        if (isClosed) return
         val iceCandidate = IceCandidate(sdpMid, sdpMLineIndex, candidate)
         val pc = peerConnection
         if (pc != null && remoteDescriptionSet) {
@@ -320,6 +355,9 @@ open class WebRtcCallClient(
     }
 
     open fun setMicEnabled(enabled: Boolean) {
+        if (!onNativeThread()) { NativeWebRtcRuntime.execute { setMicEnabled(enabled) }; return }
+        if (isClosed) return
+        if (sharedMedia != null) { sharedMedia.setMicEnabled(enabled); return }
         runCatching {
             localAudioTrack?.setEnabled(enabled)
             audioDeviceModule?.setMicrophoneMute(!enabled)
@@ -327,28 +365,52 @@ open class WebRtcCallClient(
     }
 
     open fun setCameraEnabled(enabled: Boolean) {
+        if (!onNativeThread()) { NativeWebRtcRuntime.execute { setCameraEnabled(enabled) }; return }
+        if (isClosed) return
+        if (sharedMedia != null) { sharedMedia.setCameraEnabled(enabled); return }
         runCatching {
             localVideoTrack?.setEnabled(enabled)
             val capturer = videoCapturer ?: return@runCatching
-            if (enabled) {
+            if (enabled && !cameraCaptureRunning) {
                 capturer.startCapture(720, 1280, 30)
-            } else {
+                cameraCaptureRunning = true
+            } else if (!enabled && cameraCaptureRunning) {
                 capturer.stopCapture()
+                cameraCaptureRunning = false
             }
         }
     }
 
     open fun switchCamera() {
+        if (!onNativeThread()) { NativeWebRtcRuntime.execute { switchCamera() }; return }
+        if (isClosed) return
+        if (sharedMedia != null) { sharedMedia.switchCamera(); return }
         runCatching {
             (videoCapturer as? CameraVideoCapturer)?.switchCamera(null)
         }
     }
 
-    open fun close() {
+    @Synchronized open fun close() {
         if (isClosed) return
         isClosed = true
+        NativeWebRtcRuntime.execute { disposeNative() }
+    }
+
+    private fun disposeNative() {
         remoteDescriptionSet = false
         pendingIceCandidates.clear()
+        receivedVideoTracks.forEach(CallVideoSinks::retire)
+        receivedVideoTracks.clear()
+        if (sharedMedia == null) CallVideoSinks.retire(localVideoTrack)
+        runCatching { peerConnection?.close() }
+        runCatching { peerConnection?.dispose() }
+        peerConnection = null
+        if (sharedMedia != null) {
+            _remoteVideoTrackFlow.value = null
+            deliver { onRemoteVideoTrack(null) }
+            _localVideoTrackFlow.value = null
+            return
+        }
 
         runCatching { videoCapturer?.stopCapture() }
         runCatching { videoCapturer?.dispose() }
@@ -361,10 +423,10 @@ open class WebRtcCallClient(
         runCatching { localVideoTrack?.dispose() }
         localVideoTrack = null
         _localVideoTrackFlow.value = null
-        onLocalVideoTrack(null)
+        deliver { onLocalVideoTrack(null) }
 
         _remoteVideoTrackFlow.value = null
-        onRemoteVideoTrack(null)
+        deliver { onRemoteVideoTrack(null) }
 
         runCatching { videoSource?.dispose() }
         videoSource = null
@@ -376,17 +438,14 @@ open class WebRtcCallClient(
         runCatching { audioSource?.dispose() }
         audioSource = null
 
-        runCatching { peerConnection?.close() }
-        runCatching { peerConnection?.dispose() }
-        peerConnection = null
+        runCatching { peerConnectionFactory?.dispose() }
+        peerConnectionFactory = null
 
         runCatching { audioDeviceModule?.release() }
         audioDeviceModule = null
 
-        runCatching { peerConnectionFactory?.dispose() }
-        peerConnectionFactory = null
-
-        runCatching { eglBase?.release() }
+        CallEglContexts.retire(sharedEglContext)
+        sharedEglContext = null
         eglBase = null
     }
 
@@ -402,9 +461,6 @@ open class WebRtcCallClient(
         private const val AUDIO_TRACK_ID = "androidchat_audio_0"
         private const val VIDEO_TRACK_ID = "androidchat_video_0"
 
-        private val initLock = Any()
-        @Volatile
-        private var factoryInitialized = false
 
         fun defaultIceServers(): List<PeerConnection.IceServer> = listOf(
             PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),

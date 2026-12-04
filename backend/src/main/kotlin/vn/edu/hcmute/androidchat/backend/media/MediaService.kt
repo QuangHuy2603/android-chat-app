@@ -80,8 +80,24 @@ class MediaService(
     /** Returns true if the user owns the media or is an active member of its conversation. */
     internal suspend fun authorized(meta: MediaObject, userId: Long): Boolean {
         if (meta.ownerId == userId) return true
-        val convId = meta.conversationId ?: return false
-        return isConversationMember(convId, userId)
+        val convId = meta.conversationId
+        if (convId != null && isConversationMember(convId, userId)) return true
+        val source = dataSource ?: return false
+        return withContext(Dispatchers.IO) {
+            source.connection.use { connection ->
+                connection.prepareStatement("""
+                    SELECT 1 FROM forwarded_media_grants g
+                    JOIN messages m ON m.id=g.message_id AND m.media_ref=g.media_id
+                        AND m.conversation_id=g.conversation_id AND m.deleted_at IS NULL
+                    JOIN conversation_members cm ON cm.conversation_id=g.conversation_id
+                        AND cm.user_id=? AND cm.status='ACTIVE'
+                    WHERE g.media_id=? LIMIT 1
+                """.trimIndent()).use { query ->
+                    query.setLong(1, userId); query.setLong(2, meta.id)
+                    query.executeQuery().use { it.next() }
+                }
+            }
+        }
     }
 
     suspend fun metadata(id: Long, userId: Long): MediaObject = authorizedEntry(id, userId).metadata
