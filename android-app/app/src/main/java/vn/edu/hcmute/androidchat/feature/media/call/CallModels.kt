@@ -25,6 +25,7 @@ object CallSignalTypes {
     const val OFFER = "OFFER"
     const val ANSWER = "ANSWER"
     const val ICE_CANDIDATE = "ICE_CANDIDATE"
+    const val RENEGOTIATE = "RENEGOTIATE"
     const val ACCEPT = "ACCEPT"
     const val DECLINE = "DECLINE"
     const val END = "END"
