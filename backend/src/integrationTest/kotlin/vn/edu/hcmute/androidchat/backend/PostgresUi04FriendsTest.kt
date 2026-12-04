@@ -13,7 +13,7 @@ import vn.edu.hcmute.androidchat.backend.common.DatabaseManager
 class PostgresUi04FriendsTest {
     @Test fun realRepositoryUnfriendSearchPrivacyAndDirectIdempotence() = runBlocking {
         val url = requireNotNull(System.getenv("QA_DB_URL"))
-        require(url == "jdbc:postgresql://127.0.0.1:55484/android_chat_qa")
+        requireIsolatedQaDatabase(url)
         val config = AppConfig("test", 18080, url, "postgres", requireNotNull(System.getenv("QA_DB_PASSWORD")),
             "qa-integration-not-used-for-login", "test", "test")
         DatabaseManager(config).use { db ->

@@ -26,7 +26,7 @@ import vn.edu.hcmute.androidchat.R
 import vn.edu.hcmute.androidchat.feature.settings.*
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun EditPersonalInformationScreen(state:PersonalInfoState,onEdit:(String,PersonalField)->Unit,onSave:()->Unit,onBack:()->Unit) {
+@Composable fun EditPersonalInformationScreen(state:PersonalInfoState,onEdit:(String,PersonalField)->Unit,onSave:()->Unit,onBack:()->Unit,onRetry:()->Unit=onSave) {
     var selected by rememberSaveable {mutableStateOf<String?>(null)}
     var audience by rememberSaveable {mutableStateOf(false)}
     var datePicker by remember {mutableStateOf(false)}
@@ -48,14 +48,18 @@ import vn.edu.hcmute.androidchat.feature.settings.*
         bottomBar={if(key!=null) Surface(Modifier.imePadding()) {Button(onClick=onSave,enabled=dirty && valid && !state.saving,modifier=Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).testTag("personal_info_save")) {if(state.saving)CircularProgressIndicator(Modifier.size(20.dp)) else Text(stringResource(R.string.ui17_save))}}}) {insets ->
         Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding().verticalScroll(rememberScrollState()).testTag(if(key==null)"personal_information_list" else "personal_field_editor")) {
             if(state.loading) CircularProgressIndicator(Modifier.padding(20.dp))
-            if(state.failed) {Text(stringResource(R.string.ui14_error),color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(20.dp));if(key==null)TextButton(onClick=onSave){Text(stringResource(R.string.ui14_retry))}}
+            if(state.failed) {Text(stringResource(R.string.ui14_error),color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(20.dp));if(key==null)TextButton(onClick=onRetry){Text(stringResource(R.string.ui14_retry))}}
             if(key==null) {
                 personalFieldKeys.forEachIndexed {i,item ->
                     if(i==5) Text(stringResource(R.string.ui13_work),style=MaterialTheme.typography.titleMedium,modifier=Modifier.padding(20.dp))
                     val value=state.saved[item]?.value.orEmpty()
                     Row(Modifier.fillMaxWidth().heightIn(min=72.dp).clickable(enabled=!state.loading,role=Role.Button) {selected=item}.testTag("personal_row_$item").padding(horizontal=20.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
                         Icon(icons[i],null,tint=MaterialTheme.colorScheme.primary)
-                        Column(Modifier.weight(1f).padding(horizontal=16.dp)) {Text(stringResource(labels[i]));Text(personalValue(item,value,locale),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+                        Column(Modifier.weight(1f).padding(horizontal=16.dp)) {
+                            Text(stringResource(labels[i]))
+                            Text(personalValue(item,value,locale),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(audienceLabel(state.saved[item]?.visibility?:"ONLY_ME"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.testTag("personal_visibility_$item"))
+                        }
                         Icon(Icons.Default.Edit,stringResource(R.string.ui14_edit),tint=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     HorizontalDivider(Modifier.padding(horizontal=20.dp))
@@ -72,6 +76,7 @@ import vn.edu.hcmute.androidchat.feature.settings.*
                 TextButton(onClick={onEdit(key,field.copy(value=""))},enabled=!state.saving && field.value.isNotEmpty()) {Text(stringResource(R.string.ui14_clear))}
                 HorizontalDivider()
                 ListItem(headlineContent={Text(stringResource(R.string.ui14_audience))},supportingContent={Text(audienceLabel(field.visibility))},trailingContent={Icon(Icons.Default.ChevronRight,null)},modifier=Modifier.clickable(enabled=!state.saving){audience=true}.testTag("personal_field_audience"))
+                Text(stringResource(R.string.profile_audience_hint),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

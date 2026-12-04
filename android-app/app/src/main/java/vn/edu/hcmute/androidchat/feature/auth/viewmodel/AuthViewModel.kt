@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
@@ -53,6 +54,7 @@ class AuthViewModel(
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
+    private var sessionSyncJob: Job? = null
     private var profileJob: Job? = null
     private var profileGeneration = 0L
 
@@ -240,6 +242,7 @@ class AuthViewModel(
 
     fun logout() {
         if (_uiState.value.isLoading && profileJob?.isActive != true) return
+        sessionSyncJob?.cancel()
         discardProfileDraft()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, validationError = null) }
@@ -248,6 +251,7 @@ class AuthViewModel(
                     _uiState.update {
                         it.copy(isLoading = false, errorMessage = "logout_failed")
                     }
+                    _uiState.value.authenticatedUser?.takeIf { it.isOffline }?.let { retryOfflineSession(it.sessionId) }
                     return@launch
                 }
                 _uiState.update {
@@ -267,6 +271,7 @@ class AuthViewModel(
                 throw exception
             } catch (exception: Exception) {
                 _uiState.update { it.copy(isLoading = false, errorMessage = exception.toUiError()) }
+                _uiState.value.authenticatedUser?.takeIf { it.isOffline }?.let { retryOfflineSession(it.sessionId) }
             }
         }
     }
@@ -283,6 +288,7 @@ class AuthViewModel(
                         profileBio = restored?.user?.bio.orEmpty()
                     )
                 }
+                if (restored?.isOffline == true) retryOfflineSession(restored.sessionId)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
@@ -293,6 +299,35 @@ class AuthViewModel(
                         errorMessage = exception.toUiError()
                     )
                 }
+            }
+        }
+    }
+
+    private fun retryOfflineSession(ownerSessionId: String) {
+        sessionSyncJob?.cancel()
+        sessionSyncJob = viewModelScope.launch {
+            var retryDelay = 2_000L
+            while (_uiState.value.authenticatedUser?.let { it.sessionId == ownerSessionId && it.isOffline } == true) {
+                delay(retryDelay)
+                try {
+                    val restored = repository.restoreSession()
+                    coroutineContext.ensureActive()
+                    if (restored != null && restored.sessionId != ownerSessionId) return@launch
+                    _uiState.update { state ->
+                        val current = state.authenticatedUser
+                        if (current == null || current.sessionId != ownerSessionId) state
+                        else state.copy(authenticatedUser = restored, errorMessage = null,
+                            profileDisplayName = if (state.profileDisplayName == current.user.displayName)
+                                restored?.user?.displayName.orEmpty() else state.profileDisplayName,
+                            profileBio = if (state.profileBio == current.user.bio.orEmpty())
+                                restored?.user?.bio.orEmpty() else state.profileBio)
+                    }
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    // Keep the cached account until validation can reach the server.
+                }
+                retryDelay = (retryDelay * 2).coerceAtMost(30_000L)
             }
         }
     }
