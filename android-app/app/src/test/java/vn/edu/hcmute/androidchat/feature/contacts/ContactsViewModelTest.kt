@@ -28,6 +28,54 @@ import vn.edu.hcmute.androidchat.feature.contacts.model.UserSearchPage
 import vn.edu.hcmute.androidchat.feature.contacts.viewmodel.ContactsViewModel
 
 class ContactsViewModelTest {
+    @Test fun realtimeRefreshSupersedesAnInFlightConnectionsSnapshot() {
+        val old = CompletableDeferred<List<User>>()
+        val repo = FakeContactsRepository().apply { friendsDeferred = old }
+        val vm = ContactsViewModel(repo, Dispatchers.Unconfined)
+        vm.loadConnections()
+        assertTrue(vm.uiState.value.isLoadingConnections)
+        val peer = user(2, "new_friend", "New friend")
+        repo.friendsDeferred = null
+        repo.friends = listOf(peer)
+        vm.refreshConnections()
+        assertEquals(listOf(peer), vm.uiState.value.friends)
+        old.complete(emptyList())
+        assertEquals(listOf(peer), vm.uiState.value.friends)
+        assertFalse(vm.uiState.value.isLoadingConnections)
+    }
+
+    @Test fun largePhoneSyncRetainsProgressAcrossRateLimitWindows() {
+        var now = 0L
+        val waits = mutableListOf<Long>()
+        val pacer = vn.edu.hcmute.androidchat.feature.contacts.sync.PhoneLookupPacer(
+            { now }, { waits += it; now += it })
+        val repository = FakeContactsRepository()
+        val vm = ContactsViewModel(repository, Dispatchers.Unconfined, phoneLookupPacer = pacer)
+        vm.grantPhoneContactsSyncConsent(true, true)
+        vm.syncPhoneContacts((0 until 70).map { "+849${10000000 + it}" })
+        assertEquals(70, repository.phoneLookupCalls.size)
+        assertEquals(70, vm.uiState.value.phoneContactsProcessedCount)
+        assertTrue(vm.uiState.value.hasSyncedPhoneContacts)
+        assertEquals(listOf(60_000L), waits)
+    }
+
+    @Test fun retryPhoneSyncSkipsNumbersAlreadyCompleted() {
+        val repository = FakeContactsRepository()
+        val first = "+84912345678"
+        val second = "+84901234567"
+        repository.phoneLookupResults[second] = AuthHttpException(500)
+        val vm = ContactsViewModel(repository, Dispatchers.Unconfined)
+        vm.grantPhoneContactsSyncConsent(true, true)
+        vm.syncPhoneContacts(listOf(first, second))
+        assertEquals(1, vm.uiState.value.phoneContactsProcessedCount)
+        repository.phoneLookupResults.remove(second)
+        vm.grantPhoneContactsSyncConsent(true, true)
+        vm.syncPhoneContacts(listOf(first, second))
+        assertEquals(listOf(first, second, second), repository.phoneLookupCalls)
+        assertEquals(2, vm.uiState.value.phoneContactsProcessedCount)
+        assertTrue(vm.uiState.value.hasSyncedPhoneContacts)
+    }
+
     @Test fun selectedDiscoveryProofDoesNotSurviveIntoAnotherAccountController() {
         val found=user(2L,"proof_peer","Proof peer").copy(discoveryToken="unit-owner-one-proof")
         val repo=FakeContactsRepository().apply {searchResult=UserSearchPage(listOf(found),null,false)}

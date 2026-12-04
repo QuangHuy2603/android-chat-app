@@ -30,5 +30,6 @@ data class AuthCredentials(
 
 data class AuthResult(
     val user: User,
-    val sessionId: String
+    val sessionId: String,
+    val isOffline: Boolean = false
 )

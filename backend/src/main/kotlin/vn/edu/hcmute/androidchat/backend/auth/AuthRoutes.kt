@@ -34,6 +34,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.SQLException
 import java.util.UUID
+import vn.edu.hcmute.androidchat.backend.chat.ChatSessionRegistry
 
 @Serializable
 private data class VerifyPasswordRequest(val password:String)
@@ -46,10 +47,10 @@ private data class LogoutResponse(val revoked: Boolean)
 @Serializable
 private data class MessageResponse(val message: String)
 
-internal fun Application.registerAuthAndUserRoutes(authService: AuthService, phoneVerificationService: PhoneVerificationService) {
+internal fun Application.registerAuthAndUserRoutes(authService: AuthService, phoneVerificationService: PhoneVerificationService, sessions: ChatSessionRegistry = ChatSessionRegistry()) {
     routing {
         registerAuthRoutes(authService)
-        registerUserRoutes(authService, phoneVerificationService)
+        registerUserRoutes(authService, phoneVerificationService, sessions)
     }
 }
 
@@ -86,7 +87,7 @@ private fun Routing.registerAuthRoutes(authService: AuthService) {
     }
 }
 
-private fun Routing.registerUserRoutes(authService: AuthService, phoneVerificationService: PhoneVerificationService) {
+private fun Routing.registerUserRoutes(authService: AuthService, phoneVerificationService: PhoneVerificationService, sessions: ChatSessionRegistry = ChatSessionRegistry()) {
     get("/users/avatars/{fileName}") {
         val fileName = call.parameters["fileName"].orEmpty()
         if (!AVATAR_FILE_PATTERN.matches(fileName)) {
@@ -293,7 +294,7 @@ private fun Routing.registerUserRoutes(authService: AuthService, phoneVerificati
             val request = call.receiveBodyOrRespondError<CreateFriendRequestRequest>() ?: return@post
             val identity = call.authenticatedIdentityOrRespond() ?: return@post
             call.respondAuthResult(HttpStatusCode.Created) {
-                authService.createFriendRequest(identity.userId, request)
+                authService.createFriendRequest(identity.userId, request).also { sessions.publishFriendRequest(it, identity.userId) }
             }
         }
 
@@ -309,7 +310,7 @@ private fun Routing.registerUserRoutes(authService: AuthService, phoneVerificati
             val identity = call.authenticatedIdentityOrRespond() ?: return@post
             val requestId = call.friendRequestIdOrRespond() ?: return@post
             call.respondAuthResult(HttpStatusCode.OK) {
-                authService.acceptFriendRequest(requestId, identity.userId)
+                authService.acceptFriendRequest(requestId, identity.userId).also { sessions.publishFriendRequest(it, identity.userId) }
             }
         }
 
@@ -317,7 +318,7 @@ private fun Routing.registerUserRoutes(authService: AuthService, phoneVerificati
             val identity = call.authenticatedIdentityOrRespond() ?: return@post
             val requestId = call.friendRequestIdOrRespond() ?: return@post
             call.respondAuthResult(HttpStatusCode.OK) {
-                authService.rejectFriendRequest(requestId, identity.userId)
+                authService.rejectFriendRequest(requestId, identity.userId).also { sessions.publishFriendRequest(it, identity.userId) }
             }
         }
 
@@ -325,7 +326,7 @@ private fun Routing.registerUserRoutes(authService: AuthService, phoneVerificati
             val identity = call.authenticatedIdentityOrRespond() ?: return@delete
             val requestId = call.friendRequestIdOrRespond() ?: return@delete
             call.respondAuthNoContent {
-                authService.cancelFriendRequest(requestId, identity.userId)
+                authService.cancelFriendRequest(requestId, identity.userId).also { sessions.publishFriendRequest(it, identity.userId) }
             }
         }
 
@@ -413,6 +414,7 @@ private suspend inline fun <reified T : Any> ApplicationCall.respondAuthResult(
     } catch (exception: AuthConflictException) {
         respondError(HttpStatusCode.Conflict, "CONFLICT", exception.message ?: "Request conflicts with existing data")
     } catch (_: AuthRateLimitException) {
+        response.headers.append("Retry-After", "60")
         respondError(HttpStatusCode.TooManyRequests, "RATE_LIMITED", "Too many requests; try again later")
     } catch (_: PhoneVerificationRateLimitException) {
         respondError(HttpStatusCode.TooManyRequests, "RATE_LIMITED", "Too many verification requests; try again later")
@@ -513,4 +515,29 @@ private suspend fun readBoundedBytes(channel: ByteReadChannel, maxBytes: Int): B
         output.write(buffer, 0, read)
     }
     return output.toByteArray()
+}
+
+@Serializable
+internal data class FriendRequestEvent(
+    val requestId: String,
+    val senderId: Long,
+    val recipientId: Long,
+    val actorUserId: Long,
+    val status: FriendRequestStatus,
+    val createdAt: String,
+    val eventId: String
+)
+
+private suspend fun ChatSessionRegistry.publishFriendRequest(request: FriendRequestView, actor: Long) {
+    val event = FriendRequestEvent(request.id, request.sender.id, request.recipient.id, actor,
+        request.status, request.createdAt, "friend-request:${request.id}:${request.status}")
+    try {
+        broadcastToUsers(setOf(request.sender.id, request.recipient.id),
+            if (request.status == FriendRequestStatus.PENDING) "friend_request.created" else "friend_request.updated",
+            null, event)
+    } catch (exception: CancellationException) {
+        throw exception
+    } catch (exception: Exception) {
+        org.slf4j.LoggerFactory.getLogger("FriendRequests").warn("Friend request event delivery failed", exception)
+    }
 }

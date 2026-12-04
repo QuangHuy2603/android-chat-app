@@ -85,10 +85,12 @@ fun ContactsSearchScreen(
     avatarBaseUrl: String = "",
     openingChat: Boolean = false,
     chatOpenError: String? = null,
-    showBack: Boolean = true
+    showBack: Boolean = true,
+    presenceByUserId: Map<Long, Pair<Boolean, String?>> = emptyMap()
 ) {
     val state by viewModel.uiState.collectAsState()
     val section = initialSection
+    val presenceNow = vn.edu.hcmute.androidchat.feature.chat.ui.rememberPresenceTime()
     var revealedFriend by remember { mutableStateOf<Long?>(null) }
     var pendingBlock by remember { mutableStateOf<User?>(null) }
     var pendingUnfriend by remember { mutableStateOf<User?>(null) }
@@ -140,7 +142,7 @@ fun ContactsSearchScreen(
                         onVoice = { onVoiceCall(user) }, onVideo = { onVideoCall(user) },
                         enabled = !openingChat && state.unfriendInProgressId == null && state.blockedUserInProgressId == null,
                         onOpen = { onFriendClick(user) }, onUnfriend = { pendingUnfriend = user },
-                        onBlock = { pendingBlock = user })
+                        onBlock = { pendingBlock = user }, presence = presenceByUserId[user.id], now = presenceNow)
                 }
             }
             if (openingChat) item { CircularProgressIndicator(modifier = Modifier.padding(8.dp)) }
@@ -275,6 +277,7 @@ fun ContactsSearchScreen(
             items(state.incomingRequests, key = { "incoming-${it.id}" }) { request ->
                 FriendRequestRow(
                     user = request.sender,
+                    createdAt = request.createdAt,
                     actionLabel = stringResource(R.string.contacts_accept_request),
                     secondaryActionLabel = stringResource(R.string.contacts_reject_request),
                     actionsEnabled = !state.isFriendRequestLoading,
@@ -290,6 +293,7 @@ fun ContactsSearchScreen(
             items(state.outgoingRequests, key = { "outgoing-${it.id}" }) { request ->
                 FriendRequestRow(
                     user = request.recipient,
+                    createdAt = request.createdAt,
                     actionLabel = stringResource(R.string.contacts_cancel_request),
                     actionsEnabled = !state.isFriendRequestLoading,
                     onAction = { viewModel.cancelRequest(request.id) }
@@ -419,6 +423,7 @@ private fun ContactUserRow(
 @Composable
 private fun FriendRequestRow(
     user: User,
+    createdAt: String,
     actionLabel: String,
     secondaryActionLabel: String? = null,
     actionsEnabled: Boolean,
@@ -437,6 +442,8 @@ private fun FriendRequestRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            FriendRequestTime(createdAt)
+
         }
         if (secondaryActionLabel != null) {
             TextButton(onClick = onSecondaryAction, enabled = actionsEnabled) {

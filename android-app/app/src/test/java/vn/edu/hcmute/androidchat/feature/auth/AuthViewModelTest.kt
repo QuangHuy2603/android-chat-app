@@ -17,6 +17,28 @@ import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 class AuthViewModelTest {
+    @Test fun offlineAccountStaysAuthenticatedUntilBackgroundValidationSucceeds() = kotlinx.coroutines.test.runTest {
+        val repository = FakeAuthRepository()
+        val offline = repository.loginResult.copy(isOffline = true)
+        repository.restoredResult = offline
+        val vm = AuthViewModel(repository, kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler))
+        assertEquals(offline, vm.uiState.value.authenticatedUser)
+        assertFalse(vm.uiState.value.isRestoringSession)
+        repository.restoredResult = offline.copy(user = offline.user.copy(displayName = "Updated online"), isOffline = false)
+        testScheduler.advanceUntilIdle()
+        assertEquals("Updated online", vm.uiState.value.authenticatedUser!!.user.displayName)
+        assertFalse(vm.uiState.value.authenticatedUser!!.isOffline)
+    }
+
+    @Test fun offlineValidationOfRevokedSessionReturnsToLogin() = kotlinx.coroutines.test.runTest {
+        val repository = FakeAuthRepository().apply { restoredResult = loginResult.copy(isOffline = true) }
+        val vm = AuthViewModel(repository, kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler))
+        assertNotNull(vm.uiState.value.authenticatedUser)
+        repository.restoredResult = null
+        testScheduler.advanceUntilIdle()
+        assertNull(vm.uiState.value.authenticatedUser)
+    }
+
     @Test
     fun validationMatchesBackendEmailUsernameAndPasswordRules() {
         assertNull(AuthValidation.emailError(" Huy@example.com "))

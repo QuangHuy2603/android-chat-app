@@ -1,0 +1,19 @@
+<resources>
+    <string name="friend_notification_new">You have a new friend request</string>
+    <string name="friend_notification_accepted">Your friend request was accepted</string>
+    <string name="friend_notification_rejected">Your friend request was rejected</string>
+    <string name="friend_notification_canceled">A friend request was canceled</string>
+    <string name="friend_time_now">Just now</string>
+    <plurals name="friend_time_minutes">
+        <item quantity="one">%d minute ago</item>
+        <item quantity="other">%d minutes ago</item>
+    </plurals>
+    <plurals name="friend_time_hours">
+        <item quantity="one">%d hour ago</item>
+        <item quantity="other">%d hours ago</item>
+    </plurals>
+    <plurals name="friend_time_days">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+</resources>

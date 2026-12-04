@@ -2,6 +2,11 @@ package vn.edu.hcmute.androidchat.backend
 
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
+import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.client.plugins.websocket.webSocket
+import io.ktor.websocket.Frame
+import io.ktor.websocket.readText
+import kotlinx.coroutines.withTimeout
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -53,6 +58,56 @@ class AuthRoutesTest {
         jwtIssuer = "android-chat-backend",
         jwtAudience = "android-chat-clients"
     )
+
+    @Test
+    fun friendRequestEventsFollowSuccessfulMutationsAndKeepDelete204() = testApplication {
+        application { module(testConfig, InMemoryAuthRepository()) }
+        suspend fun register(name: String): AuthTokenResponse {
+            val response = client.post("/auth/register") {
+                contentType(ContentType.Application.Json)
+                setBody("""{"email":"$name@example.invalid","username":"$name","password":"qa-friend-test-password","displayName":"$name"}""")
+            }
+            assertEquals(HttpStatusCode.Created, response.status)
+            return AppJson.decodeFromString(response.bodyAsText())
+        }
+        val sender = register("friend_sender")
+        val recipient = register("friend_recipient")
+        val socketClient = createClient { install(WebSockets) }
+        socketClient.webSocket("/ws/chat", request = { bearerAuth(recipient.accessToken) }) {
+            suspend fun nextFriendEvent() = withTimeout(5_000) {
+                var result: kotlinx.serialization.json.JsonObject? = null
+                while (result == null) {
+                    val frame = incoming.receive() as? Frame.Text ?: continue
+                    val envelope = AppJson.parseToJsonElement(frame.readText()).jsonObject
+                    if (envelope["type"]?.jsonPrimitive?.content?.startsWith("friend_request.") == true) result = envelope
+                }
+                result
+            }
+            for (action in listOf("reject", "cancel", "accept")) {
+                val response = client.post("/friend-requests") {
+                    bearerAuth(sender.accessToken); contentType(ContentType.Application.Json)
+                    setBody("""{"targetUserId":${recipient.user.id}}""")
+                }
+                assertEquals(HttpStatusCode.Created, response.status)
+                val request = AppJson.decodeFromString<FriendRequestView>(response.bodyAsText())
+                val created = nextFriendEvent()!!
+                assertEquals("friend_request.created", created["type"]!!.jsonPrimitive.content)
+                assertEquals(request.id, created["payload"]!!.jsonObject["requestId"]!!.jsonPrimitive.content)
+                assertEquals(HttpStatusCode.NotFound, client.post("/friend-requests/${request.id}/accept") {
+                    bearerAuth(sender.accessToken)
+                }.status)
+                val changed = if (action == "cancel") client.delete("/friend-requests/${request.id}") {
+                    bearerAuth(sender.accessToken)
+                } else client.post("/friend-requests/${request.id}/$action") { bearerAuth(recipient.accessToken) }
+                assertEquals(if (action == "cancel") HttpStatusCode.NoContent else HttpStatusCode.OK, changed.status)
+                val updated = nextFriendEvent()!!
+                val status = when (action) { "accept" -> "ACCEPTED"; "reject" -> "REJECTED"; else -> "CANCELED" }
+                assertEquals("friend_request.updated", updated["type"]!!.jsonPrimitive.content)
+                assertEquals(status, updated["payload"]!!.jsonObject["status"]!!.jsonPrimitive.content)
+                assertEquals("friend-request:${request.id}:$status", updated["payload"]!!.jsonObject["eventId"]!!.jsonPrimitive.content)
+            }
+        }
+    }
 
     @Test
     fun passwordRecheckUsesJwtOwnerNoSessionCreationAndRateLimits() = testApplication {
