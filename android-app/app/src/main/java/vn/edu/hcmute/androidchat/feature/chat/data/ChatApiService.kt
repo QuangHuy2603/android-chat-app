@@ -24,7 +24,15 @@ data class CursorPageResult<T>(
     val hasMore: Boolean
 )
 
+data class ReactionMutationResult(val counts: Map<String, Int>, val added: Boolean)
+
 interface ChatApiService {
+    suspend fun renameGroup(baseUrl: String, accessToken: String, conversationId: Long, name: String): Result<ConversationUiModel> = Result.failure(UnsupportedOperationException("Rename unavailable"))
+    suspend fun getAppearance(baseUrl: String, accessToken: String, conversationId: Long): Result<vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance> =
+        Result.failure(UnsupportedOperationException("Conversation appearance is unavailable"))
+    suspend fun updateAppearance(baseUrl: String, accessToken: String, conversationId: Long, wallpaper: String): Result<vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance> =
+        Result.failure(UnsupportedOperationException("Conversation appearance is unavailable"))
+
     suspend fun listConversations(
         baseUrl: String,
         accessToken: String,
@@ -113,6 +121,9 @@ interface ChatApiService {
         emoji: String
     ): Result<Map<String, Int>>
 
+    suspend fun toggleReactionState(baseUrl: String, accessToken: String, messageId: Long, emoji: String, intendedAdded: Boolean): Result<ReactionMutationResult> =
+        toggleReaction(baseUrl, accessToken, messageId, emoji).map { ReactionMutationResult(it, intendedAdded) }
+
     suspend fun searchMessages(
         baseUrl: String,
         accessToken: String,
@@ -178,10 +189,11 @@ object ChatRestParser {
             ConversationType.DIRECT
         }
         val lastMessageObj = obj.optJSONObject("lastMessage")
-        val lastPreview = lastMessageObj?.optString("content")
-            ?.takeIf { it.isNotBlank() && it != "null" }
-            ?.let(ChatMessageFormatter::sanitizePreview)
-            ?.takeIf { it.isNotBlank() }
+        val lastPreview = lastMessageObj?.let { last ->
+            val messageType = runCatching { MessageType.valueOf(last.optString("type", "TEXT").uppercase()) }.getOrDefault(MessageType.TEXT)
+            ChatMessageFormatter.preview(messageType, last.optString("content"), last.optJSONObject("metadata")?.toString(), last.optString("senderName"))
+                .takeIf { it.isNotBlank() }
+        }
         val lastTime = lastMessageObj?.optString("createdAt")?.takeIf { it.isNotBlank() && it != "null" }
             ?: obj.optString("updatedAt").takeIf { it.isNotBlank() && it != "null" }
         val id = obj.getLong("id")
@@ -270,9 +282,18 @@ object ChatRestParser {
             reactionCounts = reactionCounts,
             mediaRef = mediaRef,
             metadataJson = metadataJson,
-            myReactions = myReactions
+            myReactions = myReactions,
+            readBy = parseReadBy(obj.optJSONArray("readBy"))
         )
     }
+
+    internal fun parseReadBy(array: org.json.JSONArray?): List<vn.edu.hcmute.androidchat.feature.chat.model.MessageReadReceipt> =
+        if (array == null) emptyList() else (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val id = item.optLong("userId").takeIf { it > 0 } ?: return@mapNotNull null
+            vn.edu.hcmute.androidchat.feature.chat.model.MessageReadReceipt(id, item.optString("readAt"),
+                item.optString("displayName").takeIf { it.isNotBlank() && it != "null" }, item.optString("avatarUrl").takeIf { it.isNotBlank() && it != "null" })
+        }.distinctBy { it.userId }
 
     private fun parseReactions(
         reactionsObj: JSONObject?,
@@ -347,9 +368,19 @@ object ChatRestParser {
  * Never logs Authorization headers or raw access tokens.
  */
 class OkHttpChatApiService(
-    private val client: OkHttpClient = OkHttpClient()
+    private val client: OkHttpClient = OkHttpClient(),
+    private val tokens: vn.edu.hcmute.androidchat.feature.auth.session.AuthTokenProvider? = null
 ) : ChatApiService {
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+
+    override suspend fun renameGroup(baseUrl: String, accessToken: String, conversationId: Long, name: String): Result<ConversationUiModel> = withContext(Dispatchers.IO) {
+        runCatching {
+            val request = Request.Builder().url("${baseUrl.trimEnd('/')}/conversations/$conversationId")
+                .header("Authorization", "Bearer $accessToken")
+                .patch(JSONObject().put("name", name).toString().toRequestBody(jsonMediaType)).build()
+            ChatRestParser.parseConversationSummary(JSONObject(executeRequest(request)))
+        }
+    }
 
     override suspend fun listConversations(
         baseUrl: String,
@@ -570,12 +601,16 @@ class OkHttpChatApiService(
         }
     }
 
-    override suspend fun toggleReaction(
+    override suspend fun toggleReaction(baseUrl: String, accessToken: String, messageId: Long, emoji: String): Result<Map<String, Int>> =
+        toggleReactionState(baseUrl, accessToken, messageId, emoji, true).map { it.counts }
+
+    override suspend fun toggleReactionState(
         baseUrl: String,
         accessToken: String,
         messageId: Long,
-        emoji: String
-    ): Result<Map<String, Int>> = withContext(Dispatchers.IO) {
+        emoji: String,
+        intendedAdded: Boolean
+    ): Result<ReactionMutationResult> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanBase = baseUrl.trimEnd('/')
             val payload = JSONObject().put("emoji", emoji).toString()
@@ -586,13 +621,14 @@ class OkHttpChatApiService(
                 .build()
             val root = JSONObject(executeRequest(request))
             val countsObj = root.optJSONObject("counts") ?: JSONObject()
-            buildMap {
+            val counts = buildMap<String, Int> {
                 val keys = countsObj.keys()
                 while (keys.hasNext()) {
                     val k = keys.next()
                     put(k, countsObj.optInt(k, 0))
                 }
             }
+            ReactionMutationResult(counts, root.getBoolean("added"))
         }
     }
 
@@ -714,18 +750,44 @@ class OkHttpChatApiService(
         }
     }
 
-    private fun executeRequest(request: Request): String {
-        client.newCall(request).execute().use { response ->
-            val bodyText = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                val errorMessage = ChatRestParser.parseErrorMessage(
-                    rawJson = bodyText,
-                    fallback = "HTTP ${response.code}"
-                )
-                throw ChatHttpException(response.code, errorMessage)
-            }
-            return bodyText
+    override suspend fun getAppearance(baseUrl: String, accessToken: String, conversationId: Long) = appearanceRequest(baseUrl, accessToken, conversationId, null)
+
+    override suspend fun updateAppearance(baseUrl: String, accessToken: String, conversationId: Long, wallpaper: String) = appearanceRequest(baseUrl, accessToken, conversationId, wallpaper)
+
+    private suspend fun appearanceRequest(baseUrl: String, accessToken: String, conversationId: Long, wallpaper: String?): Result<vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance> = withContext(Dispatchers.IO) {
+        runCatching {
+            val builder = Request.Builder().url("${baseUrl.trimEnd('/')}/conversations/$conversationId/appearance")
+                .header("Authorization", "Bearer $accessToken")
+            if (wallpaper != null) builder.patch(JSONObject().put("wallpaper", wallpaper).toString().toRequestBody(jsonMediaType))
+            val obj = JSONObject(executeRequest(builder.build()))
+            vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance(obj.getLong("conversationId"), obj.getString("wallpaper"), obj.getLong("revision"))
         }
+    }
+
+    private suspend fun executeRequest(request: Request): String {
+        val provider = tokens
+        var token = if (provider != null) provider.accessToken()
+            ?: throw ChatHttpException(401, "Session unavailable") else null
+        for (attempt in 0..1) {
+            val authorized = if (token != null) request.newBuilder().header("Authorization", "Bearer $token").build() else request
+            client.newCall(authorized).execute().use { response ->
+                if (response.code == 401 && provider != null && attempt == 0) {
+                    response.close()
+                    token = provider.refreshAfterUnauthorized() ?: throw ChatHttpException(401, "Session expired")
+                    return@use
+                }
+                val bodyText = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    val errorMessage = ChatRestParser.parseErrorMessage(
+                        rawJson = bodyText,
+                        fallback = "HTTP ${response.code}"
+                    )
+                    throw ChatHttpException(response.code, errorMessage)
+                }
+                return bodyText
+            }
+        }
+        throw ChatHttpException(401, "Session expired")
     }
 }
 

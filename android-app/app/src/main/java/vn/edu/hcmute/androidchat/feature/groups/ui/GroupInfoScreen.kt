@@ -8,7 +8,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,19 +25,28 @@ import vn.edu.hcmute.androidchat.feature.chat.model.MessageUiModel
 import vn.edu.hcmute.androidchat.feature.chat.ui.ConversationInfoMediaSection
 import vn.edu.hcmute.androidchat.feature.groups.viewmodel.GroupMembersUiState
 import vn.edu.hcmute.androidchat.ui.theme.LightSearchBarBlue
+import vn.edu.hcmute.androidchat.feature.chat.data.DirectConversationSettings
+import vn.edu.hcmute.androidchat.feature.chat.ui.ConversationNotificationSheet
 
-/** A read-only overview. Unsupported features are explicitly noninteractive previews. */
+/** Group overview with role-gated rename and member management. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun GroupInfoScreen(title:String,state:GroupMembersUiState,messages:List<MessageUiModel>,onBack:()->Unit,onMembers:()->Unit,onSearch:()->Unit,onAdd:()->Unit,onRetry:()->Unit,avatarUrl:String?=null,avatarBaseUrl:String="") {
+@Composable fun GroupInfoScreen(title:String,state:GroupMembersUiState,messages:List<MessageUiModel>,onBack:()->Unit,onMembers:()->Unit,onSearch:()->Unit,onAdd:()->Unit,onRetry:()->Unit,avatarUrl:String?=null,avatarBaseUrl:String="",onRename:(String)->Unit={},notificationSettings:DirectConversationSettings=DirectConversationSettings(),onNotificationChange:((DirectConversationSettings)->Unit)?=null) {
+    var notificationsOpen by rememberSaveable(state.conversationId) { mutableStateOf(false) }
+    var renameOpen by rememberSaveable { mutableStateOf(false) }
+    var draftName by rememberSaveable(title) { mutableStateOf(title) }
+    var observedRenameRevision by rememberSaveable { mutableStateOf(state.renameRevision) }
+    LaunchedEffect(state.renameRevision) {
+        if(state.renameRevision != observedRenameRevision) renameOpen = false
+        observedRenameRevision = state.renameRevision
+    }
     val dark=MaterialTheme.colorScheme.background.luminance()<.5f
     val ink=if(dark)MaterialTheme.colorScheme.onPrimaryContainer else Color.White
-    val unavailable=stringResource(R.string.ui12_unavailable)
     val authorized=!state.isLoading && state.errorMessage==null && state.currentUserRole!=null && !state.hasLeftGroup
     Scaffold(modifier=Modifier.fillMaxSize().testTag("group_info_screen"),topBar={
         TopAppBar(title={Text(stringResource(R.string.ui12_info))},
             colors=TopAppBarDefaults.topAppBarColors(containerColor=if(dark)MaterialTheme.colorScheme.primaryContainer else LightSearchBarBlue,titleContentColor=ink,navigationIconContentColor=ink),
             navigationIcon={IconButton(onClick=onBack,modifier=Modifier.size(48.dp).testTag("group_info_back")){Icon(Icons.AutoMirrored.Filled.ArrowBack,stringResource(R.string.chat_back))}},
-            actions={Box(Modifier.size(48.dp).semantics {disabled();stateDescription=unavailable}.testTag("group_info_edit"),contentAlignment=Alignment.Center){Icon(Icons.Default.Edit,stringResource(R.string.ui12_edit),tint=ink.copy(alpha=.6f))}})
+            actions={IconButton(onClick={draftName=title;renameOpen=true},enabled=authorized && state.canManageMembers,modifier=Modifier.size(48.dp).testTag("group_info_edit")){Icon(Icons.Default.Edit,stringResource(R.string.group_rename),tint=ink)}})
     }) {padding ->
         if(!authorized) {
             Column(Modifier.fillMaxSize().padding(padding).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -57,7 +67,7 @@ import vn.edu.hcmute.androidchat.ui.theme.LightSearchBarBlue
                 Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     GroupQuickAction(Icons.Default.Search,R.string.ui12_search,"group_info_search",Modifier.weight(1f),onSearch)
                     GroupQuickAction(Icons.Default.PersonAdd,R.string.ui18_add_members,"group_info_add",Modifier.weight(1f),if(state.canManageMembers)onAdd else null)
-                    GroupQuickAction(Icons.Default.NotificationsOff,R.string.ui12_mute,"group_info_mute",Modifier.weight(1f),null)
+                    GroupQuickAction(Icons.Default.NotificationsOff,if(notificationSettings.muteUntil>System.currentTimeMillis())R.string.notify_messages_muted else R.string.notify_mute_messages,"group_info_mute",Modifier.weight(1f),if(onNotificationChange!=null)({notificationsOpen=true})else null)
                 }
                 Text(stringResource(R.string.ui18_preview_notice),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(horizontal=20.dp,vertical=12.dp))
                 HorizontalDivider()
@@ -68,12 +78,24 @@ import vn.edu.hcmute.androidchat.ui.theme.LightSearchBarBlue
             item {GroupInfoRow(Icons.Default.Link,stringResource(R.string.ui18_link),"group_info_link",null,stringResource(R.string.ui18_link_off))}
             item {GroupInfoRow(Icons.Default.Dashboard,stringResource(R.string.ui18_board),"group_info_board",null)}
             item {HorizontalDivider(Modifier.padding(vertical=8.dp))}
-            item {GroupInfoRow(Icons.Default.Notifications,stringResource(R.string.ui12_notifications),"group_info_notifications",null)}
+            item {GroupInfoRow(Icons.Default.Notifications,stringResource(R.string.ui12_notifications),"group_info_notifications",if(onNotificationChange!=null)({notificationsOpen=true})else null)}
             item {GroupInfoRow(Icons.Default.Folder,stringResource(R.string.ui12_classify),"group_info_classify",null)}
             item {GroupInfoRow(Icons.Default.Translate,stringResource(R.string.ui12_translate),"group_info_translate",null)}
             item {GroupInfoRow(Icons.Default.VisibilityOff,stringResource(R.string.ui12_hide),"group_info_hide",null)}
         }
     }
+    if(notificationsOpen && authorized && onNotificationChange!=null) ConversationNotificationSheet(notificationSettings,onNotificationChange,{notificationsOpen=false})
+    if(renameOpen && authorized && state.canManageMembers) AlertDialog(
+        onDismissRequest={if(!state.isRenaming)renameOpen=false},
+        title={Text(stringResource(R.string.group_rename))},
+        text={Column {
+            OutlinedTextField(value=draftName,onValueChange={if(it.length<=120)draftName=it},singleLine=true,enabled=!state.isRenaming,label={Text(stringResource(R.string.group_name))})
+            if(state.renameFailed)Text(stringResource(R.string.group_rename_failed),color=MaterialTheme.colorScheme.error)
+        }},
+        confirmButton={TextButton(enabled=!state.isRenaming && draftName.trim().isNotBlank(),onClick={if(draftName.trim()==title)renameOpen=false else onRename(draftName.trim())}){Text(stringResource(R.string.group_save))}},
+        dismissButton={TextButton(enabled=!state.isRenaming,onClick={renameOpen=false}){Text(stringResource(R.string.stable_chat_cancel))}}
+    )
+
 }
 
 @Composable private fun GroupQuickAction(icon:ImageVector,label:Int,tag:String,modifier:Modifier,onClick:(()->Unit)?) {

@@ -1,0 +1,7 @@
+<resources>
+    <string name="chat_wallpaper_pink">Pink</string>
+    <string name="chat_notice_pinned">Message pinned</string>
+    <string name="chat_notice_unpinned">Message unpinned</string>
+    <string name="chat_wallpaper_update_failed">Could not update the conversation wallpaper. Please try again when connected.</string>
+    <string name="profile_no_shared_details">No personal information has been shared yet.</string>
+</resources>

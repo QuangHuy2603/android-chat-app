@@ -38,6 +38,11 @@ sealed interface GroupOpResult<out T> {
  * Persistence contract for Conversation and Message storage (module CHAT).
  */
 interface ChatRepository {
+    suspend fun renameGroup(requesterId: Long, conversationId: Long, name: String, nowIso: String): GroupOpResult<ConversationSummaryDto> = GroupOpResult.Err(501, "NOT_IMPLEMENTED", "Unsupported repository")
+    suspend fun saveSystemMessage(senderId: Long, payload: MessageSendPayload, nowIso: String): SaveMessageResult = saveMessage(senderId, payload, nowIso)
+    suspend fun getAppearance(userId: Long, conversationId: Long): ConversationAppearanceDto? = null
+    suspend fun updateAppearance(userId: Long, conversationId: Long, wallpaper: String): ConversationAppearanceDto? = null
+
     suspend fun listConversations(userId: Long, limit: Int): List<ConversationSummaryDto>
     suspend fun getOrCreateDirectConversation(userId: Long, targetUserId: Long, nowIso: String): ConversationSummaryDto
     suspend fun createGroupConversation(
@@ -124,6 +129,28 @@ interface ChatRepository {
 class PostgresChatRepository(private val dataSource: DataSource) : ChatRepository {
     @Volatile
     private var schemaEnsured = false
+
+    override suspend fun renameGroup(requesterId: Long, conversationId: Long, name: String, nowIso: String): GroupOpResult<ConversationSummaryDto> = withContext(Dispatchers.IO) {
+        val clean = name.trim()
+        if (clean.isBlank() || clean.length > 120) return@withContext GroupOpResult.Err(400, "VALIDATION_ERROR", "Group name must contain 1-120 characters")
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                conn.prepareStatement("SELECT id FROM conversations WHERE id=? FOR UPDATE").use { q -> q.setLong(1, conversationId); q.executeQuery().close() }
+                val role = when (val check = checkGroupConversationAndRole(conn, conversationId, requesterId)) {
+                    is GroupOpResult.Err -> return@withContext check
+                    is GroupOpResult.Ok -> check.value
+                }
+                if (role !in setOf("OWNER", "ADMIN")) return@withContext GroupOpResult.Err(403, "FORBIDDEN", "Only OWNER or ADMIN can rename a group")
+                conn.prepareStatement("UPDATE conversations SET name=?,updated_at=? WHERE id=?").use { q ->
+                    q.setString(1, clean); q.setTimestamp(2, Timestamp.from(Instant.parse(nowIso))); q.setLong(3, conversationId); q.executeUpdate()
+                }
+                val value = fetchConversationSummaries(conn, requesterId, 10000).first { it.id == conversationId }
+                conn.commit()
+                GroupOpResult.Ok(value)
+            } finally { if (!conn.autoCommit) conn.rollback() }
+        }
+    }
 
     override suspend fun listConversations(userId: Long, limit: Int): List<ConversationSummaryDto> =
         withContext(Dispatchers.IO) {
@@ -279,6 +306,40 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
             }
         }
 
+    override suspend fun getAppearance(userId: Long, conversationId: Long): ConversationAppearanceDto? = withContext(Dispatchers.IO) {
+        dataSource.connection.use { conn ->
+            conn.prepareStatement("""
+                SELECT COALESCE(metadata->>'wallpaper', 'default') AS wallpaper,
+                       COALESCE((metadata->>'appearanceRevision')::bigint, 0) AS revision
+                FROM conversations c WHERE c.id = ? AND EXISTS (
+                    SELECT 1 FROM conversation_members m WHERE m.conversation_id = c.id AND m.user_id = ? AND m.status = 'ACTIVE')
+            """.trimIndent()).use { stmt ->
+                stmt.setLong(1, conversationId); stmt.setLong(2, userId)
+                stmt.executeQuery().use { rs ->
+                    if (rs.next()) ConversationAppearanceDto(conversationId, rs.getString("wallpaper"), rs.getLong("revision")) else null
+                }
+            }
+        }
+    }
+
+    override suspend fun updateAppearance(userId: Long, conversationId: Long, wallpaper: String): ConversationAppearanceDto? = withContext(Dispatchers.IO) {
+        require(wallpaper in conversationWallpapers)
+        dataSource.connection.use { conn ->
+            conn.prepareStatement("""
+                UPDATE conversations c SET metadata = metadata || jsonb_build_object(
+                    'wallpaper', CAST(? AS text), 'appearanceRevision', COALESCE((metadata->>'appearanceRevision')::bigint, 0) + 1)
+                WHERE c.id = ? AND EXISTS (
+                    SELECT 1 FROM conversation_members m WHERE m.conversation_id = c.id AND m.user_id = ? AND m.status = 'ACTIVE')
+                RETURNING metadata->>'wallpaper' AS wallpaper, (metadata->>'appearanceRevision')::bigint AS revision
+            """.trimIndent()).use { stmt ->
+                stmt.setString(1, wallpaper); stmt.setLong(2, conversationId); stmt.setLong(3, userId)
+                stmt.executeQuery().use { rs ->
+                    if (rs.next()) ConversationAppearanceDto(conversationId, rs.getString("wallpaper"), rs.getLong("revision")) else null
+                }
+            }
+        }
+    }
+
     override suspend fun directPeerUserId(conversationId: Long, userId: Long): Long? =
         withContext(Dispatchers.IO) {
             dataSource.connection.use { conn ->
@@ -301,11 +362,17 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
             }
         }
 
-    override suspend fun saveMessage(
-        senderId: Long,
-        payload: MessageSendPayload,
-        nowIso: String
-    ): SaveMessageResult = withContext(Dispatchers.IO) {
+    override suspend fun saveSystemMessage(senderId: Long, payload: MessageSendPayload, nowIso: String): SaveMessageResult {
+        require(payload.type == "SYSTEM" && payload.mediaRef == null && payload.replyToId == null)
+        return saveMessageInternal(senderId, payload, nowIso, false)
+    }
+
+    override suspend fun saveMessage(senderId: Long, payload: MessageSendPayload, nowIso: String): SaveMessageResult = saveMessageInternal(senderId, payload, nowIso, true)
+
+    private suspend fun saveMessageInternal(senderId: Long, payload: MessageSendPayload, nowIso: String, requireMembership: Boolean): SaveMessageResult = withContext(Dispatchers.IO) {
+        if (payload.forwardedFromId != null) return@withContext SaveMessageResult(
+            ack = MessageAckPayload(payload.clientMessageId, payload.conversationId, 0L, "VALIDATION_ERROR", nowIso),
+            created = null, isMember = true, errorCode = "VALIDATION_ERROR", errorMessage = "Use the forward endpoint")
         val clientUuid = runCatching { UUID.fromString(payload.clientMessageId) }.getOrNull()
             ?: return@withContext SaveMessageResult(
                 ack = MessageAckPayload(payload.clientMessageId, payload.conversationId, 0L, "VALIDATION_ERROR", nowIso),
@@ -315,7 +382,7 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                 errorMessage = "clientMessageId must be a valid UUID"
             )
         dataSource.connection.use { conn ->
-            if (!isActiveMember(conn, payload.conversationId, senderId)) {
+            if (requireMembership && !isActiveMember(conn, payload.conversationId, senderId)) {
                 return@withContext SaveMessageResult(
                     ack = MessageAckPayload(payload.clientMessageId, payload.conversationId, 0L, "FORBIDDEN", nowIso),
                     created = null,
@@ -573,6 +640,10 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
         }
         val timestamp = Timestamp.from(Instant.parse(nowIso))
         dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                conn.prepareStatement("SELECT id FROM conversations WHERE id=? FOR UPDATE").use { q -> q.setLong(1, conversationId); q.executeQuery().close() }
+
             val requesterRole = when (val ctx = checkGroupConversationAndRole(conn, conversationId, requesterId)) {
                 is GroupOpResult.Ok -> ctx.value
                 is GroupOpResult.Err -> return@withContext ctx
@@ -597,8 +668,35 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                     stmt.executeUpdate()
                 }
             }
+            conn.commit()
+            } finally { conn.rollback() }
+
         }
         listMembers(requesterId, conversationId)
+    }
+
+    private suspend fun transferOwner(requesterId: Long, conversationId: Long, targetUserId: Long): GroupOpResult<ConversationMemberDto> = withContext(Dispatchers.IO) {
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                conn.prepareStatement("SELECT id FROM conversations WHERE id=? FOR UPDATE").use { q -> q.setLong(1, conversationId); q.executeQuery().close() }
+                val role = when (val check = checkGroupConversationAndRole(conn, conversationId, requesterId)) {
+                    is GroupOpResult.Err -> return@withContext check
+                    is GroupOpResult.Ok -> check.value
+                }
+                if (role != "OWNER" || requesterId == targetUserId) return@withContext GroupOpResult.Err(403, "FORBIDDEN", "Only OWNER can transfer ownership to another member")
+                if (activeMemberRole(conn, conversationId, targetUserId) == null) return@withContext GroupOpResult.Err(404, "NOT_FOUND", "Target member not found")
+                conn.prepareStatement("UPDATE conversation_members SET role=CASE WHEN user_id=? THEN 'OWNER' ELSE 'ADMIN' END WHERE conversation_id=? AND user_id IN (?,?) AND status='ACTIVE'").use { q ->
+                    q.setLong(1, targetUserId); q.setLong(2, conversationId); q.setLong(3, requesterId); q.setLong(4, targetUserId); q.executeUpdate()
+                }
+                val member = conn.prepareStatement("SELECT cm.*,u.display_name,u.avatar_url FROM conversation_members cm LEFT JOIN users u ON u.id=cm.user_id WHERE cm.conversation_id=? AND cm.user_id=?").use { q ->
+                    q.setLong(1, conversationId); q.setLong(2, targetUserId)
+                    q.executeQuery().use { row -> row.next(); ConversationMemberDto(conversationId, targetUserId, "OWNER", "ACTIVE", row.getTimestamp("joined_at").toInstant().toString(), row.getString("display_name"), row.getString("avatar_url")) }
+                }
+                conn.commit()
+                GroupOpResult.Ok(member)
+            } finally { conn.rollback() }
+        }
     }
 
     override suspend fun updateMemberRole(
@@ -608,10 +706,15 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
         newRole: String
     ): GroupOpResult<ConversationMemberDto> = withContext(Dispatchers.IO) {
         val normalizedRole = newRole.uppercase()
+        if (normalizedRole == "OWNER") return@withContext transferOwner(requesterId, conversationId, targetUserId)
         if (normalizedRole != "ADMIN" && normalizedRole != "MEMBER") {
             return@withContext GroupOpResult.Err(400, "VALIDATION_ERROR", "Role must be ADMIN or MEMBER")
         }
         dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                conn.prepareStatement("SELECT id FROM conversations WHERE id=? FOR UPDATE").use { q -> q.setLong(1, conversationId); q.executeQuery().close() }
+
             val requesterRole = when (val ctx = checkGroupConversationAndRole(conn, conversationId, requesterId)) {
                 is GroupOpResult.Ok -> ctx.value
                 is GroupOpResult.Err -> return@withContext ctx
@@ -634,7 +737,7 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                 FROM updated up
                 LEFT JOIN users u ON u.id = up.user_id
             """.trimIndent()
-            conn.prepareStatement(sql).use { stmt ->
+            val outcome = conn.prepareStatement(sql).use { stmt ->
                 stmt.setString(1, normalizedRole)
                 stmt.setLong(2, conversationId)
                 stmt.setLong(3, targetUserId)
@@ -655,6 +758,10 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                     )
                 }
             }
+            conn.commit()
+            outcome
+            } finally { conn.rollback() }
+
         }
     }
 
@@ -666,6 +773,10 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
     ): GroupOpResult<Unit> = withContext(Dispatchers.IO) {
         val timestamp = Timestamp.from(Instant.parse(nowIso))
         dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                conn.prepareStatement("SELECT id FROM conversations WHERE id=? FOR UPDATE").use { q -> q.setLong(1, conversationId); q.executeQuery().close() }
+
             val requesterRole = when (val ctx = checkGroupConversationAndRole(conn, conversationId, requesterId)) {
                 is GroupOpResult.Ok -> ctx.value
                 is GroupOpResult.Err -> return@withContext ctx
@@ -696,7 +807,10 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                 stmt.setLong(4, targetUserId)
                 stmt.executeUpdate()
             }
+            conn.commit()
             GroupOpResult.Ok(Unit)
+            } finally { conn.rollback() }
+
         }
     }
 
@@ -919,6 +1033,7 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
         }
         val clientUuid = runCatching { UUID.fromString(clientMessageId) }.getOrNull()
             ?: return@withContext GroupOpResult.Err(400, "VALIDATION_ERROR", "clientMessageId must be a valid UUID")
+        if (clientUuid.version() == 3) return@withContext GroupOpResult.Err(400, "VALIDATION_ERROR", "UUID v3 identifiers are reserved for server events")
         val timestamp = Timestamp.from(Instant.parse(nowIso))
         dataSource.connection.use { conn ->
             if (!isActiveMember(conn, targetConversationId, userId)) {
@@ -946,9 +1061,35 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
             if (!isActiveMember(conn, srcConvId, userId)) {
                 return@withContext GroupOpResult.Err(403, "FORBIDDEN", "Not a member of source conversation")
             }
+            if (srcType == "SYSTEM") return@withContext GroupOpResult.Err(400, "VALIDATION_ERROR", "Cannot forward a system event")
             if (srcDeleted != null) {
                 return@withContext GroupOpResult.Err(400, "VALIDATION_ERROR", "Cannot forward a recalled message")
             }
+            if (srcMediaRef != null) {
+                val authorized = conn.prepareStatement("""
+                    SELECT 1 FROM media_objects o
+                    WHERE o.id = ? AND o.upload_state = 'READY' AND (
+                        o.owner_id = ? OR EXISTS (
+                            SELECT 1 FROM conversation_members cm
+                            WHERE cm.conversation_id = o.conversation_id AND cm.user_id = ? AND cm.status = 'ACTIVE'
+                        ) OR EXISTS (
+                            SELECT 1 FROM forwarded_media_grants g
+                            JOIN messages fm ON fm.id = g.message_id AND fm.media_ref = g.media_id
+                                AND fm.conversation_id = g.conversation_id AND fm.deleted_at IS NULL
+                            JOIN conversation_members cm ON cm.conversation_id = g.conversation_id
+                                AND cm.user_id = ? AND cm.status = 'ACTIVE'
+                            WHERE g.media_id = o.id
+                        )
+                    )
+                """.trimIndent()).use { q ->
+                    q.setLong(1, srcMediaRef!!)
+                    q.setLong(2, userId); q.setLong(3, userId); q.setLong(4, userId)
+                    q.executeQuery().use { it.next() }
+                }
+                if (!authorized) return@withContext GroupOpResult.Err(404, "NOT_FOUND", "Source media is unavailable")
+            }
+            conn.autoCommit = false
+            try {
             val insertSql = """
                 INSERT INTO messages (client_message_id, conversation_id, sender_id, type, content, media_ref, forwarded_from_id, metadata, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?)
@@ -976,7 +1117,12 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                 }
             }
             if (insertedDto != null) {
-                return@withContext GroupOpResult.Ok(hydrateMessages(conn, listOf(insertedDto)).first())
+                if (srcMediaRef != null) conn.prepareStatement("INSERT INTO forwarded_media_grants(message_id,media_id,conversation_id) VALUES(?,?,?)").use { q ->
+                    q.setLong(1, insertedDto.id); q.setLong(2, srcMediaRef!!); q.setLong(3, targetConversationId); q.executeUpdate()
+                }
+                val hydrated = hydrateMessages(conn, listOf(insertedDto)).first()
+                conn.commit()
+                return@withContext GroupOpResult.Ok(hydrated)
             }
             val existingSql = """
                 SELECT $MESSAGE_SELECT_COLUMNS
@@ -992,7 +1138,20 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                     rs.toMessageDto()
                 }
             }
-            GroupOpResult.Ok(hydrateMessages(conn, listOf(existingDto)).first())
+            if (existingDto.conversationId != targetConversationId || existingDto.forwardedFromId != sourceMessageId) {
+                conn.rollback()
+                return@withContext GroupOpResult.Err(409, "CONFLICT", "Duplicate clientMessageId")
+            }
+            val hydrated = hydrateMessages(conn, listOf(existingDto)).first()
+            conn.commit()
+            GroupOpResult.Ok(hydrated)
+            } catch (failure: Exception) {
+                conn.rollback()
+                throw failure
+            } finally {
+                if (!conn.autoCommit) conn.rollback()
+                conn.autoCommit = true
+            }
         }
     }
 
@@ -1584,7 +1743,21 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                 }
             }
         }
-        return messages.map { it.copy(deliveryStatus = statusByMessageId[it.id] ?: "ACCEPTED") }
+        val readBy = mutableMapOf<Long, MutableList<ReadReceiptDto>>()
+        conn.prepareStatement("""
+            SELECT mr.message_id,mr.recipient_id,mr.read_at,u.display_name,u.avatar_url
+            FROM message_receipts mr JOIN users u ON u.id=mr.recipient_id JOIN messages m ON m.id=mr.message_id
+            WHERE mr.message_id IN ($placeholders) AND mr.read_at IS NOT NULL AND mr.recipient_id<>m.sender_id
+              AND COALESCE((u.privacy_settings->>'readReceipts')::boolean,true)
+            ORDER BY mr.read_at,mr.recipient_id
+        """.trimIndent()).use { q ->
+            ids.forEachIndexed { index, id -> q.setLong(index + 1, id) }
+            q.executeQuery().use { rows -> while (rows.next()) {
+                readBy.getOrPut(rows.getLong("message_id")) { mutableListOf() }.add(ReadReceiptDto(
+                    rows.getLong("recipient_id"), rows.getTimestamp("read_at").toInstant().toString(), rows.getString("display_name"), rows.getString("avatar_url")))
+            } }
+        }
+        return messages.map { it.copy(deliveryStatus = statusByMessageId[it.id] ?: "ACCEPTED", readBy = readBy[it.id].orEmpty()) }
     }
 
     private companion object {
@@ -1606,6 +1779,19 @@ class InMemoryChatRepository : ChatRepository {
         val deliveredAt: String,
         val readAt: String? = null
     )
+
+    private val appearanceByConversation = ConcurrentHashMap<Long, ConversationAppearanceDto>()
+    override suspend fun getAppearance(userId: Long, conversationId: Long): ConversationAppearanceDto? {
+        if (userId !in membersByConversation[conversationId].orEmpty()) return null
+        return appearanceByConversation[conversationId] ?: ConversationAppearanceDto(conversationId)
+    }
+    override suspend fun updateAppearance(userId: Long, conversationId: Long, wallpaper: String): ConversationAppearanceDto? {
+        require(wallpaper in conversationWallpapers)
+        if (userId !in membersByConversation[conversationId].orEmpty()) return null
+        return appearanceByConversation.compute(conversationId) { _, previous ->
+            ConversationAppearanceDto(conversationId, wallpaper, (previous?.revision ?: 0) + 1)
+        }
+    }
 
     private val conversations = ConcurrentHashMap<Long, ConversationSummaryDto>()
     private val directPairIndex = ConcurrentHashMap<String, Long>()
@@ -1661,6 +1847,18 @@ class InMemoryChatRepository : ChatRepository {
             val sorted = memberIds.sorted()
             directPairIndex["${sorted[0]}:${sorted[1]}"] = conversationId
         }
+    }
+
+    override suspend fun renameGroup(requesterId: Long, conversationId: Long, name: String, nowIso: String): GroupOpResult<ConversationSummaryDto> {
+        val clean = name.trim()
+        if (clean.isBlank() || clean.length > 120) return GroupOpResult.Err(400, "VALIDATION_ERROR", "Group name must contain 1-120 characters")
+        val role = when (val check = checkGroupConversationAndRole(conversationId, requesterId)) {
+            is GroupOpResult.Err -> return check
+            is GroupOpResult.Ok -> check.value
+        }
+        if (role !in setOf("OWNER", "ADMIN")) return GroupOpResult.Err(403, "FORBIDDEN", "Only OWNER or ADMIN can rename a group")
+        val updated = conversations.computeIfPresent(conversationId) { _, old -> old.copy(name = clean, updatedAt = nowIso) } ?: return GroupOpResult.Err(404, "NOT_FOUND", "Group not found")
+        return GroupOpResult.Ok(updated)
     }
 
     override suspend fun listConversations(userId: Long, limit: Int): List<ConversationSummaryDto> {
@@ -1762,13 +1960,20 @@ class InMemoryChatRepository : ChatRepository {
         return members.firstOrNull { it != userId }
     }
 
-    override suspend fun saveMessage(
-        senderId: Long,
-        payload: MessageSendPayload,
-        nowIso: String
-    ): SaveMessageResult {
+    override suspend fun saveSystemMessage(senderId: Long, payload: MessageSendPayload, nowIso: String): SaveMessageResult {
+        require(payload.type == "SYSTEM" && payload.mediaRef == null && payload.replyToId == null)
+        return saveMessageInternal(senderId, payload, nowIso, false)
+    }
+
+    override suspend fun saveMessage(senderId: Long, payload: MessageSendPayload, nowIso: String): SaveMessageResult = saveMessageInternal(senderId, payload, nowIso, true)
+
+    private suspend fun saveMessageInternal(senderId: Long, payload: MessageSendPayload, nowIso: String, requireMembership: Boolean): SaveMessageResult {
+        if (payload.forwardedFromId != null) return SaveMessageResult(
+            ack = MessageAckPayload(payload.clientMessageId, payload.conversationId, 0L, "VALIDATION_ERROR", nowIso),
+            created = null, isMember = true, errorCode = "VALIDATION_ERROR", errorMessage = "Use the forward endpoint")
+
         val members = membersByConversation[payload.conversationId]
-        if (members != null && senderId !in members) {
+        if (requireMembership && members != null && senderId !in members) {
             return SaveMessageResult(
                 ack = MessageAckPayload(payload.clientMessageId, payload.conversationId, 0L, "FORBIDDEN", nowIso),
                 created = null,
@@ -1982,7 +2187,7 @@ class InMemoryChatRepository : ChatRepository {
         newRole: String
     ): GroupOpResult<ConversationMemberDto> {
         val normalizedRole = newRole.uppercase()
-        if (normalizedRole != "ADMIN" && normalizedRole != "MEMBER") {
+        if (normalizedRole !in setOf("OWNER", "ADMIN", "MEMBER")) {
             return GroupOpResult.Err(400, "VALIDATION_ERROR", "Role must be ADMIN or MEMBER")
         }
         val requesterRole = when (val ctx = checkGroupConversationAndRole(conversationId, requesterId)) {
@@ -2000,6 +2205,7 @@ class InMemoryChatRepository : ChatRepository {
         val existing = roles[targetUserId]
             ?: return GroupOpResult.Err(404, "NOT_FOUND", "Target member not found")
         val updated = existing.copy(role = normalizedRole)
+        if (normalizedRole == "OWNER") roles[requesterId] = requireNotNull(roles[requesterId]).copy(role = "ADMIN")
         roles[targetUserId] = updated
         return GroupOpResult.Ok(withUserProfile(updated))
     }
@@ -2158,6 +2364,9 @@ class InMemoryChatRepository : ChatRepository {
         if (clientMessageId.isBlank() || targetConversationId <= 0L) {
             return GroupOpResult.Err(400, "VALIDATION_ERROR", "clientMessageId and valid targetConversationId required")
         }
+        if (runCatching { UUID.fromString(clientMessageId).version() }.getOrNull() == 3) {
+            return GroupOpResult.Err(400, "VALIDATION_ERROR", "UUID v3 identifiers are reserved for server events")
+        }
         val targetMembers = membersByConversation[targetConversationId]
         if (targetMembers != null && userId !in targetMembers) {
             return GroupOpResult.Err(403, "FORBIDDEN", "Not a member of target conversation")
@@ -2168,6 +2377,7 @@ class InMemoryChatRepository : ChatRepository {
         if (sourceMembers != null && userId !in sourceMembers) {
             return GroupOpResult.Err(403, "FORBIDDEN", "Not a member of source conversation")
         }
+        if (source.type == "SYSTEM") return GroupOpResult.Err(400, "VALIDATION_ERROR", "Cannot forward a system event")
         if (source.deletedAt != null) {
             return GroupOpResult.Err(400, "VALIDATION_ERROR", "Cannot forward a recalled message")
         }
@@ -2424,6 +2634,9 @@ class InMemoryChatRepository : ChatRepository {
                 if (list.isEmpty()) null else emoji to list
             }.toMap()
         }
-        return message.copy(deliveryStatus = status, reactions = reactions)
+        val readBy = byRecipient.orEmpty().mapNotNull { (userId, receipt) ->
+            receipt.readAt?.takeIf { userId != message.senderId }?.let { ReadReceiptDto(userId, it, userProfiles[userId]?.first, userProfiles[userId]?.second) }
+        }.sortedBy { it.readAt }
+        return message.copy(deliveryStatus = status, reactions = reactions, readBy = readBy)
     }
 }

@@ -18,6 +18,16 @@ internal object ChatTimeFormatter {
         return zoned.format(timeFormatter())
     }
 
+    fun formatSearchTime(raw: String, nowInstant: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String {
+        val time = parseZonedDateTime(raw, zone) ?: return raw
+        val today = nowInstant.atZone(zone).toLocalDate()
+        return when {
+            time.toLocalDate() == today -> time.format(timeFormatter())
+            time.year == today.year -> "${time.format(shortDateFormatter())} ${time.format(timeFormatter())}"
+            else -> "${time.format(fullDateFormatter())} ${time.format(timeFormatter())}"
+        }
+    }
+
     fun formatConversationListTime(raw: String): String {
         val zoned = parseZonedDateTime(raw) ?: return raw
         val today = LocalDate.now(zoned.zone)
@@ -49,17 +59,24 @@ internal object ChatTimeFormatter {
         yesterdayLabel: String = "Yesterday",
         todayLabel: String? = null,
         nowInstant: Instant = Instant.now(),
-        zone: ZoneId = ZoneId.systemDefault()
+        zone: ZoneId = ZoneId.systemDefault(),
+        justNowLabel: String = "Just active",
+        minutesAgo: (Long) -> String = { "Active $it minutes ago" },
+        hoursAgo: (Long) -> String = { "Active $it hours ago" }
     ): String? {
         val raw = isoTimestamp?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val zoned = parseZonedDateTime(raw, zone) ?: return null
         val today = nowInstant.atZone(zone).toLocalDate()
         val date = zoned.toLocalDate()
         val timeText = zoned.format(timeFormatter())
+        val seconds = java.time.Duration.between(zoned.toInstant(), nowInstant).seconds.coerceAtLeast(0)
         return when {
+            seconds < 60 -> justNowLabel
+            seconds < 3_600 -> minutesAgo(seconds / 60)
+            seconds < 86_400 -> hoursAgo(seconds / 3_600)
             date == today -> if (!todayLabel.isNullOrBlank()) "$todayLabel $timeText" else timeText
             date == today.minusDays(1) -> "$yesterdayLabel $timeText"
-            else -> "${zoned.format(shortDateFormatter())} $timeText"
+            else -> "${zoned.format(if (date.year == today.year) shortDateFormatter() else fullDateFormatter())} $timeText"
         }
     }
 

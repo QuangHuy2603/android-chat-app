@@ -1,5 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.chat.ui
 
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import android.content.Intent
 import android.net.Uri
@@ -21,6 +22,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +36,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Forward
@@ -39,6 +44,7 @@ import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.automirrored.filled.CallMissed
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.ContentCopy
@@ -72,6 +78,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -137,6 +144,7 @@ fun ChatRoomScreen(
     onDraftChange: (String) -> Unit,
     onSendClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onNoticeShown: (Long) -> Unit = {},
     onAttachMediaClick: (() -> Unit)? = null,
     voiceState: VoiceUiState? = null,
     hasMicrophonePermission: Boolean = false,
@@ -169,6 +177,8 @@ fun ChatRoomScreen(
     onSearchQueryChange: (String) -> Unit = {},
     onClearSearch: () -> Unit = {},
     onLoadOlderHistory: () -> Unit = {},
+    onNavigateToMessage: (Long) -> Unit = {},
+    onLoadMoreSearch: () -> Unit = {},
     onOpenMediaClick: ((MessageUiModel) -> Unit)? = null,
     onOpenLocationClick: ((MessageUiModel) -> Unit)? = null,
     mediaPreviewLoader: (@Composable (Long, Modifier) -> Unit)? = null,
@@ -185,9 +195,21 @@ fun ChatRoomScreen(
     onSearchEntryConsumed:()->Unit={}
 ) {
     val context = LocalContext.current
+    val copiedMessageText = stringResource(R.string.stable_chat_copied)
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val pinnedText = stringResource(R.string.chat_notice_pinned)
+    val unpinnedText = stringResource(R.string.chat_notice_unpinned)
+    LaunchedEffect(uiState.noticeSequence) {
+        val text = when (uiState.notice) {
+            vn.edu.hcmute.androidchat.feature.chat.model.ChatRoomNotice.PINNED -> pinnedText
+            vn.edu.hcmute.androidchat.feature.chat.model.ChatRoomNotice.UNPINNED -> unpinnedText
+            else -> return@LaunchedEffect
+        }
+        onNoticeShown(uiState.noticeSequence)
+        snackbarHostState.showSnackbar(text)
+    }
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = uiState.firstVisibleMessageIndex,
@@ -209,6 +231,17 @@ fun ChatRoomScreen(
         }
     }
 
+    var lastAutoScrolledTarget by rememberSaveable(uiState.conversationId) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(uiState.navigationTargetMessageId, uiState.messages.size) {
+        val target = uiState.navigationTargetMessageId
+        if (target != null && target != lastAutoScrolledTarget) {
+            val index = uiState.messages.indexOfFirst { it.serverId == target }
+            if (index >= 0) {
+                listState.animateScrollToItem(index + if (uiState.hasMoreHistory) 1 else 0)
+                lastAutoScrolledTarget = target
+            }
+        }
+    }
     val scrollToServerMessage: (Long) -> Unit = { targetId ->
         val idx = uiState.messages.indexOfFirst { it.serverId == targetId }
         if (idx >= 0) {
@@ -216,13 +249,14 @@ fun ChatRoomScreen(
             coroutineScope.launch {
                 listState.animateScrollToItem(idx + offsetForHeader)
             }
+        } else {
+            onNavigateToMessage(targetId)
         }
     }
 
     Scaffold(
-        modifier = modifier
-            .fillMaxSize()
-            .imePadding(),
+        modifier = modifier.fillMaxSize(),
+        contentWindowInsets = WindowInsets(0.dp),
         containerColor = roomBackgroundColor,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
@@ -235,13 +269,17 @@ fun ChatRoomScreen(
                     onBack=onBackClick,
                     onVoice=onVoiceCallClick,
                     onVideo=onVideoCallClick,
-                    onInfo=infoAction
+                    onInfo=infoAction,
+                    subtitle=roomSubtitleInfo(uiState).first
                 )
 
                 if (showSearchBar) {
                     InRoomSearchBar(
                         query = uiState.searchQuery,
                         results = uiState.searchResults,
+                        hasMore = uiState.hasMoreSearch,
+                        isLoading = uiState.isSearching,
+                        onLoadMore = onLoadMoreSearch,
                         onQueryChange = onSearchQueryChange,
                         onResultClick = { matched ->
                             matched.serverId?.let(scrollToServerMessage)
@@ -265,13 +303,14 @@ fun ChatRoomScreen(
         },
         bottomBar = {
             Surface(
+                modifier = Modifier.navigationBarsPadding().imePadding(),
                 color = ChatStitchTokens.CardWhite,
                 tonalElevation = 2.dp
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (uiState.typingUserNames.isNotEmpty()) {
                         Text(
-                            text = "${uiState.typingUserNames.joinToString(", ")} đang nhập...",
+                            text = stringResource(R.string.stable_chat_typing, uiState.typingUserNames.joinToString(", ")),
                             color = ChatStitchTokens.BrandBlue,
                             fontSize = 12.sp,
                             fontStyle = FontStyle.Italic,
@@ -292,14 +331,14 @@ fun ChatRoomScreen(
                     val replyingMsg = uiState.replyingToMessage
                     if (editingMsg != null) {
                         ComposerContextBanner(
-                            title = "Đang chỉnh sửa tin nhắn",
+                            title = stringResource(R.string.stable_chat_editing),
                             preview = editingMsg.content,
                             onCancel = onCancelEdit
                         )
                     } else if (replyingMsg != null) {
                         ComposerContextBanner(
-                            title = "Đang trả lời",
-                            preview = if (replyingMsg.isRecalled) "Tin nhắn đã được thu hồi" else ChatMessageFormatter.sanitizePreview(replyingMsg.content),
+                            title = stringResource(R.string.stable_chat_replying),
+                            preview = if (replyingMsg.isRecalled) stringResource(R.string.stable_chat_recalled) else ChatMessageFormatter.preview(replyingMsg.type, replyingMsg.content, replyingMsg.metadataJson),
                             onCancel = onCancelReply
                         )
                     }
@@ -323,7 +362,7 @@ fun ChatRoomScreen(
                             IconButton(onClick = { showAttachmentSheet = true }) {
                                 Icon(
                                     imageVector = Icons.Filled.Add,
-                                    contentDescription = "Đính kèm",
+                                    contentDescription = stringResource(R.string.stable_chat_attach),
                                     tint = ChatStitchTokens.BrandBlue
                                 )
                             }
@@ -371,7 +410,7 @@ fun ChatRoomScreen(
                                 )
                             ) {
                                 Text(
-                                    if (editingMsg != null) "Lưu" else stringResource(R.string.chat_send)
+                                    if (editingMsg != null) stringResource(R.string.stable_chat_save) else stringResource(R.string.chat_send)
                                 )
                             }
                         }
@@ -384,6 +423,7 @@ fun ChatRoomScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
         ) {
             if (uiState.messages.isEmpty() && !uiState.isLoading) {
                 Box(
@@ -420,7 +460,7 @@ fun ChatRoomScreen(
                                     )
                                 } else {
                                     TextButton(onClick = onLoadOlderHistory) {
-                                        Text("Tải tin nhắn cũ hơn")
+                                        Text(stringResource(R.string.stable_chat_older))
                                     }
                                 }
                             }
@@ -453,6 +493,8 @@ fun ChatRoomScreen(
                         }
                         MessageBubble(
                             message = message,
+                            isGroup = uiState.isGroup,
+                            readerNames = uiState.memberNamesByUserId,
                             senderDisplayName = senderDisplayName,
                             replyTargetMessage = replyTarget,
                             onReplyQuoteClick = {
@@ -462,11 +504,12 @@ fun ChatRoomScreen(
                                 message.serverId?.let { id -> onToggleReaction(id, emoji) }
                             },
                             onLongPressOrClick = {
-                                if (!message.isRecalled) {
+                                if (!message.isRecalled && message.type != MessageType.SYSTEM) {
                                     selectedActionMessage = message
                                 }
                             },
                             onRetryClick = { onRetryMessage(message.localId) },
+                            onCallAgain = { video -> if (video) onVideoCallClick() else onVoiceCallClick() },
                             onCancelFailedClick = { onCancelFailedMessage(message.localId) },
                             isPlayingVoice = playingVoiceMessageId == message.localId,
                             playingVoicePositionMs = if (playingVoiceMessageId == message.localId) {
@@ -533,7 +576,7 @@ fun ChatRoomScreen(
                 selectedActionMessage = null
                 clipboardManager.setText(AnnotatedString(target.content))
                 coroutineScope.launch {
-                    snackbarHostState.showSnackbar("Đã sao chép tin nhắn")
+                    snackbarHostState.showSnackbar(copiedMessageText)
                 }
             },
             onForward = {
@@ -612,6 +655,9 @@ fun ChatRoomScreen(
 private fun InRoomSearchBar(
     query: String,
     results: List<MessageUiModel>,
+    hasMore: Boolean,
+    isLoading: Boolean,
+    onLoadMore: () -> Unit,
     onQueryChange: (String) -> Unit,
     onResultClick: (MessageUiModel) -> Unit,
     onCloseClick: () -> Unit
@@ -632,7 +678,7 @@ private fun InRoomSearchBar(
                 OutlinedTextField(
                     value = query,
                     onValueChange = onQueryChange,
-                    placeholder = { Text("Tìm trong cuộc trò chuyện…") },
+                    placeholder = { Text(stringResource(R.string.stable_chat_search_hint)) },
                     singleLine = true,
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.weight(1f).testTag("in_room_search")
@@ -640,7 +686,7 @@ private fun InRoomSearchBar(
                 IconButton(onClick = onCloseClick) {
                     Icon(
                         imageVector = Icons.Filled.Close,
-                        contentDescription = "Đóng tìm kiếm",
+                        contentDescription = stringResource(R.string.stable_chat_close_search),
                         tint = ChatStitchTokens.TextSecondary
                     )
                 }
@@ -648,7 +694,7 @@ private fun InRoomSearchBar(
             if (results.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "${results.size} kết quả",
+                    text = stringResource(R.string.stable_chat_search_count, results.size),
                     color = ChatStitchTokens.BrandBlue,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold
@@ -668,7 +714,7 @@ private fun InRoomSearchBar(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = item.content,
+                                text = ChatMessageFormatter.preview(item.type, item.content, item.metadataJson),
                                 color = ChatStitchTokens.TextPrimary,
                                 fontSize = 13.sp,
                                 maxLines = 1,
@@ -677,12 +723,17 @@ private fun InRoomSearchBar(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = ChatTimeFormatter.formatTimeOnly(item.createdAt),
+                                text = ChatTimeFormatter.formatSearchTime(item.createdAt),
                                 color = ChatStitchTokens.TextMuted,
                                 fontSize = 11.sp
                             )
                         }
                         HorizontalDivider(color = ChatStitchTokens.SoftBlueContainer, thickness = 0.5.dp)
+                    }
+                    if (hasMore) item {
+                        TextButton(onClick = onLoadMore, enabled = !isLoading) {
+                            Text(stringResource(if (isLoading) R.string.stable_chat_loading else R.string.stable_chat_more_results))
+                        }
                     }
                 }
             }
@@ -701,7 +752,7 @@ private fun PinnedMessagesBanner(
     val topPinnedId = pinnedIds.first()
     val previewText = messages.firstOrNull { it.serverId == topPinnedId }?.content?.let(ChatMessageFormatter::sanitizePreview)
         ?.takeIf { it.isNotBlank() }
-        ?: "Tin nhắn #$topPinnedId"
+        ?: stringResource(R.string.stable_chat_message_number, topPinnedId)
 
     Surface(
         color = ChatStitchTokens.SoftBlueContainer,
@@ -724,7 +775,7 @@ private fun PinnedMessagesBanner(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (pinnedIds.size == 1) "Tin nhắn đã ghim" else "${pinnedIds.size} tin nhắn đã ghim",
+                        text = if (pinnedIds.size == 1) stringResource(R.string.stable_chat_pinned) else stringResource(R.string.stable_chat_pinned_count, pinnedIds.size),
                         color = ChatStitchTokens.BrandBlue,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
@@ -744,7 +795,7 @@ private fun PinnedMessagesBanner(
                     ) {
                         Icon(
                             imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                            contentDescription = if (expanded) "Thu gọn" else "Mở rộng",
+                            contentDescription = if (expanded) stringResource(R.string.stable_chat_collapse) else stringResource(R.string.stable_chat_expand),
                             tint = ChatStitchTokens.BrandBlue,
                             modifier = Modifier.size(18.dp)
                         )
@@ -756,7 +807,7 @@ private fun PinnedMessagesBanner(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Close,
-                        contentDescription = "Bỏ ghim",
+                        contentDescription = stringResource(R.string.stable_chat_unpin),
                         tint = ChatStitchTokens.TextSecondary,
                         modifier = Modifier.size(16.dp)
                     )
@@ -767,7 +818,7 @@ private fun PinnedMessagesBanner(
                 pinnedIds.drop(1).forEach { id ->
                     val text = messages.firstOrNull { it.serverId == id }?.content
                         ?.takeIf { it.isNotBlank() }
-                        ?: "Tin nhắn #$id"
+                        ?: stringResource(R.string.stable_chat_message_number, id)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -789,7 +840,7 @@ private fun PinnedMessagesBanner(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
-                                contentDescription = "Bỏ ghim",
+                                contentDescription = stringResource(R.string.stable_chat_unpin),
                                 tint = ChatStitchTokens.TextSecondary,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -845,7 +896,7 @@ private fun ComposerContextBanner(
             ) {
                 Icon(
                     imageVector = Icons.Filled.Close,
-                    contentDescription = "Hủy",
+                    contentDescription = stringResource(R.string.stable_chat_cancel),
                     tint = ChatStitchTokens.TextSecondary,
                     modifier = Modifier.size(16.dp)
                 )
@@ -882,12 +933,15 @@ private fun DateSeparator(label: String) {
 private fun MessageBubble(
     message: MessageUiModel,
     senderDisplayName: String? = null,
+    isGroup: Boolean = false,
+    readerNames: Map<Long, String> = emptyMap(),
     replyTargetMessage: MessageUiModel? = null,
     onReplyQuoteClick: () -> Unit = {},
     onReactionPillClick: (String) -> Unit = {},
     onLongPressOrClick: () -> Unit = {},
     onRetryClick: () -> Unit = {},
     onCancelFailedClick: () -> Unit = {},
+    onCallAgain: (Boolean) -> Unit = {},
     isPlayingVoice: Boolean = false,
     playingVoicePositionMs: Long = 0L,
     playingVoiceDurationMs: Long = 0L,
@@ -896,6 +950,35 @@ private fun MessageBubble(
     onOpenLocationClick: (() -> Unit)? = null,
     mediaPreviewLoader: (@Composable (Long, Modifier) -> Unit)? = null
 ) {
+    val systemMeta = runCatching { JSONObject(message.metadataJson.orEmpty()) }.getOrNull()
+    if (message.type == MessageType.SYSTEM && systemMeta?.optString("event") != "call.ended") {
+        Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Text(ChatMessageFormatter.preview(message.type, message.content, message.metadataJson),
+                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+        return
+    }
+    var showReadDetails by remember(message.localId) { mutableStateOf(false) }
+    fun readerName(reader: vn.edu.hcmute.androidchat.feature.chat.model.MessageReadReceipt): String =
+        reader.displayName?.takeIf { it.isNotBlank() } ?: readerNames[reader.userId].orEmpty()
+    if (showReadDetails) AlertDialog(
+        onDismissRequest = { showReadDetails = false },
+        title = { Text(stringResource(R.string.group_read_details)) },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                items(message.readBy, key = { it.userId }) { reader ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        Text(readerName(reader).ifBlank { stringResource(R.string.group_member) })
+                        Text(ChatTimeFormatter.formatSearchTime(reader.readAt), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showReadDetails = false }) { Text(stringResource(R.string.stable_chat_close)) } }
+    )
     val isMine = message.isFromCurrentUser
     val isSticker = !message.isRecalled && message.type == MessageType.STICKER
 
@@ -927,12 +1010,22 @@ private fun MessageBubble(
             )
         }
 
+        androidx.compose.foundation.layout.BoxWithConstraints {
+        val bubbleMaxWidth = minOf(288.dp, (maxWidth - 48.dp).coerceAtLeast(0.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (isMine && !message.isRecalled && message.type != MessageType.SYSTEM) {
+                IconButton(onClick = onLongPressOrClick) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.media_message_actions),
+                        tint = ChatStitchTokens.TextMuted,
+                        modifier = Modifier.size(28.dp).background(ChatStitchTokens.SoftBlueContainer, CircleShape).padding(4.dp))
+                }
+            }
         Surface(
             color = bubbleColor,
             shape = bubbleShape,
             tonalElevation = if (isMine || isSticker || message.isRecalled) 0.dp else 1.dp,
             modifier = Modifier
-                .widthIn(max = 288.dp)
+                .widthIn(max = bubbleMaxWidth)
                 .clip(bubbleShape)
                 .combinedClickable(
                     onClick = {
@@ -956,7 +1049,7 @@ private fun MessageBubble(
             if (message.isRecalled) {
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Text(
-                        text = "Tin nhắn đã được thu hồi",
+                        text = stringResource(R.string.stable_chat_recalled),
                         color = ChatStitchTokens.TextMuted,
                         fontSize = 14.sp,
                         fontStyle = FontStyle.Italic
@@ -989,7 +1082,7 @@ private fun MessageBubble(
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
-                                text = "Đã chuyển tiếp",
+                                text = stringResource(R.string.stable_chat_forwarded),
                                 color = if (isMine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else ChatStitchTokens.TextMuted,
                                 fontSize = 11.sp,
                                 fontStyle = FontStyle.Italic
@@ -999,9 +1092,9 @@ private fun MessageBubble(
 
                     if (message.replyToId != null && !isSticker) {
                         val quotedPreview = when {
-                            replyTargetMessage == null -> "Tin nhắn gốc #${message.replyToId}"
-                            replyTargetMessage.isRecalled -> "Tin nhắn đã được thu hồi"
-                            else -> ChatMessageFormatter.sanitizePreview(replyTargetMessage.content)
+                            replyTargetMessage == null -> stringResource(R.string.stable_chat_original_message, message.replyToId ?: 0L)
+                            replyTargetMessage.isRecalled -> stringResource(R.string.stable_chat_recalled)
+                            else -> ChatMessageFormatter.preview(replyTargetMessage.type, replyTargetMessage.content, replyTargetMessage.metadataJson)
                         }
                         Surface(
                             color = if (isMine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f) else ChatStitchTokens.SoftBlueContainer,
@@ -1045,6 +1138,7 @@ private fun MessageBubble(
                         onPlayVoiceClick = onPlayVoiceClick,
                         onOpenMediaClick = onOpenMediaClick,
                         onOpenLocationClick = onOpenLocationClick,
+                        onCallAgain = onCallAgain,
                         mediaPreviewLoader = mediaPreviewLoader
                     )
 
@@ -1065,7 +1159,7 @@ private fun MessageBubble(
                         )
                         if (message.isEdited) {
                             Text(
-                                text = "Đã chỉnh sửa",
+                                text = stringResource(R.string.stable_chat_edited),
                                 color = timeColor,
                                 fontSize = 10.sp,
                                 fontStyle = FontStyle.Italic
@@ -1084,6 +1178,22 @@ private fun MessageBubble(
                         }
                     }
                 }
+            }
+        }
+            if (!isMine && !message.isRecalled && message.type != MessageType.SYSTEM) {
+                IconButton(onClick = onLongPressOrClick) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.media_message_actions),
+                        tint = ChatStitchTokens.TextMuted,
+                        modifier = Modifier.size(28.dp).background(ChatStitchTokens.SoftBlueContainer, CircleShape).padding(4.dp))
+                }
+            }
+        }
+        }
+
+        if (isGroup && message.isFromCurrentUser && message.readBy.isNotEmpty()) {
+            val names = message.readBy.take(2).map { readerName(it).ifBlank { stringResource(R.string.group_member) } }.joinToString(", ")
+            TextButton(onClick = { showReadDetails = true }) {
+                Text(stringResource(R.string.group_seen_by, names) + if (message.readBy.size > 2) " +${message.readBy.size - 2}" else "", style = MaterialTheme.typography.labelSmall)
             }
         }
 
@@ -1135,13 +1245,13 @@ private fun MessageBubble(
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Thử lại", fontSize = 12.sp)
+                    Text(stringResource(R.string.stable_chat_retry), fontSize = 12.sp)
                 }
                 TextButton(
                     onClick = onCancelFailedClick,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 ) {
-                    Text("Hủy", color = ChatStitchTokens.AlertRed, fontSize = 12.sp)
+                    Text(stringResource(R.string.stable_chat_cancel), color = ChatStitchTokens.AlertRed, fontSize = 12.sp)
                 }
             }
         }
@@ -1158,6 +1268,7 @@ private fun MessageTypeBody(
     onPlayVoiceClick: (() -> Unit)?,
     onOpenMediaClick: (() -> Unit)?,
     onOpenLocationClick: (() -> Unit)?,
+    onCallAgain: (Boolean) -> Unit,
     mediaPreviewLoader: (@Composable (Long, Modifier) -> Unit)?
 ) {
     val contentColor = if (isMine) MaterialTheme.colorScheme.onPrimary else ChatStitchTokens.TextPrimary
@@ -1244,7 +1355,6 @@ private fun MessageTypeBody(
         }
 
         MessageType.IMAGE -> {
-            val fileName = meta?.optString("fileName")?.takeIf { it.isNotBlank() } ?: message.content
             val mediaRef = message.mediaRef
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (mediaPreviewLoader != null && mediaRef != null) {
@@ -1260,30 +1370,24 @@ private fun MessageTypeBody(
                 } else {
                     AttachmentCard(
                         icon = Icons.Filled.Image,
-                        title = fileName.ifBlank { "Hình ảnh" },
-                        subtitle = formatByteSize(meta?.optLong("byteSize", -1L)) ?: "Nhấn để xem ảnh",
+                        title = stringResource(R.string.stable_chat_image),
+                        subtitle = formatByteSize(meta?.optLong("byteSize", -1L)) ?: stringResource(R.string.stable_chat_view_image),
                         isMine = isMine,
                         onClick = onOpenMediaClick
                     )
                 }
-                if (fileName.isNotBlank() && mediaPreviewLoader != null && mediaRef != null) {
-                    Text(
-                        text = fileName,
-                        color = contentColor,
-                        fontSize = 13.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+
             }
         }
 
         MessageType.VIDEO -> {
-            val fileName = meta?.optString("fileName")?.takeIf { it.isNotBlank() } ?: message.content
             AttachmentCard(
                 icon = Icons.Filled.PlayCircle,
-                title = fileName.ifBlank { "Video" },
-                subtitle = formatByteSize(meta?.optLong("byteSize", -1L)) ?: "Nhấn để phát video",
+                title = stringResource(R.string.media_video_label),
+                subtitle = listOfNotNull(
+                    meta?.optLong("durationMs", 0L)?.takeIf { it > 0 }?.let(ChatMessageFormatter::formatDurationShort),
+                    formatByteSize(meta?.optLong("byteSize", -1L))
+                ).joinToString(" · ").ifBlank { stringResource(R.string.stable_chat_play_video) },
                 isMine = isMine,
                 onClick = onOpenMediaClick
             )
@@ -1293,8 +1397,8 @@ private fun MessageTypeBody(
             val fileName = meta?.optString("fileName")?.takeIf { it.isNotBlank() } ?: message.content
             AttachmentCard(
                 icon = Icons.Filled.AudioFile,
-                title = fileName.ifBlank { "Âm thanh" },
-                subtitle = formatByteSize(meta?.optLong("byteSize", -1L)) ?: "Nhấn để nghe",
+                title = fileName.ifBlank { stringResource(R.string.stable_chat_audio) },
+                subtitle = formatByteSize(meta?.optLong("byteSize", -1L)) ?: stringResource(R.string.stable_chat_play_audio),
                 isMine = isMine,
                 onClick = onOpenMediaClick
             )
@@ -1304,8 +1408,11 @@ private fun MessageTypeBody(
             val fileName = meta?.optString("fileName")?.takeIf { it.isNotBlank() } ?: message.content
             AttachmentCard(
                 icon = Icons.Filled.InsertDriveFile,
-                title = fileName.ifBlank { "Tệp đính kèm" },
-                subtitle = formatByteSize(meta?.optLong("byteSize", -1L)) ?: "Nhấn để tải tệp",
+                title = fileName.ifBlank { stringResource(R.string.stable_chat_file) },
+                subtitle = listOfNotNull(
+                    fileName.substringAfterLast('.', "").takeIf { it.isNotBlank() }?.uppercase(Locale.getDefault()),
+                    formatByteSize(meta?.optLong("byteSize", -1L))
+                ).joinToString(" · ").ifBlank { stringResource(R.string.stable_chat_download_file) },
                 isMine = isMine,
                 onClick = onOpenMediaClick
             )
@@ -1321,7 +1428,7 @@ private fun MessageTypeBody(
 
         MessageType.LOCATION -> {
             val parsed = parseLocationFromMessage(message)
-            val title = parsed?.third?.takeIf { it.isNotBlank() } ?: "Vị trí đã chia sẻ"
+            val title = parsed?.third?.takeIf { it.isNotBlank() } ?: stringResource(R.string.stable_chat_location)
             val coordsText = if (parsed != null) {
                 String.format(Locale.US, "%.5f, %.5f", parsed.first, parsed.second)
             } else {
@@ -1330,19 +1437,55 @@ private fun MessageTypeBody(
             AttachmentCard(
                 icon = Icons.Filled.LocationOn,
                 title = title,
-                subtitle = "$coordsText · Nhấn để mở bản đồ",
+                subtitle = stringResource(R.string.stable_chat_open_map, coordsText),
                 isMine = isMine,
                 onClick = onOpenLocationClick
             )
         }
 
-        MessageType.TEXT,
+        MessageType.TEXT -> Text(text = message.content, color = contentColor, fontSize = 15.sp)
         MessageType.SYSTEM -> {
-            Text(
-                text = message.content,
-                color = contentColor,
-                fontSize = 15.sp
-            )
+            if (meta?.optString("event") == "call.ended") {
+                CallEventCard(message, meta, contentColor, secondaryColor, onCallAgain)
+            } else Text(text = message.content, color = contentColor, fontSize = 15.sp)
+        }
+    }
+}
+
+@Composable
+private fun CallEventCard(message: MessageUiModel, meta: JSONObject, contentColor: Color, secondaryColor: Color,
+    onCallAgain: (Boolean) -> Unit) {
+    val video = meta.optString("media") == "video"
+    val outcome = meta.optString("outcome")
+    val unsuccessful = outcome != "COMPLETED"
+    val statusColor = if (unsuccessful) MaterialTheme.colorScheme.error else contentColor
+    val title = if (meta.optString("mode") == "GROUP") stringResource(R.string.group_call_ended) else stringResource(when (outcome) {
+        "COMPLETED" -> if (video) R.string.call_video else R.string.call_audio
+        "MISSED" -> if (video) R.string.call_missed_video else R.string.call_missed_audio
+        "DECLINED" -> R.string.call_declined
+        "CANCELED" -> R.string.call_canceled
+        else -> R.string.call_failed
+    })
+    val seconds = meta.optLong("durationSeconds", 0).coerceAtLeast(0)
+    val detail = if (unsuccessful) ChatTimeFormatter.formatTimeOnly(meta.optString("startedAt", message.createdAt))
+        else if (seconds >= 60) stringResource(R.string.call_duration_minutes, seconds / 60, seconds % 60)
+        else stringResource(R.string.call_duration_seconds, seconds)
+    Column(modifier = Modifier.widthIn(min = 200.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(shape = CircleShape, color = statusColor.copy(alpha = 0.14f)) {
+                Icon(if (unsuccessful) Icons.AutoMirrored.Filled.CallMissed else if (video) Icons.Filled.Videocam else Icons.Filled.Call,
+                    contentDescription = null, tint = statusColor,
+                    modifier = Modifier.padding(10.dp).size(22.dp))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, color = statusColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(detail, color = secondaryColor, fontSize = 12.sp)
+            }
+        }
+        Surface(shape = RoundedCornerShape(10.dp), color = contentColor.copy(alpha = 0.12f),
+            modifier = Modifier.fillMaxWidth().clickable { onCallAgain(video) }) {
+            Text(stringResource(R.string.call_again), color = contentColor, fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(vertical = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }
@@ -1410,7 +1553,22 @@ private fun MessageActionBottomSheet(
     onDelete: () -> Unit
 ) {
     val hasServerId = message.serverId != null
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val sheetState = rememberModalBottomSheetState()
+    val scope = rememberCoroutineScope()
+    var dismissing by remember { mutableStateOf(false) }
+    fun dismissThen(action: () -> Unit) {
+        if (dismissing) return
+        dismissing = true
+        scope.launch {
+            try {
+                sheetState.hide()
+                if (!sheetState.isVisible) action()
+            } finally {
+                dismissing = false
+            }
+        }
+    }
+    ModalBottomSheet(sheetState = sheetState, onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1432,7 +1590,7 @@ private fun MessageActionBottomSheet(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(CircleShape)
-                                .clickable { onQuickReaction(emoji) }
+                                .clickable { dismissThen { onQuickReaction(emoji) } }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(text = emoji, fontSize = 22.sp)
@@ -1447,36 +1605,36 @@ private fun MessageActionBottomSheet(
             }
 
             if (hasServerId) {
-                ActionSheetRow(icon = Icons.AutoMirrored.Filled.Reply, label = "Trả lời", onClick = onReply)
+                ActionSheetRow(icon = Icons.AutoMirrored.Filled.Reply, label = stringResource(R.string.stable_chat_reply), onClick = { dismissThen(onReply) })
             }
             if (hasServerId && message.isFromCurrentUser && message.type == MessageType.TEXT) {
-                ActionSheetRow(icon = Icons.Filled.Edit, label = "Chỉnh sửa", onClick = onEdit)
+                ActionSheetRow(icon = Icons.Filled.Edit, label = stringResource(R.string.stable_chat_edit), onClick = { dismissThen(onEdit) })
             }
             if (message.content.isNotBlank()) {
-                ActionSheetRow(icon = Icons.Filled.ContentCopy, label = "Sao chép", onClick = onCopy)
+                ActionSheetRow(icon = Icons.Filled.ContentCopy, label = stringResource(R.string.stable_chat_copy), onClick = { dismissThen(onCopy) })
             }
             if (hasServerId) {
-                ActionSheetRow(icon = Icons.AutoMirrored.Filled.Forward, label = "Chuyển tiếp", onClick = onForward)
+                ActionSheetRow(icon = Icons.AutoMirrored.Filled.Forward, label = stringResource(R.string.stable_chat_forward), onClick = { dismissThen(onForward) })
                 ActionSheetRow(
                     icon = Icons.Filled.PushPin,
-                    label = if (isPinned) "Bỏ ghim" else "Ghim tin nhắn",
-                    onClick = { onTogglePin(isPinned) }
+                    label = if (isPinned) stringResource(R.string.stable_chat_unpin) else stringResource(R.string.stable_chat_pin),
+                    onClick = { dismissThen { onTogglePin(isPinned) } }
                 )
             }
             if (hasServerId && message.isFromCurrentUser) {
                 ActionSheetRow(
                     icon = Icons.Filled.Undo,
-                    label = "Thu hồi",
+                    label = stringResource(R.string.stable_chat_recall),
                     tint = ChatStitchTokens.AlertRed,
-                    onClick = onRecall
+                    onClick = { dismissThen(onRecall) }
                 )
             }
             if (hasServerId || message.deliveryStatus == MessageDeliveryStatus.FAILED) {
                 ActionSheetRow(
                     icon = Icons.Filled.Delete,
-                    label = "Xóa",
+                    label = stringResource(R.string.stable_chat_remove),
                     tint = ChatStitchTokens.AlertRed,
-                    onClick = onDelete
+                    onClick = { dismissThen(onDelete) }
                 )
             }
         }
@@ -1520,7 +1678,7 @@ private fun ForwardConversationPickerSheet(
                 .padding(bottom = 24.dp)
         ) {
             Text(
-                text = "Chuyển tiếp đến",
+                text = stringResource(R.string.stable_chat_forward_to),
                 color = ChatStitchTokens.TextPrimary,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 18.sp
@@ -1528,7 +1686,7 @@ private fun ForwardConversationPickerSheet(
             Spacer(modifier = Modifier.height(10.dp))
             if (candidates.isEmpty()) {
                 Text(
-                    text = "Không có cuộc trò chuyện nào khác.",
+                    text = stringResource(R.string.stable_chat_no_other_chats),
                     color = ChatStitchTokens.TextMuted,
                     fontSize = 14.sp,
                     modifier = Modifier.padding(vertical = 16.dp)
@@ -1600,7 +1758,7 @@ private fun AttachmentOptionsSheet(
                 .padding(bottom = 24.dp)
         ) {
             Text(
-                text = "Đính kèm & Tiện ích",
+                text = stringResource(R.string.stable_chat_attachments),
                 color = ChatStitchTokens.TextPrimary,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 18.sp,
@@ -1609,15 +1767,15 @@ private fun AttachmentOptionsSheet(
             if (hasMediaPicker) {
                 ActionSheetRow(
                     icon = Icons.Filled.PermMedia,
-                    label = "Ảnh / Video / Tệp",
+                    label = stringResource(R.string.media_attachment_entry),
                     tint = ChatStitchTokens.BrandBlue,
                     onClick = onPickMedia
                 )
             }
-            if (hasBatchMediaPicker) {
+            if (hasBatchMediaPicker && !hasMediaPicker) {
                 ActionSheetRow(
                     icon = Icons.Filled.Collections,
-                    label = "Gửi nhiều ảnh",
+                    label = stringResource(R.string.stable_chat_multi_image),
                     tint = ChatStitchTokens.BrandBlue,
                     onClick = onPickBatchMedia
                 )
@@ -1625,7 +1783,7 @@ private fun AttachmentOptionsSheet(
             if (hasLocationPicker) {
                 ActionSheetRow(
                     icon = Icons.Filled.LocationOn,
-                    label = "Chia sẻ vị trí",
+                    label = stringResource(R.string.stable_chat_share_location),
                     tint = ChatStitchTokens.BrandBlue,
                     onClick = onPickLocation
                 )
@@ -1633,14 +1791,14 @@ private fun AttachmentOptionsSheet(
             if (hasVoiceRecorder) {
                 ActionSheetRow(
                     icon = Icons.Filled.Mic,
-                    label = "Ghi âm thoại",
+                    label = stringResource(R.string.stable_chat_record_voice),
                     tint = ChatStitchTokens.BrandBlue,
                     onClick = onStartVoice
                 )
             }
             ActionSheetRow(
                 icon = Icons.Filled.Wallpaper,
-                label = "Hình nền chat",
+                label = stringResource(R.string.stable_chat_wallpaper),
                 tint = ChatStitchTokens.BrandBlue,
                 onClick = onPickWallpaper
             )
@@ -1699,15 +1857,7 @@ private fun roomSubtitleInfo(uiState: ChatRoomUiState): Pair<String, Color> {
     if (uiState.isPeerOnline) {
         return stringResource(R.string.chat_presence_online) to ChatStitchTokens.OnlineGreen
     }
-    val formattedLastSeen = ChatTimeFormatter.formatLastSeen(
-        isoTimestamp = uiState.peerLastSeenAt,
-        yesterdayLabel = stringResource(R.string.chat_date_yesterday)
-    )
-    return if (formattedLastSeen != null) {
-        stringResource(R.string.chat_presence_last_seen, formattedLastSeen) to ChatStitchTokens.TextMuted
-    } else {
-        stringResource(R.string.chat_presence_offline) to ChatStitchTokens.TextMuted
-    }
+    return presenceStatusText(false, uiState.peerLastSeenAt, rememberPresenceTime()) to ChatStitchTokens.TextMuted
 }
 
 @Composable
