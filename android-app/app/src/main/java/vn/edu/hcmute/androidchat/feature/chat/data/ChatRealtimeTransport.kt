@@ -7,6 +7,15 @@ import vn.edu.hcmute.androidchat.feature.chat.model.MessageType
 import vn.edu.hcmute.androidchat.feature.chat.model.WsConnectionState
 
 sealed interface ChatServerEvent {
+    data class AppearanceChanged(val appearance: vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance) : ChatServerEvent
+
+    data class FriendRequestChanged(
+        val requestId: String,
+        val actorUserId: Long,
+        val status: String,
+        val eventId: String
+    ) : ChatServerEvent
+
     data class MessageAck(
         val clientMessageId: String,
         val conversationId: Long,
@@ -26,7 +35,9 @@ sealed interface ChatServerEvent {
         val replyToId: Long? = null,
         val mediaRef: Long? = null,
         val forwardedFromId: Long? = null,
-        val metadataJson: String? = null
+        val metadataJson: String? = null,
+        val senderName: String? = null,
+        val conversationTitle: String? = null
     ) : ChatServerEvent
 
     data class Typing(
@@ -84,8 +95,11 @@ sealed interface ChatServerEvent {
         val signalType: String,
         val fromUserId: Long,
         val targetUserId: Long?,
-        val sdpOrCandidate: String?
+        val sdpOrCandidate: String?,
+        val negotiationId: String? = null
     ) : ChatServerEvent
+
+    data class CallSessionChanged(val eventType: String, val snapshotJson: String) : ChatServerEvent
 
     data class MessagePinned(
         val conversationId: Long,
@@ -101,7 +115,8 @@ sealed interface ChatServerEvent {
     ) : ChatServerEvent
 
     data class GroupMembersChanged(
-        val conversationId: Long
+        val conversationId: Long,
+        val conversationName: String? = null
     ) : ChatServerEvent
 }
 
@@ -137,4 +152,13 @@ interface ChatRealtimeTransport {
         targetUserId: Long? = null,
         sdpOrCandidate: String? = null
     ): Boolean = false
+
+    fun sendCallNegotiation(
+        conversationId: Long,
+        callId: String,
+        signalType: String,
+        targetUserId: Long?,
+        sdpOrCandidate: String?,
+        negotiationId: String?
+    ): Boolean = sendCallSignal(conversationId, callId, signalType, targetUserId, sdpOrCandidate)
 }

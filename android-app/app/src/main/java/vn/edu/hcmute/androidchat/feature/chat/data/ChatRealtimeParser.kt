@@ -11,6 +11,9 @@ import java.util.UUID
  * Uses `org.json.JSONObject` (built into Android SDK and testable with `org.json:json`).
  */
 object ChatRealtimeParser {
+    fun encodePresenceSync(timestamp: String = Instant.now().toString()): String =
+        wrapEnvelope("presence.sync", java.util.UUID.randomUUID().toString(), timestamp, JSONObject())
+
     fun encodeMessageSend(
         clientMessageId: String,
         conversationId: Long,
@@ -77,7 +80,8 @@ object ChatRealtimeParser {
         targetUserId: Long? = null,
         sdpOrCandidate: String? = null,
         requestId: String = UUID.randomUUID().toString(),
-        timestamp: String = Instant.now().toString()
+        timestamp: String = Instant.now().toString(),
+        negotiationId: String? = null
     ): String {
         val payload = JSONObject()
             .put("conversationId", conversationId)
@@ -85,6 +89,7 @@ object ChatRealtimeParser {
             .put("signalType", signalType)
         if (targetUserId != null) payload.put("targetUserId", targetUserId)
         if (sdpOrCandidate != null) payload.put("sdpOrCandidate", sdpOrCandidate)
+        if (negotiationId != null) payload.put("negotiationId", negotiationId)
         return wrapEnvelope("call.signal", requestId, timestamp, payload)
     }
 
@@ -96,6 +101,16 @@ object ChatRealtimeParser {
             val payload = root.optJSONObject("payload") ?: return@runCatching null
 
             when (type) {
+                "conversation.appearance_changed" -> ChatServerEvent.AppearanceChanged(
+                    vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance(
+                        payload.getLong("conversationId"), payload.getString("wallpaper"), payload.getLong("revision")))
+                "friend_request.created", "friend_request.updated" -> ChatServerEvent.FriendRequestChanged(
+                    requestId = payload.getString("requestId"),
+                    actorUserId = payload.getLong("actorUserId"),
+                    status = payload.getString("status"),
+                    eventId = payload.getString("eventId")
+                )
+
                 "message.ack" -> ChatServerEvent.MessageAck(
                     clientMessageId = payload.getString("clientMessageId"),
                     conversationId = payload.getLong("conversationId"),
@@ -115,7 +130,9 @@ object ChatRealtimeParser {
                     replyToId = payload.optNullableLong("replyToId"),
                     mediaRef = payload.optNullableLong("mediaRef"),
                     forwardedFromId = payload.optNullableLong("forwardedFromId"),
-                    metadataJson = extractMetadataJson(payload)
+                    metadataJson = extractMetadataJson(payload),
+                    senderName = payload.optString("senderName").takeIf { it.isNotBlank() && it != "null" },
+                    conversationTitle = payload.optString("conversationTitle").takeIf { it.isNotBlank() && it != "null" }
                 )
 
                 "typing" -> ChatServerEvent.Typing(
@@ -183,8 +200,13 @@ object ChatRealtimeParser {
                     signalType = payload.getString("signalType"),
                     fromUserId = payload.optLong("fromUserId", 0L),
                     targetUserId = payload.optNullableLong("targetUserId"),
-                    sdpOrCandidate = payload.optString("sdpOrCandidate").takeIf { it.isNotBlank() && it != "null" }
+                    sdpOrCandidate = payload.optString("sdpOrCandidate").takeIf { it.isNotBlank() && it != "null" },
+                    negotiationId = payload.optString("negotiationId").takeIf { it.isNotBlank() && it != "null" }
                 )
+
+                "call.invite", "call.accepted", "call.connected", "call.declined", "call.ended",
+                "call.group.invite", "call.group.joined", "call.group.left", "call.group.declined" ->
+                    ChatServerEvent.CallSessionChanged(type, payload.toString())
 
                 "message.pinned" -> {
                     val idsArray = payload.optJSONArray("pinnedMessageIds")
@@ -211,7 +233,8 @@ object ChatRealtimeParser {
                 )
 
                 "group.members_changed" -> ChatServerEvent.GroupMembersChanged(
-                    conversationId = payload.getLong("conversationId")
+                    conversationId = payload.getLong("conversationId"),
+                    conversationName = payload.optString("conversationName").takeIf { it.isNotBlank() && it != "null" }
                 )
 
                 else -> null

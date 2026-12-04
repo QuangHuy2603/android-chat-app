@@ -1,0 +1,7 @@
+<resources>
+    <string name="chat_wallpaper_pink">Hồng</string>
+    <string name="chat_notice_pinned">Đã ghim tin nhắn</string>
+    <string name="chat_notice_unpinned">Đã bỏ ghim tin nhắn</string>
+    <string name="chat_wallpaper_update_failed">Chưa đổi được nền cuộc trò chuyện. Vui lòng thử lại khi có kết nối.</string>
+    <string name="profile_no_shared_details">Chưa có thông tin cá nhân được chia sẻ.</string>
+</resources>

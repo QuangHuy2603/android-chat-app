@@ -12,6 +12,7 @@ import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonElement
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import org.slf4j.LoggerFactory
@@ -29,7 +30,9 @@ private val wsLogger = LoggerFactory.getLogger("ChatWebSocket")
  * Tracks active WebSocket sessions per authenticated user ID for realtime delivery.
  */
 class ChatSessionRegistry(
-    private val onOfflineBroadcast: suspend (offlineUserIds: Set<Long>, type: String, payload: JsonElement) -> Unit = { _, _, _ -> }
+    private val onOfflineBroadcast: suspend (offlineUserIds: Set<Long>, type: String, payload: JsonElement) -> Unit = { _, _, _ -> },
+    private val onBroadcast: suspend (userIds: Set<Long>, type: String, payload: JsonElement) -> Unit = { _, _, _ -> },
+    private val decoratePayload: suspend (type: String, payload: JsonElement) -> JsonElement = { _, payload -> payload }
 ) {
     private val sessionsByUser = ConcurrentHashMap<Long, MutableSet<DefaultWebSocketServerSession>>()
 
@@ -76,18 +79,27 @@ class ChatSessionRegistry(
         requestId: String?,
         payloadJson: JsonElement
     ) {
+        val eventPayload = try {
+            decoratePayload(type, payloadJson)
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            wsLogger.warn("Could not resolve notification sender for {}", type)
+            payloadJson
+        }
         val frameText = AppJson.encodeToString(
             WsEnvelope(
                 type = type,
                 requestId = requestId,
                 timestamp = Instant.now().toString(),
-                payload = payloadJson
+                payload = eventPayload
             )
         )
         sendFrameToUsers(userIds, frameText)
+        runCatching { onBroadcast(userIds, type, eventPayload) }
         val offlineUserIds = userIds.filterTo(mutableSetOf()) { !isUserOnline(it) }
         if (offlineUserIds.isNotEmpty()) {
-            runCatching { onOfflineBroadcast(offlineUserIds, type, payloadJson) }
+            runCatching { onOfflineBroadcast(offlineUserIds, type, eventPayload) }
         }
     }
 
@@ -112,7 +124,9 @@ fun Route.registerChatWebSocketRoutes(
     canMessage: suspend (Long, Long) -> Boolean = { _, _ -> true },
     canCall: suspend (Long, Long) -> Boolean = { _, _ -> true },
     sharesReadReceipts: suspend (Long) -> Boolean = { true },
-    authorizeSignal: (suspend (Long,CallSignalPayload)->Boolean)? = null
+    authorizeSignal: (suspend (Long,CallSignalPayload,String?)->Boolean)? = null,
+    onDisconnected: (Long) -> Unit = {},
+    presencePeers: suspend (Long) -> Set<Long> = { emptySet() }
 ) {
     authenticate(AUTH_JWT_NAME) {
         webSocket("/ws/chat") {
@@ -134,7 +148,7 @@ fun Route.registerChatWebSocketRoutes(
                     lastSeenAt = connectedAt
                 )
                 sendEvent(type = "presence", requestId = null, payload = onlinePresence)
-                val peers = repository.peerUserIdsFor(userId)
+                val peers = (repository.peerUserIdsFor(userId) + presencePeers(userId)).filterTo(mutableSetOf()) { !isBlockedBetween(userId, it) }
                 if (isFirstSession && peers.isNotEmpty()) {
                     sessions.broadcastToUsers(
                         userIds = peers,
@@ -178,15 +192,16 @@ fun Route.registerChatWebSocketRoutes(
                         userId = userId,
                         repository = repository,
                         sessions = sessions,
-                        isBlockedBetween = isBlockedBetween, canMessage=canMessage, canCall=canCall, sharesReadReceipts=sharesReadReceipts, authorizeSignal=authorizeSignal
+                        isBlockedBetween = isBlockedBetween, canMessage=canMessage, canCall=canCall, sharesReadReceipts=sharesReadReceipts, authorizeSignal=authorizeSignal, presencePeers=presencePeers
                     )
                 }
             } finally {
                 val isLastSession = sessions.unregister(userId, this)
                 if (isLastSession) {
+                    onDisconnected(userId)
                     val disconnectedAt = Instant.now().toString()
                     runCatching { repository.updateLastSeen(userId, disconnectedAt) }
-                    val peers = runCatching { repository.peerUserIdsFor(userId) }.getOrDefault(emptySet())
+                    val peers = runCatching { (repository.peerUserIdsFor(userId) + presencePeers(userId)).filterTo(mutableSetOf()) { !isBlockedBetween(userId, it) } }.getOrDefault(emptySet())
                     if (peers.isNotEmpty()) {
                         sessions.broadcastToUsers(
                             userIds = peers,
@@ -213,7 +228,8 @@ private suspend fun DefaultWebSocketServerSession.handleIncomingTextFrame(
     sessions: ChatSessionRegistry,
     isBlockedBetween: suspend (Long, Long) -> Boolean,
     canMessage:suspend(Long,Long)->Boolean, canCall:suspend(Long,Long)->Boolean, sharesReadReceipts:suspend(Long)->Boolean,
-    authorizeSignal:(suspend(Long,CallSignalPayload)->Boolean)?
+    authorizeSignal:(suspend(Long,CallSignalPayload,String?)->Boolean)?,
+    presencePeers: suspend (Long) -> Set<Long>
 ) {
     val envelope = try {
         AppJson.decodeFromString<WsEnvelope>(rawText)
@@ -224,6 +240,13 @@ private suspend fun DefaultWebSocketServerSession.handleIncomingTextFrame(
 
     val nowIso = Instant.now().toString()
     when (envelope.type) {
+        "presence.sync" -> {
+            val peers = (repository.peerUserIdsFor(userId) + presencePeers(userId)).filterTo(mutableSetOf()) { !isBlockedBetween(userId, it) }
+            val lastSeen = repository.getLastSeenMap(peers)
+            for (peerId in peers) {
+                sendEvent("presence", envelope.requestId, PresencePayload(peerId, if (sessions.isUserOnline(peerId)) "ONLINE" else "OFFLINE", lastSeen[peerId].orEmpty()))
+            }
+        }
         "message.send" -> handleMessageSend(envelope, userId, nowIso, repository, sessions) { a,b -> isBlockedBetween(a,b) || !canMessage(a,b) }
         "typing" -> handleTyping(envelope, userId, repository, sessions)
         "receipt" -> handleReceipt(envelope, userId, nowIso, repository, sessions, sharesReadReceipts)
@@ -247,6 +270,12 @@ private suspend fun DefaultWebSocketServerSession.handleMessageSend(
     val payload = runCatching {
         AppJson.decodeFromJsonElement<MessageSendPayload>(envelope.payload)
     }.getOrNull() ?: return sendError(envelope.requestId, "VALIDATION_ERROR", "Invalid message.send payload")
+    if (payload.type.uppercase() == "SYSTEM" || "event" in payload.metadata) {
+        return sendError(envelope.requestId, "VALIDATION_ERROR", "System events are server generated")
+    }
+    if (runCatching { java.util.UUID.fromString(payload.clientMessageId).version() }.getOrNull() == 3) {
+        return sendError(envelope.requestId, "VALIDATION_ERROR", "UUID v3 identifiers are reserved for server events")
+    }
 
     if (payload.clientMessageId.isBlank() || payload.conversationId <= 0L) {
         sendError(envelope.requestId, "VALIDATION_ERROR", "clientMessageId and positive conversationId are required")
@@ -357,7 +386,7 @@ private suspend fun DefaultWebSocketServerSession.handleCallSignal(
     repository: ChatRepository,
     sessions: ChatSessionRegistry,
     isBlockedBetween: suspend (Long, Long) -> Boolean,
-    authorizeSignal:(suspend(Long,CallSignalPayload)->Boolean)?
+    authorizeSignal:(suspend(Long,CallSignalPayload,String?)->Boolean)?
 ) {
     val payload = runCatching {
         AppJson.decodeFromJsonElement<CallSignalPayload>(envelope.payload)
@@ -386,7 +415,7 @@ private suspend fun DefaultWebSocketServerSession.handleCallSignal(
     }
 
     val directPeer = repository.directPeerUserId(payload.conversationId, userId)
-    if (authorizeSignal?.invoke(userId,payload)==false || (authorizeSignal==null && directPeer != null && isBlockedBetween(userId, directPeer))) {
+    if (authorizeSignal?.invoke(userId,payload,call.principal<JWTPrincipal>()?.payload?.getClaim("sid")?.asString())==false || (authorizeSignal==null && directPeer != null && isBlockedBetween(userId, directPeer))) {
         sendError(envelope.requestId, "BLOCKED", "Interaction is blocked between these users")
         return
     }
