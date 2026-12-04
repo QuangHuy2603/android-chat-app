@@ -248,9 +248,11 @@ class CallSessionRegistry(
         expireLocked()
         val value = load(signal.callId) ?: return@withLock false
         if (terminal(value) || value.conversationId != signal.conversationId || actor !in value.activeParticipantIds) return@withLock false
-        if (signal.signalType.uppercase() !in setOf("OFFER", "ANSWER", "ICE_CANDIDATE")) return@withLock false
+        val kind = signal.signalType.uppercase()
+        if (kind !in setOf("OFFER", "ANSWER", "ICE_CANDIDATE", "RENEGOTIATE")) return@withLock false
         val target = signal.targetUserId ?: return@withLock false
         if (target == actor || target !in value.activeParticipantIds) return@withLock false
+        if (kind == "RENEGOTIATE" && (value.mode != "GROUP" || actor < target || signal.negotiationId.isNullOrBlank())) return@withLock false
         if (signal.negotiationId?.let { runCatching { UUID.fromString(it) }.isFailure } == true) return@withLock false
         try {
             requireMember(signal.conversationId, actor); requireMember(signal.conversationId, target)
