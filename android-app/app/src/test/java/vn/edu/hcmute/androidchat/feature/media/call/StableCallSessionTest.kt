@@ -7,8 +7,76 @@ import kotlinx.coroutines.test.setMain
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 
 class StableCallSessionTest {
+    @Test fun groupReconnectStaysOnScreenAndRebuildsWithinTheSameMembership() = runTest {
+        val reply = CompletableDeferred<CallSessionSnapshot>()
+        var leaves = 0
+        var gets = 0
+        val api = object : UnusedApi() {
+            override suspend fun get(callId: String): CallSessionSnapshot { gets++; return reply.await() }
+            override suspend fun leaveGroup(callId: String): CallSessionSnapshot { leaves++; return group(4) }
+        }
+        val vm = GroupCallViewModel(dispatcher = StandardTestDispatcher(testScheduler))
+        vm.joinCall(null, 55, "group-call", 20)
+        vm.configureLifecycle(api, 20)
+        val phases = mutableListOf<GroupCallPhase>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect { phases += it.phase } }
+        vm.reconnectCall(); vm.reconnectCall()
+        runCurrent()
+        assertEquals(1, gets)
+        assertEquals(GroupCallPhase.RECONNECTING, vm.uiState.value.phase)
+        assertFalse(phases.contains(GroupCallPhase.LEFT))
+        reply.complete(group(3).copy(state = "ACTIVE", activeParticipantIds = setOf(20)))
+        runCurrent()
+        assertEquals(GroupCallPhase.JOINED, vm.uiState.value.phase)
+        assertEquals("group-call", vm.uiState.value.callId)
+        assertEquals(0, leaves)
+        assertFalse(phases.contains(GroupCallPhase.LEFT))
+        vm.leaveCall(); runCurrent()
+    }
+
+    @Test fun leavingDuringGroupRecoveryCannotBeUndoneByTheReply() = runTest {
+        val reply = CompletableDeferred<CallSessionSnapshot>()
+        val api = object : UnusedApi() {
+            override suspend fun get(callId: String) = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { reply.await() }
+            override suspend fun leaveGroup(callId: String) = group(4)
+        }
+        val vm = GroupCallViewModel(dispatcher = StandardTestDispatcher(testScheduler))
+        vm.joinCall(null, 55, "group-call", 20)
+        vm.configureLifecycle(api, 20)
+        vm.reconnectCall(); runCurrent()
+        vm.leaveCall()
+        reply.complete(group(3).copy(state = "ACTIVE", activeParticipantIds = setOf(20)))
+        runCurrent()
+        assertEquals(GroupCallPhase.LEFT, vm.uiState.value.phase)
+        assertTrue(vm.uiState.value.participantIds.isEmpty())
+    }
+
+    @Test fun failedGroupRecoveryCanBeRetriedWithoutLeavingTheCall() = runTest {
+        var attempts = 0
+        val api = object : UnusedApi() {
+            override suspend fun get(callId: String): CallSessionSnapshot {
+                if (++attempts == 1) throw java.io.IOException("offline")
+                return group(3).copy(state = "ACTIVE", activeParticipantIds = setOf(20))
+            }
+            override suspend fun leaveGroup(callId: String) = group(4)
+        }
+        val vm = GroupCallViewModel(dispatcher = StandardTestDispatcher(testScheduler))
+        vm.joinCall(null, 55, "group-call", 20)
+        vm.configureLifecycle(api, 20)
+        vm.reconnectCall(); runCurrent()
+        assertEquals(GroupCallPhase.ERROR, vm.uiState.value.phase)
+        vm.reconnectCall(); runCurrent()
+        assertEquals(GroupCallPhase.JOINED, vm.uiState.value.phase)
+        assertEquals(2, attempts)
+        vm.leaveCall(); runCurrent()
+    }
     @Test fun secondDirectCallAcceptsNewOfferEpochAndKeepsCallerName() {
         val vm = CallViewModel(timerDispatcher = StandardTestDispatcher())
         vm.configureLifecycle(UnusedApi(), 20)
@@ -94,7 +162,7 @@ class StableCallSessionTest {
     private fun group(revision: Long) = CallSessionSnapshot("group-call", 10, null, 55, CallMedia.VIDEO,
         "GROUP", "RINGING", setOf(10, 20, 30), setOf(10), revision, "2099-01-01T00:00:00Z")
 
-    private class UnusedApi : CallSessionApi {
+    private open class UnusedApi : CallSessionApi {
         override suspend fun invite(conversationId: Long, calleeId: Long, media: CallMedia): CallSessionSnapshot = error("Not called")
         override suspend fun inviteGroup(conversationId: Long, participants: Set<Long>, media: CallMedia): CallSessionSnapshot = error("Not called")
         override suspend fun answer(callId: String): CallSessionSnapshot = error("Not called")
