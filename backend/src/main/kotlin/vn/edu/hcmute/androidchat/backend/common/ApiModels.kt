@@ -16,7 +16,8 @@ data class HealthResponse(
     val status: String,
     val service: String,
     val database: String,
-    val timestamp: String
+    val timestamp: String,
+    val push: String = "NOT_CONFIGURED"
 )
 
 @Serializable
