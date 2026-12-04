@@ -65,7 +65,9 @@ class OkHttpChatWebSocketClient(
     private var lastWsUrl: String? = null
 
     @Volatile
-    private var lastAccessToken: String? = null
+    private var connectionGeneration = 0L
+
+    @Volatile private var authenticationStopped = false
 
     private var reconnectAttempt = 0
     private var reconnectJob: Job? = null
@@ -84,19 +86,41 @@ class OkHttpChatWebSocketClient(
             return
         }
         manualDisconnect = false
+        authenticationStopped = false
+        connectionGeneration++
+        reconnectAttempt = 0
         reconnectJob?.cancel()
         reconnectJob = null
         lastWsUrl = wsUrl
-        lastAccessToken = accessToken
         reconnectTokenResolver.setInitialToken(accessToken)
         unauthorizedRefreshAttempted = false
         openSocket(wsUrl, accessToken, isReconnect = false)
     }
 
     @Synchronized
+    fun connectWhenReady(wsUrl: String) {
+        if (wsUrl.isBlank()) return
+        manualDisconnect = false
+        authenticationStopped = false
+        connectionGeneration++
+        reconnectAttempt = 0
+        reconnectJob?.cancel()
+        reconnectJob = null
+        val previous = activeSocket
+        activeSocket = null
+        previous?.cancel()
+        lastWsUrl = wsUrl
+        reconnectTokenResolver.setInitialToken(null)
+        unauthorizedRefreshAttempted = false
+        scheduleReconnect(forceRefresh = false)
+    }
+
+    @Synchronized
     private fun openSocket(wsUrl: String, accessToken: String, isReconnect: Boolean) {
         if (!sessionActive || manualDisconnect) return
-        activeSocket?.close(1000, "Reconnecting")
+        val previous = activeSocket
+        activeSocket = null
+        previous?.close(1000, "Reconnecting")
         _connectionState.value = if (isReconnect) {
             WsConnectionState.RECONNECTING
         } else {
@@ -138,6 +162,7 @@ class OkHttpChatWebSocketClient(
                         if (!manualDisconnect && code != 1008) {
                             scheduleReconnect(forceRefresh = false)
                         } else {
+                            if (code == 1008) authenticationStopped = true
                             _connectionState.value = WsConnectionState.DISCONNECTED
                         }
                     }
@@ -160,6 +185,7 @@ class OkHttpChatWebSocketClient(
                         } else if (!manualDisconnect && response?.code != 401) {
                             scheduleReconnect(forceRefresh = false)
                         } else {
+                            if (response?.code == 401) authenticationStopped = true
                             _connectionState.value = WsConnectionState.DISCONNECTED
                         }
                     }
@@ -168,53 +194,53 @@ class OkHttpChatWebSocketClient(
         )
     }
 
+    private fun canReconnect(epoch: Long): Boolean =
+        epoch == connectionGeneration && sessionActive && !manualDisconnect && !authenticationStopped
+
     @Synchronized
     private fun scheduleReconnect(forceRefresh: Boolean) {
         val url = lastWsUrl
-        if (reconnectAttempt >= MAX_RECONNECT_ATTEMPTS) {
-            _events.tryEmit(
-                ChatServerEvent.Error(
-                    requestId = null,
-                    code = "WS_RECONNECT_LIMIT_REACHED",
-                    message = "WebSocket reconnect limit reached"
-                )
-            )
-            _connectionState.value = WsConnectionState.DISCONNECTED
-            return
-        }
-        if (!sessionActive || manualDisconnect || url.isNullOrBlank() || lastAccessToken.isNullOrBlank()) {
+        val epoch = connectionGeneration
+        if (!canReconnect(epoch) || url.isNullOrBlank()) {
             _connectionState.value = WsConnectionState.DISCONNECTED
             return
         }
         reconnectJob?.cancel()
-        val shift = min(reconnectAttempt, 5)
-        val delayMs = min(baseReconnectDelayMs shl shift, maxReconnectDelayMs)
-        reconnectAttempt += 1
         _connectionState.value = WsConnectionState.RECONNECTING
         reconnectJob = scope.launch {
-            delay(delayMs)
-            if (!manualDisconnect && sessionActive) {
+            var tokenFailed = false
+            while (canReconnect(epoch)) {
+                val delayMs = synchronized(this@OkHttpChatWebSocketClient) {
+                    val shift = min(reconnectAttempt, 5)
+                    reconnectAttempt = min(reconnectAttempt + 1, 6)
+                    min(baseReconnectDelayMs shl shift, maxReconnectDelayMs)
+                }
+                // Keep a suspension point even with zero-delay test settings after token failure.
+                delay(if (tokenFailed) delayMs.coerceAtLeast(1L) else delayMs)
+                if (!canReconnect(epoch)) return@launch
                 val token = try {
                     reconnectTokenResolver.resolve(forceRefresh)
-                } catch (exception: CancellationException) {
-                    throw exception
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
-                    null
+                    if (canReconnect(epoch)) _events.tryEmit(ChatServerEvent.Error(
+                        requestId = null, code = "WS_AUTH_RETRYING", message = "Token refresh unavailable; reconnect will retry"))
+                    tokenFailed = true
+                    continue
                 }
-                if (token.isNullOrBlank() || manualDisconnect || !sessionActive) {
-                    _events.tryEmit(
-                        ChatServerEvent.Error(
-                            requestId = null,
-                            code = "WS_AUTH_TOKEN_UNAVAILABLE",
-                            message = "An active access token is required to reconnect"
-                        )
-                    )
-                    _connectionState.value = WsConnectionState.DISCONNECTED
+                synchronized(this@OkHttpChatWebSocketClient) {
+                    if (!canReconnect(epoch)) return@launch
                     reconnectJob = null
-                } else {
-                    lastAccessToken = token
-                    openSocket(url, token, isReconnect = true)
+                    if (token.isNullOrBlank()) {
+                        authenticationStopped = true
+                        _events.tryEmit(ChatServerEvent.Error(
+                            requestId = null, code = "WS_AUTH_TOKEN_UNAVAILABLE", message = "An active session is required to reconnect"))
+                        _connectionState.value = WsConnectionState.DISCONNECTED
+                    } else {
+                        openSocket(url, token, isReconnect = true)
+                    }
                 }
+                return@launch
             }
         }
     }
@@ -223,6 +249,7 @@ class OkHttpChatWebSocketClient(
     fun setSessionActive(active: Boolean) {
         if (sessionActive == active) return
         sessionActive = active
+        connectionGeneration++
         reconnectJob?.cancel()
         reconnectJob = null
         if (!active) {
@@ -230,7 +257,7 @@ class OkHttpChatWebSocketClient(
             activeSocket = null
             socket?.close(1000, "App background")
             _connectionState.value = WsConnectionState.DISCONNECTED
-        } else if (!manualDisconnect && lastWsUrl != null) {
+        } else if (!manualDisconnect && !authenticationStopped && lastWsUrl != null) {
             reconnectAttempt = 0
             scheduleReconnect(forceRefresh = false)
         }
@@ -239,12 +266,12 @@ class OkHttpChatWebSocketClient(
     @Synchronized
     override fun disconnect() {
         manualDisconnect = true
+        connectionGeneration++
         reconnectJob?.cancel()
         reconnectJob = null
         reconnectAttempt = 0
         unauthorizedRefreshAttempted = false
         lastWsUrl = null
-        lastAccessToken = null
         reconnectTokenResolver.setInitialToken(null)
         val socket = activeSocket
         activeSocket = null
@@ -323,7 +350,4 @@ class OkHttpChatWebSocketClient(
             targetUserId, sdpOrCandidate, requestId = callId, negotiationId = negotiationId))
     }
 
-    private companion object {
-        const val MAX_RECONNECT_ATTEMPTS = 8
-    }
 }
