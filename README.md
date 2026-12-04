@@ -151,3 +151,5 @@ AI hỗ trợ sửa 6 mục Nhóm: token hiện hành/retry 401, sự kiện h�
 AI hỗ trợ các cải tiến QR/hồ sơ/thông báo: CameraX + ZXing quét camera/ảnh, sao chép/chia sẻ QR, nhãn quyền riêng tư và tùy chọn thông báo chat riêng/nhóm áp dụng cả foreground. Chỉ sửa source/test/tài liệu; chưa build APK hoặc chạy test/thiết bị. Xem [qr_profile_notifications.md](docs/qa/qr_profile_notifications.md).
 
 AI hỗ trợ sửa ba lỗi còn lại sau review: token refresh lỗi mạng trong thao tác UI, WebSocket dừng reconnect và gọi nhóm tự đóng khi khôi phục. Chưa build APK hoặc chạy test/thiết bị ở lượt sửa này; xem [session_recovery_followup.md](docs/qa/session_recovery_followup.md).
+
+AI hỗ trợ sửa tiếp reconnect gọi nhóm: yêu cầu OFFER mới từ peer và dọn membership khi join trả muộn sau thao tác rời. Bốn kiểm tra JVM đạt; chưa build APK, chạy bộ test đầy đủ hoặc kiểm tra thiết bị. Cần tích hợp Android/backend cùng nhau; xem [group_recovery_followup.md](docs/qa/group_recovery_followup.md).
