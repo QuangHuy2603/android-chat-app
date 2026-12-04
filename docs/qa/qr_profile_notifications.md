@@ -1,0 +1,28 @@
+# TASK REPORT — QR, profile audience and conversation alerts
+
+- Status: implementation and regression test sources updated; NOT TESTED at runtime.
+- Owners/scope: AUTH profile QR/editor; MEDIA camera/share and notification policy; CHAT direct/group settings and Main navigation. No individual contribution or rubric milestone completion is asserted.
+- Sources checked: AGENTS.md, `docs/requirements/rubric_vn.pdf`, 40-day plan at `C:/mobile_ute/mobile-main/ke_hoach_40_ngay_android_chat_kotlin.md`, existing API contract and architecture/source. Stitch and supplied device screenshots: NOT VERIFIED in this turn. Existing Material 3 layout/components retained for the requested controls.
+- Priority: existing P0 profile usability and P1 notification/media integration; no project-day assignment inferred.
+- Branch: `codex/stable-local-qa`. No commit, push, deployment, migration, device action or APK build. Existing unrelated changes preserved.
+
+## Source changes
+
+1. `feature/settings/qr/ProfileQrDecoder.kt`, `QrScannerScreen.kt`: CameraX back-camera preview and Y-plane ZXing QR analysis, closes every frame and unbinds only scanner use cases on disposal. System gallery picker works without camera/storage permission. Image decoding runs off the UI thread, caps encoded input at 32 MiB and samples to at most 2048 pixels per side. Invalid/no QR, denied permission and camera failure show localized feedback. QR results are validated as a positive AndroidChat profile ID and sent through the existing authenticated resolver; external URLs are never launched. One delivery guard prevents duplicate frame results. Server/profile lookup failures use the existing QR page loading/error display.
+2. `MyQrScreen.kt`: removes the raw link label; adds copy-link with Snackbar, PNG sharing through the system chooser and scanner entry. `file_paths.xml` adds only `qr_share/`, not a broad cache/files grant. Main navigation, `MainSearchTopBar` and `MainTabScaffold` add the plus-menu entry and return routes. Rotation/cancellation and resource cleanup still require device validation.
+3. `EditPersonalInformationScreen.kt`: all seven rows show their saved audience; the field editor explains audience choice. Existing ONLY_ME defaults and saved PUBLIC/FRIENDS/ONLY_ME choices are preserved. No silent broadening of profile visibility.
+4. `DirectConversationPreferences.kt`, `IncomingCallPolicy.kt`, `MainActivity.kt`, `ChatNotificationManager.kt`: one call-alert predicate (`callAlerts && !hidden`) for notifications; foreground presentation rejects new suppressed invitations. Outgoing, locally active calls and terminal cleanup remain allowed. There is no auto-decline or change to server call permissions. Message mute is independent of call alerts.
+5. `DirectInfoScreen.kt`, `ConversationNotificationSheet.kt`, `GroupInfoScreen.kt`: message-only mute labels/explanation; functional group message mute durations, enable switch and incoming-call switch, persisted through the same account/conversation preference store. All active group members can configure their own alerts. Other group preview actions remain previews. Settings apply on this device, not across devices.
+6. `app/build.gradle.kts`: adds CameraX camera2/lifecycle/view 1.4.2; reuses ZXing 3.5.3. CameraX and ZXing are Apache-2.0 libraries; no external app/module source was copied. No minSdk, Kotlin/AGP or backend changes. VI/EN strings in `qr_profile_notifications.xml`; API/README updated with AI disclosure.
+
+## Verification
+
+- Android/backend build, dependency resolution and unit/UI/device test execution: NOT RUN under the source-only/no-APK workflow. No runtime success is asserted.
+- Regression sources: `ProfileQrDecoderTest` checks generated/rotated luminance, empty image and payload rejection; `IncomingCallPolicyTest` checks direct/group muted/hidden invitations, message-only mute, active/outgoing calls and terminal cleanup. `QrProfileNotificationRenderTest` covers QR actions without the raw link, album decoding/malformed images, field audiences and independent group controls. These are test sources, not execution evidence.
+- Static checks passed: XML parsing, duplicate keys, new string references and VI/EN key parity; Kotlin PSI parsed 136 modified/untracked Kotlin files with 0 syntax errors; `git diff --check` reported no whitespace errors (existing line-ending warnings only). PSI is not Kotlin/Compose typechecking or dependency resolution.
+
+## Remaining verification and integration
+
+Build/resolve the new CameraX dependencies only when requested. Run the regression suites, then verify camera permission allow/deny/permanent denial and return from app settings, camera unavailable, gallery cancel/rotation, large/blurred/invalid/inverted QR images, camera orientation, repeated codes and two-device scanning/sharing on SM_A715F/SM_N920C. Inverted/very small codes may remain unreadable; the UI allows another image/manual paste. Check PNG sharing/read grants and cancellation, clipboard feedback, offline/blocked/deleted target resolution and privacy-respecting profile display. No camera or share success is claimed yet.
+
+Verify local message mute and independent call switch for direct and group chats while foreground/background, hidden chat invitations, missed calls, enabling alerts again, existing accepted calls, reconnect/session restore and account changes. Muting does not revoke/decline the server invitation, alter existing Android notification-channel settings or synchronize preferences to another device. A call already accepted in this process continues normally; suppression concerns automatic new incoming presentation. Existing backend migrations remain untouched/unapplied by this task.

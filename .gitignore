@@ -84,6 +84,8 @@ key.properties
 secrets.properties
 credentials.json
 service-account*.json
+firebase-admin*.json
+*-firebase-adminsdk-*.json
 google-services.local.json
 
 

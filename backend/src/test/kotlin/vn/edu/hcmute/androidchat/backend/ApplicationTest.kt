@@ -528,26 +528,36 @@ class ApplicationTest {
         val repo = InMemoryChatRepository().apply {
             seedConversation(conversationId = 101L, memberIds = setOf(42L, 99L))
         }
-        application { module(testConfig, chatRepositoryOverride = repo) }
+        val calls = vn.edu.hcmute.androidchat.backend.media.CallSessionRegistry(
+            isConversationMember = { conv, user -> user in repo.activeMemberIds(conv) }
+        )
+        val call = calls.invite(42, vn.edu.hcmute.androidchat.backend.media.CallInviteRequest(99, "audio", 101))
+        calls.answer(99, call.callId, true)
+        application { module(testConfig, chatRepositoryOverride = repo, callSessionRegistryOverride = calls) }
 
         val wsClient = createClient { install(ClientWebSockets) }
         wsClient.webSocket("/ws/chat", request = { header(HttpHeaders.Authorization, "Bearer ${issueTestToken(99L)}") }) {
             incoming.receive() // self presence
+            val recipientIncoming = incoming
 
             wsClient.webSocket("/ws/chat", request = { header(HttpHeaders.Authorization, "Bearer ${issueTestToken(42L)}") }) {
                 incoming.receive() // self presence
                 send(
                     Frame.Text(
-                        """{"type":"call.signal","requestId":"call-1","timestamp":"2026-11-13T11:55:00Z","payload":{"conversationId":101,"callId":"c-101","signalType":"OFFER","targetUserId":99,"sdpOrCandidate":"v=0"}}"""
+                        """{"type":"call.signal","requestId":"call-1","timestamp":"2026-11-13T11:55:00Z","payload":{"conversationId":101,"callId":"${call.callId}","signalType":"OFFER","targetUserId":99,"sdpOrCandidate":"v=0"}}"""
                     )
                 )
+                val signalFrame = kotlinx.coroutines.withTimeout(5_000) {
+                    var event = AppJson.parseToJsonElement((recipientIncoming.receive() as Frame.Text).readText()).jsonObject
+                    while (event["type"]?.jsonPrimitive?.content != "call.signal") {
+                        event = AppJson.parseToJsonElement((recipientIncoming.receive() as Frame.Text).readText()).jsonObject
+                    }
+                    event
+                }
+                assertEquals("call.signal", signalFrame["type"]?.jsonPrimitive?.content)
+                assertEquals(42L, signalFrame["payload"]?.jsonObject?.get("fromUserId")?.jsonPrimitive?.long)
+                assertEquals("OFFER", signalFrame["payload"]?.jsonObject?.get("signalType")?.jsonPrimitive?.content)
             }
-
-            incoming.receive() // peer 42 presence ONLINE
-            val signalFrame = AppJson.parseToJsonElement((incoming.receive() as Frame.Text).readText()).jsonObject
-            assertEquals("call.signal", signalFrame["type"]?.jsonPrimitive?.content)
-            assertEquals(42L, signalFrame["payload"]?.jsonObject?.get("fromUserId")?.jsonPrimitive?.long)
-            assertEquals("OFFER", signalFrame["payload"]?.jsonObject?.get("signalType")?.jsonPrimitive?.content)
         }
     }
 
@@ -1099,6 +1109,7 @@ class ApplicationTest {
                 val addedMembers = AppJson.parseToJsonElement(addResp.bodyAsText()).jsonArray
                 assertEquals("Diana", addedMembers.first { it.jsonObject["userId"]!!.jsonPrimitive.long == 4L }.jsonObject["displayName"]?.jsonPrimitive?.content)
 
+                assertEquals("SYSTEM", AppJson.parseToJsonElement((incoming.receive() as Frame.Text).readText()).jsonObject["payload"]?.jsonObject?.get("type")?.jsonPrimitive?.content)
                 val addFrame1 = AppJson.parseToJsonElement((incoming.receive() as Frame.Text).readText()).jsonObject
                 assertEquals("group.members_changed", addFrame1["type"]?.jsonPrimitive?.content)
                 assertEquals("ADDED", addFrame1["payload"]?.jsonObject?.get("action")?.jsonPrimitive?.content)
@@ -1111,6 +1122,7 @@ class ApplicationTest {
                     setBody("""{"role":"ADMIN"}""")
                 }
                 assertEquals(HttpStatusCode.OK, promoteResp.status)
+                assertEquals("SYSTEM", AppJson.parseToJsonElement((incoming.receive() as Frame.Text).readText()).jsonObject["payload"]?.jsonObject?.get("type")?.jsonPrimitive?.content)
                 val roleFrame1 = AppJson.parseToJsonElement((incoming.receive() as Frame.Text).readText()).jsonObject
                 assertEquals("group.members_changed", roleFrame1["type"]?.jsonPrimitive?.content)
                 assertEquals("ROLE_UPDATED", roleFrame1["payload"]?.jsonObject?.get("action")?.jsonPrimitive?.content)
@@ -1120,6 +1132,7 @@ class ApplicationTest {
                     header(HttpHeaders.Authorization, "Bearer $token1")
                 }
                 assertEquals(HttpStatusCode.NoContent, removeResp.status)
+                assertEquals("SYSTEM", AppJson.parseToJsonElement((incoming.receive() as Frame.Text).readText()).jsonObject["payload"]?.jsonObject?.get("type")?.jsonPrimitive?.content)
                 val removeFrame1 = AppJson.parseToJsonElement((incoming.receive() as Frame.Text).readText()).jsonObject
                 assertEquals("group.members_changed", removeFrame1["type"]?.jsonPrimitive?.content)
                 assertEquals("REMOVED", removeFrame1["payload"]?.jsonObject?.get("action")?.jsonPrimitive?.content)
@@ -1137,12 +1150,15 @@ class ApplicationTest {
             }
 
             // User 4 receives ADDED, ROLE_UPDATED, REMOVED, and re-ADDED frames
+            assertEquals("SYSTEM", AppJson.parseToJsonElement((incoming.receive() as Frame.Text).readText()).jsonObject["payload"]?.jsonObject?.get("type")?.jsonPrimitive?.content)
             val frameAdded = AppJson.parseToJsonElement((incoming.receive() as Frame.Text).readText()).jsonObject
             assertEquals("ADDED", frameAdded["payload"]?.jsonObject?.get("action")?.jsonPrimitive?.content)
+            assertEquals("SYSTEM", AppJson.parseToJsonElement((incoming.receive() as Frame.Text).readText()).jsonObject["payload"]?.jsonObject?.get("type")?.jsonPrimitive?.content)
             val frameRole = AppJson.parseToJsonElement((incoming.receive() as Frame.Text).readText()).jsonObject
             assertEquals("ROLE_UPDATED", frameRole["payload"]?.jsonObject?.get("action")?.jsonPrimitive?.content)
             val frameRemoved = AppJson.parseToJsonElement((incoming.receive() as Frame.Text).readText()).jsonObject
             assertEquals("REMOVED", frameRemoved["payload"]?.jsonObject?.get("action")?.jsonPrimitive?.content)
+            assertEquals("SYSTEM", AppJson.parseToJsonElement((incoming.receive() as Frame.Text).readText()).jsonObject["payload"]?.jsonObject?.get("type")?.jsonPrimitive?.content)
             val frameReAdded = AppJson.parseToJsonElement((incoming.receive() as Frame.Text).readText()).jsonObject
             assertEquals("ADDED", frameReAdded["payload"]?.jsonObject?.get("action")?.jsonPrimitive?.content)
         }

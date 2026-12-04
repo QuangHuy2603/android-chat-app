@@ -18,6 +18,11 @@ import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.pingPeriod
 import io.ktor.server.websocket.timeout
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.runBlocking
+import vn.edu.hcmute.androidchat.backend.media.CallSessionRegistry
 import kotlinx.coroutines.withContext
 import org.slf4j.event.Level
 import java.sql.SQLException
@@ -31,6 +36,7 @@ import vn.edu.hcmute.androidchat.backend.auth.installAuthSessionValidation
 import vn.edu.hcmute.androidchat.backend.auth.registerAuthAndUserRoutes
 import vn.edu.hcmute.androidchat.backend.chat.ChatRepository
 import vn.edu.hcmute.androidchat.backend.chat.ChatSessionRegistry
+import vn.edu.hcmute.androidchat.backend.chat.withNotificationSenderName
 import vn.edu.hcmute.androidchat.backend.chat.InMemoryChatRepository
 import vn.edu.hcmute.androidchat.backend.chat.PostgresChatRepository
 import vn.edu.hcmute.androidchat.backend.chat.registerChatRoutes
@@ -64,7 +70,8 @@ fun Application.module(config: AppConfig = AppConfig.fromEnv()) {
 internal fun Application.module(
     config: AppConfig,
     authRepositoryOverride: AuthRepository? = null,
-    chatRepositoryOverride: ChatRepository? = null
+    chatRepositoryOverride: ChatRepository? = null,
+    callSessionRegistryOverride: CallSessionRegistry? = null
 ) {
     val dbManager = DatabaseManager(config).apply { initIfConfigured() }
     val chatRepository = chatRepositoryOverride
@@ -132,8 +139,23 @@ internal fun Application.module(
         credentialsPath = fcmCredentialsPath
     )
     val chatSessions = ChatSessionRegistry(
-        onOfflineBroadcast = { offlineIds, type, payload ->
-            dispatchOfflinePushEvent(pushNotificationSender, offlineIds, type, payload)
+        decoratePayload = { type, payload ->
+            withNotificationSenderName(type, payload) { userId ->
+                withContext(Dispatchers.IO) {
+                    val user = authService.currentUser(userId)
+                    user.displayName.ifBlank { user.username }
+                }
+            }
+        },
+        onOfflineBroadcast = { recipients, type, payload ->
+            if (type.startsWith("friend_request.")) {
+                launch { dispatchOfflinePushEvent(pushNotificationSender, recipients, type, payload) }
+            }
+        },
+        onBroadcast = { recipients, type, payload ->
+            if (!type.startsWith("friend_request.")) {
+                launch { dispatchOfflinePushEvent(pushNotificationSender, recipients, type, payload) }
+            }
         }
     )
     val isBlockedBetween: suspend (Long, Long) -> Boolean = { firstUserId, secondUserId ->
@@ -156,17 +178,58 @@ internal fun Application.module(
     val sharesReadReceipts: suspend(Long)->Boolean = { owner ->
         !usesPrivacyStorage || withContext(Dispatchers.IO) {authService.privacy.settings(owner).readReceipts}
     }
-    val callSignalPolicy=vn.edu.hcmute.androidchat.backend.auth.CallSignalPolicy(dbManager,authService.privacy)
-    val authorizeSignal: suspend(Long,vn.edu.hcmute.androidchat.backend.chat.CallSignalPayload)->Boolean = { actor,signal ->
-        if(!usesPrivacyStorage) true
-        else if(dbManager.dataSource==null && authRepositoryOverride!=null) {
-            // Explicit unit-test seam; live/integration runs always use PostgreSQL.
-            val peer=chatRepository.directPeerUserId(signal.conversationId,actor)
-            peer==null || canCall(actor,peer)
-        } else callSignalPolicy.authorize(actor,signal)
+    val callRegistry = callSessionRegistryOverride ?: CallSessionRegistry(
+        dataSource = dbManager.dataSource,
+        isBlockedBetween = { caller, target -> !canCall(caller, target) },
+        isConversationMember = { convId, uid -> uid in chatRepository.activeMemberIds(convId) },
+        callerName = { userId -> withContext(Dispatchers.IO) {
+            runCatching { authService.currentUser(userId).let { it.displayName.ifBlank { it.username } } }.getOrNull()
+        } },
+        onCallEvent = { targets, type, payload ->
+            chatSessions.broadcastToUsers(targets, type, null, payload)
+        },
+        onGroupParticipation = { call, userId, action ->
+            val conversationId = requireNotNull(call.conversationId)
+            val name = withContext(Dispatchers.IO) { runCatching { authService.currentUser(userId).let { it.displayName.ifBlank { it.username } } }.getOrDefault("Thành viên") }
+            val vi = if (action == "JOINED") "$name đã tham gia cuộc gọi" else "$name đã rời cuộc gọi"
+            val en = if (action == "JOINED") "$name joined the call" else "$name left the call"
+            val payload = vn.edu.hcmute.androidchat.backend.chat.MessageSendPayload(
+                java.util.UUID.nameUUIDFromBytes("group-call:${call.callId}:${call.revision}:$userId:$action".toByteArray(Charsets.UTF_8)).toString(),
+                conversationId, "SYSTEM", vi, metadata = kotlinx.serialization.json.buildJsonObject {
+                    put("event", kotlinx.serialization.json.JsonPrimitive("call.group.$action"))
+                    put("textVi", kotlinx.serialization.json.JsonPrimitive(vi)); put("textEn", kotlinx.serialization.json.JsonPrimitive(en))
+                    put("callId", kotlinx.serialization.json.JsonPrimitive(call.callId))
+                })
+            val result = chatRepository.saveSystemMessage(userId, payload, java.time.Instant.now().toString())
+            check(result.isMember && result.errorCode == null) { "Group call event persistence failed" }
+            result.created?.let { chatSessions.broadcastToUsers(chatRepository.activeMemberIds(conversationId), "message.created", null, it) }
+        },
+        onTerminalCall = { call ->
+            val payload = vn.edu.hcmute.androidchat.backend.media.callChatPayload(call)
+            if (payload != null) {
+                val result = chatRepository.saveSystemMessage(call.callerId, payload, call.endedAt ?: java.time.Instant.now().toString())
+                check(result.isMember && result.errorCode == null) { "Call card persistence failed" }
+                result.created?.let { message ->
+                    chatSessions.broadcastToUsers(chatRepository.activeMemberIds(payload.conversationId), "message.created", null, message)
+                }
+            }
+        }
+    )
+    if (dbManager.dataSource != null) runBlocking { callRegistry.closeStaleSessionsOnStartup() }
+    launch {
+        while (isActive) {
+            delay(1_000)
+            runCatching { callRegistry.expireInvitations() }
+            runCatching { callRegistry.retryCallCards() }
+        }
+    }
+    val callSignalPolicy = vn.edu.hcmute.androidchat.backend.auth.CallSignalPolicy(dbManager, authService.privacy, callRegistry)
+    val authorizeSignal: suspend(Long, vn.edu.hcmute.androidchat.backend.chat.CallSignalPayload, String?) -> Boolean = { actor, signal, sid ->
+        callSignalPolicy.authorize(actor, signal, sid)
     }
     configureMediaFoundation(
         config = config,
+        callSessionRegistry = callRegistry,
         isBlockedBetween = { caller,target -> !canCall(caller,target) },
         pushTokenRegistry = pushTokenRegistry,
         dataSource = dbManager.dataSource,
@@ -189,14 +252,21 @@ internal fun Application.module(
                     status = "UP",
                     service = "android-chat-backend",
                     database = dbManager.healthStatus(),
-                    timestamp = Instant.now().toString()
+                    timestamp = Instant.now().toString(),
+                    push = if (pushNotificationSender.isConfigured()) "CONFIGURED" else "NOT_CONFIGURED"
                 )
             )
         }
 
-        registerChatRoutes(chatRepository, chatSessions, {a,b -> usesPrivacyStorage && withContext(Dispatchers.IO) {authService.privacy.blocked(a,b,vn.edu.hcmute.androidchat.backend.auth.BlockChannel.MESSAGES)}}, canMessage)
-        registerChatWebSocketRoutes(chatRepository, chatSessions, {a,b -> usesPrivacyStorage && withContext(Dispatchers.IO) {authService.privacy.blocked(a,b,vn.edu.hcmute.androidchat.backend.auth.BlockChannel.MESSAGES)}}, canMessage, canCall, sharesReadReceipts, authorizeSignal)
+        registerChatRoutes(chatRepository, chatSessions, {a,b -> usesPrivacyStorage && withContext(Dispatchers.IO) {authService.privacy.blocked(a,b,vn.edu.hcmute.androidchat.backend.auth.BlockChannel.MESSAGES)}}, canMessage, lookupSenderName = { userId ->
+            withContext(Dispatchers.IO) { authService.currentUser(userId).let { it.displayName.ifBlank { it.username } } }
+        })
+        registerChatWebSocketRoutes(chatRepository, chatSessions, {a,b -> usesPrivacyStorage && withContext(Dispatchers.IO) {authService.privacy.blocked(a,b,vn.edu.hcmute.androidchat.backend.auth.BlockChannel.MESSAGES)}}, canMessage, canCall, sharesReadReceipts, authorizeSignal, onDisconnected = { userId ->
+            launch { callRegistry.disconnected(userId) { !chatSessions.isUserOnline(userId) } }
+        }, presencePeers = { userId ->
+            withContext(Dispatchers.IO) { authService.listFriends(userId).items.map { it.id }.toSet() }
+        })
         registerGroupRoutes()
-        registerAuthAndUserRoutes(authService, phoneVerificationService)
+        registerAuthAndUserRoutes(authService, phoneVerificationService, chatSessions)
     }
 }
