@@ -5,6 +5,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
@@ -80,7 +86,7 @@ class OkHttpChatWebSocketClientTest {
     }
 
     @Test
-    fun networkReconnectAttemptsAreBounded() = runBlocking {
+    fun networkReconnectContinuesAfterMoreThanEightFailures() = runBlocking {
         val calls = mutableListOf<SocketCall>()
         val (transport, scope) = client(
             calls = calls,
@@ -88,12 +94,83 @@ class OkHttpChatWebSocketClientTest {
         )
 
         transport.connect("ws://127.0.0.1:8080/ws/chat", "initial-token")
-        repeat(9) { calls.last().fail() }
+        repeat(12) { calls.last().fail() }
 
-        assertEquals(9, calls.size)
-        assertEquals(WsConnectionState.DISCONNECTED, transport.connectionState.value)
+        assertEquals(13, calls.size)
+        assertEquals(WsConnectionState.RECONNECTING, transport.connectionState.value)
         transport.disconnect()
         scope.cancel()
+    }
+
+    @Test fun offlineRefreshRetriesUntilNetworkReturnsWithoutOpeningAnExpiredSocket() = runTest {
+        val calls = mutableListOf<SocketCall>()
+        var reads = 0
+        val (transport, _) = client(calls, {
+            if (++reads <= 12) throw IOException("offline")
+            "current-token"
+        }, testScope = this, delayMs = 10)
+        transport.connectWhenReady("ws://127.0.0.1:8080/ws/chat")
+        advanceTimeBy(5_000); runCurrent()
+        assertEquals(13, reads)
+        assertEquals(1, calls.size)
+        assertEquals("Bearer current-token", calls.single().request.header("Authorization"))
+        transport.disconnect()
+    }
+
+    @Test fun unauthorizedRefreshKeepsRetryingNetworkFailuresButRefreshesOnlyUntilHandshake() = runTest {
+        val calls = mutableListOf<SocketCall>()
+        var refreshes = 0
+        val (transport, _) = client(calls, { "expired" }, {
+            if (++refreshes <= 2) throw IOException("offline")
+            "refreshed"
+        }, testScope = this, delayMs = 10)
+        transport.connect("ws://127.0.0.1:8080/ws/chat", "expired")
+        calls.last().fail(401)
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals(3, refreshes)
+        assertEquals(2, calls.size)
+        assertEquals("Bearer refreshed", calls.last().request.header("Authorization"))
+        calls.last().fail(401)
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals(2, calls.size)
+        assertEquals(WsConnectionState.DISCONNECTED, transport.connectionState.value)
+        transport.disconnect()
+    }
+
+    @Test fun tokenResponseAfterLogoutCannotReopenSocket() = runTest {
+        val calls = mutableListOf<SocketCall>()
+        val response = CompletableDeferred<String>()
+        val (transport, _) = client(calls, { withContext(NonCancellable) { response.await() } }, testScope = this)
+        transport.connectWhenReady("ws://127.0.0.1:8080/ws/chat")
+        runCurrent()
+        transport.disconnect()
+        response.complete("late-token")
+        runCurrent()
+        assertEquals(0, calls.size)
+        assertEquals(WsConnectionState.DISCONNECTED, transport.connectionState.value)
+    }
+
+    @Test fun backgroundStopsTokenRetriesAndForegroundRestartsThem() = runTest {
+        val calls = mutableListOf<SocketCall>()
+        var online = false
+        var reads = 0
+        val (transport, _) = client(calls, {
+            reads++
+            if (!online) throw IOException("offline")
+            "fresh"
+        }, testScope = this, delayMs = 10)
+        transport.connectWhenReady("ws://127.0.0.1:8080/ws/chat")
+        advanceTimeBy(100); runCurrent()
+        transport.setSessionActive(false)
+        val pausedReads = reads
+        advanceTimeBy(10_000); runCurrent()
+        assertEquals(pausedReads, reads)
+        assertEquals(0, calls.size)
+        online = true
+        transport.setSessionActive(true)
+        advanceTimeBy(100); runCurrent()
+        assertEquals(1, calls.size)
+        transport.disconnect()
     }
 
     @Test
@@ -119,14 +196,16 @@ class OkHttpChatWebSocketClientTest {
     private fun client(
         calls: MutableList<SocketCall>,
         accessTokenProvider: suspend () -> String?,
-        refreshAccessToken: suspend () -> String? = { "refreshed-token" }
+        refreshAccessToken: suspend () -> String? = { "refreshed-token" },
+        testScope: CoroutineScope? = null,
+        delayMs: Long = 0L
     ): Pair<OkHttpChatWebSocketClient, CoroutineScope> {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val scope = testScope ?: CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val transport = OkHttpChatWebSocketClient(
             client = OkHttpClient(),
             scope = scope,
-            baseReconnectDelayMs = 0L,
-            maxReconnectDelayMs = 0L,
+            baseReconnectDelayMs = delayMs,
+            maxReconnectDelayMs = delayMs * 10,
             accessTokenProvider = accessTokenProvider,
             refreshAccessToken = refreshAccessToken,
             socketFactory = { request, listener ->
