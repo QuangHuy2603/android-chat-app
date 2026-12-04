@@ -176,7 +176,10 @@ fun UnifiedSearchScreen(
                 if (messageResults.isNotEmpty()) {
                     item { Text(stringResource(R.string.ui04_message_matches, messageResults.size), style = MaterialTheme.typography.titleMedium) }
                     items(messageResults, key = { "message-${it.localId}" }) { message ->
-                        Text(message.content, modifier = Modifier.fillMaxWidth().clickable { onMessageClick(message) }.padding(vertical = 12.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Column(Modifier.fillMaxWidth().clickable { onMessageClick(message) }.padding(vertical = 12.dp)) {
+                            Text(vn.edu.hcmute.androidchat.feature.chat.model.ChatMessageFormatter.preview(message.type, message.content, message.metadataJson), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(vn.edu.hcmute.androidchat.feature.chat.ui.ChatTimeFormatter.formatSearchTime(message.createdAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
                 if (state.hasSearched && !state.isLoading && state.errorMessage == null && state.users.isEmpty() && conversations.isEmpty() && messageResults.isEmpty()) {

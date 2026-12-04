@@ -59,6 +59,8 @@ class OkHttpChatWebSocketClient(
     @Volatile
     private var manualDisconnect = false
 
+    @Volatile private var sessionActive = true
+
     @Volatile
     private var lastWsUrl: String? = null
 
@@ -71,6 +73,11 @@ class OkHttpChatWebSocketClient(
     @Volatile
     private var unauthorizedRefreshAttempted = false
 
+    fun updateTokenProviders(access: suspend () -> String?, refresh: suspend () -> String?) {
+        reconnectTokenResolver.updateProviders(access, refresh)
+    }
+
+    @Synchronized
     override fun connect(wsUrl: String, accessToken: String) {
         if (wsUrl.isBlank() || accessToken.isBlank()) {
             _connectionState.value = WsConnectionState.DISCONNECTED
@@ -86,7 +93,9 @@ class OkHttpChatWebSocketClient(
         openSocket(wsUrl, accessToken, isReconnect = false)
     }
 
+    @Synchronized
     private fun openSocket(wsUrl: String, accessToken: String, isReconnect: Boolean) {
+        if (!sessionActive || manualDisconnect) return
         activeSocket?.close(1000, "Reconnecting")
         _connectionState.value = if (isReconnect) {
             WsConnectionState.RECONNECTING
@@ -103,13 +112,16 @@ class OkHttpChatWebSocketClient(
             request,
             object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
-                    if (activeSocket !== webSocket) return
-                    reconnectAttempt = 0
-                    unauthorizedRefreshAttempted = false
-                    _connectionState.value = WsConnectionState.CONNECTED
+                    synchronized(this@OkHttpChatWebSocketClient) {
+                        if (activeSocket !== webSocket) return
+                        reconnectAttempt = 0
+                        unauthorizedRefreshAttempted = false
+                        _connectionState.value = WsConnectionState.CONNECTED
+                    }
                 }
 
                 override fun onMessage(webSocket: WebSocket, text: String) {
+                    if (activeSocket !== webSocket || !sessionActive) return
                     ChatRealtimeParser.decodeEvent(text)?.let { event ->
                         _events.tryEmit(event)
                     }
@@ -120,38 +132,43 @@ class OkHttpChatWebSocketClient(
                 }
 
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                    if (activeSocket !== webSocket) return
-                    activeSocket = null
-                    if (!manualDisconnect && code != 1008) {
-                        scheduleReconnect(forceRefresh = false)
-                    } else {
-                        _connectionState.value = WsConnectionState.DISCONNECTED
+                    synchronized(this@OkHttpChatWebSocketClient) {
+                        if (activeSocket !== webSocket) return
+                        activeSocket = null
+                        if (!manualDisconnect && code != 1008) {
+                            scheduleReconnect(forceRefresh = false)
+                        } else {
+                            _connectionState.value = WsConnectionState.DISCONNECTED
+                        }
                     }
                 }
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                    if (activeSocket !== webSocket) return
-                    activeSocket = null
-                    _events.tryEmit(
-                        ChatServerEvent.Error(
-                            requestId = null,
-                            code = "WS_CONNECTION_FAILED",
-                            message = t.message ?: "WebSocket connection failed"
+                    synchronized(this@OkHttpChatWebSocketClient) {
+                        if (activeSocket !== webSocket) return
+                        activeSocket = null
+                        _events.tryEmit(
+                            ChatServerEvent.Error(
+                                requestId = null,
+                                code = "WS_CONNECTION_FAILED",
+                                message = t.message ?: "WebSocket connection failed"
+                            )
                         )
-                    )
-                    if (!manualDisconnect && response?.code == 401 && !unauthorizedRefreshAttempted) {
-                        unauthorizedRefreshAttempted = true
-                        scheduleReconnect(forceRefresh = true)
-                    } else if (!manualDisconnect && response?.code != 401) {
-                        scheduleReconnect(forceRefresh = false)
-                    } else {
-                        _connectionState.value = WsConnectionState.DISCONNECTED
+                        if (!manualDisconnect && response?.code == 401 && !unauthorizedRefreshAttempted) {
+                            unauthorizedRefreshAttempted = true
+                            scheduleReconnect(forceRefresh = true)
+                        } else if (!manualDisconnect && response?.code != 401) {
+                            scheduleReconnect(forceRefresh = false)
+                        } else {
+                            _connectionState.value = WsConnectionState.DISCONNECTED
+                        }
                     }
                 }
             }
         )
     }
 
+    @Synchronized
     private fun scheduleReconnect(forceRefresh: Boolean) {
         val url = lastWsUrl
         if (reconnectAttempt >= MAX_RECONNECT_ATTEMPTS) {
@@ -165,7 +182,7 @@ class OkHttpChatWebSocketClient(
             _connectionState.value = WsConnectionState.DISCONNECTED
             return
         }
-        if (manualDisconnect || url.isNullOrBlank() || lastAccessToken.isNullOrBlank()) {
+        if (!sessionActive || manualDisconnect || url.isNullOrBlank() || lastAccessToken.isNullOrBlank()) {
             _connectionState.value = WsConnectionState.DISCONNECTED
             return
         }
@@ -176,7 +193,7 @@ class OkHttpChatWebSocketClient(
         _connectionState.value = WsConnectionState.RECONNECTING
         reconnectJob = scope.launch {
             delay(delayMs)
-            if (!manualDisconnect) {
+            if (!manualDisconnect && sessionActive) {
                 val token = try {
                     reconnectTokenResolver.resolve(forceRefresh)
                 } catch (exception: CancellationException) {
@@ -184,7 +201,7 @@ class OkHttpChatWebSocketClient(
                 } catch (_: Exception) {
                     null
                 }
-                if (token.isNullOrBlank() || manualDisconnect) {
+                if (token.isNullOrBlank() || manualDisconnect || !sessionActive) {
                     _events.tryEmit(
                         ChatServerEvent.Error(
                             requestId = null,
@@ -202,6 +219,24 @@ class OkHttpChatWebSocketClient(
         }
     }
 
+    @Synchronized
+    fun setSessionActive(active: Boolean) {
+        if (sessionActive == active) return
+        sessionActive = active
+        reconnectJob?.cancel()
+        reconnectJob = null
+        if (!active) {
+            val socket = activeSocket
+            activeSocket = null
+            socket?.close(1000, "App background")
+            _connectionState.value = WsConnectionState.DISCONNECTED
+        } else if (!manualDisconnect && lastWsUrl != null) {
+            reconnectAttempt = 0
+            scheduleReconnect(forceRefresh = false)
+        }
+    }
+
+    @Synchronized
     override fun disconnect() {
         manualDisconnect = true
         reconnectJob?.cancel()
@@ -216,6 +251,8 @@ class OkHttpChatWebSocketClient(
         socket?.close(1000, "Client disconnect")
         _connectionState.value = WsConnectionState.DISCONNECTED
     }
+
+    fun syncPresence(): Boolean = activeSocket?.send(ChatRealtimeParser.encodePresenceSync()) ?: false
 
     override fun sendMessage(
         clientMessageId: String,
@@ -271,6 +308,19 @@ class OkHttpChatWebSocketClient(
                 sdpOrCandidate = sdpOrCandidate
             )
         )
+    }
+
+    override fun sendCallNegotiation(
+        conversationId: Long,
+        callId: String,
+        signalType: String,
+        targetUserId: Long?,
+        sdpOrCandidate: String?,
+        negotiationId: String?
+    ): Boolean {
+        val socket = activeSocket ?: return false
+        return socket.send(ChatRealtimeParser.encodeCallSignal(conversationId, callId, signalType,
+            targetUserId, sdpOrCandidate, requestId = callId, negotiationId = negotiationId))
     }
 
     private companion object {

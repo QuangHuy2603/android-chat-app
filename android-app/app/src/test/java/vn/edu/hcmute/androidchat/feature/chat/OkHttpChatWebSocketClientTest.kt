@@ -96,6 +96,26 @@ class OkHttpChatWebSocketClientTest {
         scope.cancel()
     }
 
+    @Test
+    fun backgroundPausesReconnectAndForegroundUsesFreshToken() = runBlocking {
+        val calls = mutableListOf<SocketCall>()
+        val (transport, scope) = client(calls, { "fresh-token" })
+        transport.connect("ws://127.0.0.1:8080/ws/chat", "initial-token")
+        val stale = calls.single()
+        transport.setSessionActive(false)
+        stale.fail()
+        assertEquals(1, calls.size)
+        assertEquals(WsConnectionState.DISCONNECTED, transport.connectionState.value)
+        transport.setSessionActive(true)
+        assertEquals(2, calls.size)
+        assertEquals("Bearer fresh-token", calls.last().request.header("Authorization"))
+        transport.disconnect()
+        transport.setSessionActive(false)
+        transport.setSessionActive(true)
+        assertEquals(2, calls.size)
+        scope.cancel()
+    }
+
     private fun client(
         calls: MutableList<SocketCall>,
         accessTokenProvider: suspend () -> String?,

@@ -30,7 +30,7 @@ fun DirectChatTopBar(title: String,onBack: () -> Unit,onVoice: () -> Unit,onVide
 /** Shared direct/group chrome; the name region opens the conversation-specific Info destination; the three icon callbacks stay independent. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatRoomTopBar(title:String,isGroup:Boolean,onBack:()->Unit,onVoice:()->Unit,onVideo:()->Unit,onInfo:()->Unit) {
+fun ChatRoomTopBar(title:String,isGroup:Boolean,onBack:()->Unit,onVoice:()->Unit,onVideo:()->Unit,onInfo:()->Unit,subtitle:String?=null) {
     val dark=MaterialTheme.colorScheme.background.luminance()<.5f
     val ink=if(dark) MaterialTheme.colorScheme.onPrimaryContainer else Color.White
     TopAppBar(modifier=Modifier.testTag(if(isGroup) "group_chat_topbar" else "direct_chat_topbar"),
@@ -40,7 +40,10 @@ fun ChatRoomTopBar(title:String,isGroup:Boolean,onBack:()->Unit,onVoice:()->Unit
             Icon(Icons.AutoMirrored.Filled.ArrowBack,stringResource(R.string.chat_back)) } },
         title={ Box(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag(if(isGroup) "group_chat_info_entry" else "direct_chat_info_entry")
             .clickable(role=Role.Button,onClickLabel=stringResource(if(isGroup) R.string.ui16_group_info else R.string.ui12_info),onClick=onInfo),contentAlignment=Alignment.CenterStart) {
-                Text(title,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleMedium,modifier=Modifier.testTag(if(isGroup) "group_chat_title" else "direct_chat_title"))
+                Column {
+                    Text(title,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleMedium,modifier=Modifier.testTag(if(isGroup) "group_chat_title" else "direct_chat_title"))
+                    if (!subtitle.isNullOrBlank()) Text(subtitle, maxLines=1, overflow=TextOverflow.Ellipsis, style=MaterialTheme.typography.labelSmall, modifier=Modifier.testTag("chat_presence_subtitle"))
+                }
             } },
         actions={
             IconButton(onClick=onVoice,modifier=Modifier.size(48.dp).testTag("chat_voice")) { Icon(Icons.Filled.Call,stringResource(R.string.ui11_voice_call)) }

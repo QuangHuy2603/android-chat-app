@@ -28,18 +28,22 @@ import vn.edu.hcmute.androidchat.feature.chat.model.WsConnectionState
 class ChatListViewModel(
     private val transport: ChatRealtimeTransport? = null,
     private val apiService: ChatApiService? = null,
-    private val localCache: ChatLocalCache? = null
+    private val localCache: ChatLocalCache? = null,
+    private val tokens: vn.edu.hcmute.androidchat.feature.auth.session.AuthTokenProvider? = null
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ChatListUiState())
     val uiState: StateFlow<ChatListUiState> = _uiState.asStateFlow()
 
+    private var conversationLoadJob: Job? = null
+    private var conversationLoadRevision = 0L
     private var messageSearchJob: Job? = null
     private var messageSearchRevision = 0L
     private var activeCurrentUserId: Long = 0L
     private var activeConversationId: Long? = null
     private var lastBaseUrl: String? = null
-    private var lastAccessToken: String? = null
     private val peerPresenceByUserId = mutableMapOf<Long, Pair<Boolean, String?>>()
+    private val _peerPresence = MutableStateFlow<Map<Long, Pair<Boolean, String?>>>(emptyMap())
+    val peerPresence = _peerPresence.asStateFlow()
     private val sentDeliveredReceiptIds = mutableSetOf<Long>()
 
     init {
@@ -50,8 +54,8 @@ class ChatListViewModel(
                     onConnectionStateChanged(state)
                     if (state == WsConnectionState.CONNECTED && previous != WsConnectionState.CONNECTED) {
                         val baseUrl = lastBaseUrl
-                        val token = lastAccessToken
-                        if (!baseUrl.isNullOrBlank() && !token.isNullOrBlank()) {
+                        val token = currentAccessToken()
+                        if (!baseUrl.isNullOrBlank()) {
                             loadConversations(baseUrl, token)
                         }
                     }
@@ -104,11 +108,24 @@ class ChatListViewModel(
         }
     }
 
+    fun restoreCachedConversations() {
+        val revision = ++conversationLoadRevision
+        conversationLoadJob?.cancel()
+        conversationLoadJob = viewModelScope.launch {
+            val cached = runCatching { localCache?.getConversations().orEmpty() }.getOrDefault(emptyList())
+            currentCoroutineContext().ensureActive()
+            if (revision == conversationLoadRevision) _uiState.update { it.copy(conversations = cached) }
+        }
+    }
+
     fun loadConversations(baseUrl: String, accessToken: String) {
         lastBaseUrl = baseUrl
-        lastAccessToken = accessToken
-        viewModelScope.launch {
+        conversationLoadJob?.cancel()
+        val revision = ++conversationLoadRevision
+        conversationLoadJob = viewModelScope.launch {
             val cached = runCatching { localCache?.getConversations().orEmpty() }.getOrDefault(emptyList())
+            currentCoroutineContext().ensureActive()
+            if (revision != conversationLoadRevision) return@launch
             if (cached.isNotEmpty() && _uiState.value.conversations.isEmpty()) {
                 _uiState.update {
                     it.copy(
@@ -127,6 +144,8 @@ class ChatListViewModel(
                     return@launch
                 }
 
+            currentCoroutineContext().ensureActive()
+            if (revision != conversationLoadRevision) return@launch
             remote.onSuccess { page ->
                 setConversations(page.items)
                 runCatching { localCache?.saveConversations(_uiState.value.conversations) }
@@ -190,28 +209,37 @@ class ChatListViewModel(
         messageSearchJob?.cancel()
         val revision = ++messageSearchRevision
         messageSearchJob = viewModelScope.launch {
-            service.searchMessages(
-                baseUrl = baseUrl,
-                accessToken = accessToken,
-                conversationId = null,
-                query = trimmed,
-                currentUserId = activeCurrentUserId
-            ).onSuccess { page ->
-                currentCoroutineContext().ensureActive()
-                if (revision != messageSearchRevision) return@onSuccess
-                _uiState.update { it.copy(searchMessageResults = page.items) }
-            }.onFailure { err ->
-                currentCoroutineContext().ensureActive()
-                if (revision != messageSearchRevision) return@onFailure
-                setError(err.message ?: "Failed to search messages")
+            var cursor: String? = null
+            val results = mutableListOf<vn.edu.hcmute.androidchat.feature.chat.model.MessageUiModel>()
+            try {
+                do {
+                    val page = service.searchMessages(baseUrl, accessToken, null, trimmed, activeCurrentUserId, cursor, 100).getOrThrow()
+                    currentCoroutineContext().ensureActive()
+                    if (revision != messageSearchRevision) return@launch
+                    results += page.items
+                    _uiState.update { it.copy(searchMessageResults = results.distinctBy { message -> message.serverId }) }
+                    val next = page.nextCursor
+                    if (!page.hasMore || next == null) break
+                    if (next == cursor) error("Search cursor did not advance")
+                    cursor = next
+                } while (true)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                if (revision == messageSearchRevision) setError(failure.message ?: "Failed to search messages")
             }
         }
     }
 
     fun onConnectionStateChanged(state: WsConnectionState) {
+        if (state != WsConnectionState.CONNECTED) {
+            peerPresenceByUserId.replaceAll { _, value -> false to value.second }
+            _peerPresence.value = peerPresenceByUserId.toMap()
+        }
         _uiState.update {
             it.copy(
                 connectionState = state,
+                conversations = if (state == WsConnectionState.CONNECTED) it.conversations else it.conversations.map { conversation -> conversation.copy(isOnline = false) },
                 errorMessage = if (state == WsConnectionState.CONNECTED) null else it.errorMessage
             )
         }
@@ -284,6 +312,7 @@ class ChatListViewModel(
     private fun handleServerEvent(event: ChatServerEvent) {
         when (event) {
             is ChatServerEvent.MessageCreated -> {
+                if (_uiState.value.conversations.none { it.id == event.conversationId }) reloadConversations()
                 val isIncoming = activeCurrentUserId == 0L || event.senderId != activeCurrentUserId
                 val isInActiveRoom = event.conversationId == activeConversationId
                 val shouldIncrementUnread = isIncoming && !isInActiveRoom
@@ -292,7 +321,7 @@ class ChatListViewModel(
                         conversations = state.conversations.map { item ->
                             if (item.id == event.conversationId) {
                                 item.copy(
-                                    lastMessagePreview = ChatMessageFormatter.sanitizePreview(event.content),
+                                    lastMessagePreview = ChatMessageFormatter.preview(event.type, event.content, event.metadataJson, event.senderName),
                                     lastMessageTime = event.createdAt,
                                     unreadCount = if (shouldIncrementUnread) item.unreadCount + 1 else item.unreadCount
                                 )
@@ -327,6 +356,7 @@ class ChatListViewModel(
                 val previousLastSeen = peerPresenceByUserId[event.userId]?.second
                 val normalizedLastSeen = event.lastSeenAt.takeIf { it.isNotBlank() } ?: previousLastSeen
                 peerPresenceByUserId[event.userId] = isOnline to normalizedLastSeen
+                _peerPresence.value = peerPresenceByUserId.toMap()
                 _uiState.update { state ->
                     state.copy(
                         conversations = state.conversations.map { item ->
@@ -351,6 +381,8 @@ class ChatListViewModel(
                 updateConversationPreview(event.conversationId, "Tin nhắn đã được thu hồi")
             }
 
+            is ChatServerEvent.GroupMembersChanged -> reloadConversations()
+
             is ChatServerEvent.Error -> {
                 if (event.code != "WS_CONNECTION_FAILED") {
                     setError(event.message)
@@ -358,6 +390,20 @@ class ChatListViewModel(
             }
             else -> Unit
         }
+    }
+
+    private fun reloadConversations() {
+        val baseUrl = lastBaseUrl ?: return
+        viewModelScope.launch { loadConversations(baseUrl, currentAccessToken()) }
+    }
+
+    private suspend fun currentAccessToken(): String = try {
+        tokens?.accessToken().orEmpty()
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        // The API resolves authorization again and reports failures through Result.
+        ""
     }
 
     private fun updateConversationPreview(conversationId: Long, preview: String) {

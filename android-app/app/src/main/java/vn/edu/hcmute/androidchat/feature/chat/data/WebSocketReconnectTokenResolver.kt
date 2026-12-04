@@ -2,9 +2,13 @@ package vn.edu.hcmute.androidchat.feature.chat.data
 
 /** Resolves a current token for reconnects without falling back to an expired token. */
 internal class WebSocketReconnectTokenResolver(
-    private val accessTokenProvider: (suspend () -> String?)?,
-    private val refreshAccessToken: (suspend () -> String?)?
+    private var accessTokenProvider: (suspend () -> String?)?,
+    private var refreshAccessToken: (suspend () -> String?)?
 ) {
+    fun updateProviders(access: suspend () -> String?, refresh: suspend () -> String?) {
+        accessTokenProvider = access
+        refreshAccessToken = refresh
+    }
     @Volatile
     private var initialToken: String? = null
 
@@ -13,13 +17,15 @@ internal class WebSocketReconnectTokenResolver(
     }
 
     suspend fun resolve(forceRefresh: Boolean): String? {
+        val access = accessTokenProvider
+        val refresh = refreshAccessToken
         if (forceRefresh) {
             return when {
-                refreshAccessToken != null -> refreshAccessToken.invoke()
-                accessTokenProvider != null -> null
+                refresh != null -> refresh.invoke()
+                access != null -> null
                 else -> initialToken
             }
         }
-        return accessTokenProvider?.invoke() ?: if (accessTokenProvider == null) initialToken else null
+        return access?.invoke() ?: if (access == null) initialToken else null
     }
 }

@@ -15,7 +15,7 @@ class PostgresConversationTitleTest {
     @Test
     fun titlesAreViewerSpecificLiveAndDoNotExposeInactivePeers() = runBlocking {
         val url = requireNotNull(System.getenv("QA_DB_URL"))
-        require(url == "jdbc:postgresql://127.0.0.1:55484/android_chat_qa") { "Only the isolated QA database is permitted" }
+        requireIsolatedQaDatabase(url)
         val ds = PGSimpleDataSource().apply {
             setURL(url)
             user = "postgres"

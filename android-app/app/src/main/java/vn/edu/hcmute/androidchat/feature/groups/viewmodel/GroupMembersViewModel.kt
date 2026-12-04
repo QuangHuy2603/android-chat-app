@@ -19,7 +19,10 @@ data class GroupMembersUiState(
     val currentUserId: Long = 0L,
     val availableFriends: List<GroupMemberUiModel> = emptyList(),
     val addMemberQuery: String = "",
-    val hasLeftGroup: Boolean = false
+    val hasLeftGroup: Boolean = false,
+    val isRenaming: Boolean = false,
+    val renameFailed: Boolean = false,
+    val renameRevision: Long = 0
 ) {
     val currentUserRole: GroupRole?
         get() = members.firstOrNull { it.userId == currentUserId }?.role
@@ -51,6 +54,21 @@ class GroupMembersViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(GroupMembersUiState())
     val uiState: StateFlow<GroupMembersUiState> = _uiState.asStateFlow()
+
+    fun renameGroup(baseUrl: String, conversationId: Long, name: String, onRenamed: (String) -> Unit) {
+        if (_uiState.value.conversationId != conversationId || !_uiState.value.canManageMembers || _uiState.value.isRenaming) return
+        val generation = loadGeneration
+        _uiState.update { it.copy(isRenaming = true, renameFailed = false) }
+        viewModelScope.launch {
+            apiService.renameGroup(baseUrl, "", conversationId, name).onSuccess { conversation ->
+                if (generation != loadGeneration || _uiState.value.conversationId != conversationId) return@onSuccess
+                _uiState.update { it.copy(isRenaming = false, renameRevision = it.renameRevision + 1) }
+                onRenamed(conversation.title)
+            }.onFailure {
+                if (generation == loadGeneration) _uiState.update { it.copy(isRenaming = false, renameFailed = true) }
+            }
+        }
+    }
 
     fun setCurrentUserId(userId: Long) {
         if (userId > 0L) {
@@ -113,7 +131,7 @@ class GroupMembersViewModel(
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
-                            members = state.members.map { if (it.userId == targetUserId) updated else it }
+                            members = state.members.map { if (it.userId == targetUserId) updated else if (newRole == GroupRole.OWNER && it.userId == state.currentUserId) it.copy(role = GroupRole.ADMIN) else it }
                         )
                     }
                 }

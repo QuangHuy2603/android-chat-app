@@ -26,16 +26,45 @@ fun Route.registerChatRoutes(
     repository: ChatRepository,
     sessions: ChatSessionRegistry? = null,
     isBlockedBetween: suspend (Long, Long) -> Boolean = { _, _ -> false },
-    canMessage: suspend (Long, Long) -> Boolean = { _, _ -> true }
+    canMessage: suspend (Long, Long) -> Boolean = { _, _ -> true },
+    lookupSenderName: suspend (Long) -> String? = { null }
 ) {
     authenticate(AUTH_JWT_NAME) {
+        get("/conversations/{id}/appearance") {
+            val userId = call.principal<JWTPrincipal>()?.authenticatedUserId()
+                ?: return@get call.respondError(HttpStatusCode.Unauthorized, "UNAUTHORIZED", "Invalid authenticated principal")
+            val id = call.parameters["id"]?.toLongOrNull()?.takeIf { it > 0 }
+                ?: return@get call.respondError(HttpStatusCode.BadRequest, "VALIDATION_ERROR", "Invalid conversation ID")
+            val value = repository.getAppearance(userId, id)
+                ?: return@get call.respondError(HttpStatusCode.NotFound, "NOT_FOUND", "Conversation was not found")
+            call.respond(value)
+        }
+        patch("/conversations/{id}/appearance") {
+            val userId = call.principal<JWTPrincipal>()?.authenticatedUserId()
+                ?: return@patch call.respondError(HttpStatusCode.Unauthorized, "UNAUTHORIZED", "Invalid authenticated principal")
+            val id = call.parameters["id"]?.toLongOrNull()?.takeIf { it > 0 }
+                ?: return@patch call.respondError(HttpStatusCode.BadRequest, "VALIDATION_ERROR", "Invalid conversation ID")
+            val body = runCatching { call.receiveNullable<UpdateConversationAppearanceRequest>() }.getOrNull()
+            if (body == null || body.wallpaper !in conversationWallpapers) {
+                return@patch call.respondError(HttpStatusCode.BadRequest, "VALIDATION_ERROR", "Invalid wallpaper")
+            }
+            val peer = repository.directPeerUserId(id, userId)
+            if (peer != null && isBlockedBetween(userId, peer)) {
+                return@patch call.respondError(HttpStatusCode.Forbidden, "BLOCKED", "Interaction is blocked between these users")
+            }
+            val value = repository.updateAppearance(userId, id, body.wallpaper)
+                ?: return@patch call.respondError(HttpStatusCode.NotFound, "NOT_FOUND", "Conversation was not found")
+            sessions?.broadcastToUsers(repository.activeMemberIds(id), "conversation.appearance_changed", null, value)
+            call.respond(value)
+        }
+
         get("/conversations") {
             val userId = call.principal<JWTPrincipal>()?.authenticatedUserId()
                 ?: return@get call.respondError(HttpStatusCode.Unauthorized, "UNAUTHORIZED", "Invalid authenticated principal")
 
             val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, 100) ?: 30
             val rawItems = repository.listConversations(userId = userId, limit = limit)
-            val items = enrichConversationsWithPresence(rawItems, repository, sessions)
+            val items = enrichConversationsWithPresence(rawItems, repository, sessions, lookupSenderName)
 
             call.respond(
                 HttpStatusCode.OK,
@@ -75,7 +104,7 @@ fun Route.registerChatRoutes(
                 targetUserId = body.targetUserId,
                 nowIso = Instant.now().toString()
             )
-            val conversation = enrichConversationsWithPresence(listOf(rawConversation), repository, sessions).first()
+            val conversation = enrichConversationsWithPresence(listOf(rawConversation), repository, sessions, lookupSenderName).first()
             emitDirectConversationPresence(
                 userId = userId,
                 targetUserId = body.targetUserId,
@@ -99,8 +128,27 @@ fun Route.registerChatRoutes(
                 memberIds = body.memberIds,
                 nowIso = Instant.now().toString()
             )) {
-                is GroupOpResult.Ok -> call.respond(HttpStatusCode.Created, res.value)
+                is GroupOpResult.Ok -> {
+                    broadcastGroupMembersChanged(repository, sessions, res.value.id, "CREATED", userId, body.memberIds, lookupSenderName)
+                    call.respond(HttpStatusCode.Created, res.value)
+                }
                 is GroupOpResult.Err -> call.respondError(HttpStatusCode.fromValue(res.statusCode), res.code, res.message)
+            }
+        }
+
+        patch("/conversations/{id}") {
+            val userId = call.principal<JWTPrincipal>()?.authenticatedUserId()
+                ?: return@patch call.respondError(HttpStatusCode.Unauthorized, "UNAUTHORIZED", "Invalid authenticated principal")
+            val id = call.parameters["id"]?.toLongOrNull()?.takeIf { it > 0 }
+                ?: return@patch call.respondError(HttpStatusCode.BadRequest, "VALIDATION_ERROR", "Invalid conversation id")
+            val body = runCatching { call.receiveNullable<RenameGroupRequest>() }.getOrNull()
+                ?: return@patch call.respondError(HttpStatusCode.BadRequest, "VALIDATION_ERROR", "Invalid request body")
+            when (val result = repository.renameGroup(userId, id, body.name, Instant.now().toString())) {
+                is GroupOpResult.Ok -> {
+                    broadcastGroupMembersChanged(repository, sessions, id, "RENAMED", userId, emptyList(), lookupSenderName, conversationName = result.value.name)
+                    call.respond(HttpStatusCode.OK, result.value)
+                }
+                is GroupOpResult.Err -> call.respondError(HttpStatusCode.fromValue(result.statusCode), result.code, result.message)
             }
         }
 
@@ -138,7 +186,7 @@ fun Route.registerChatRoutes(
                         conversationId = conversationId,
                         action = "ADDED",
                         actorUserId = userId,
-                        targetUserIds = targetUserIds
+                        targetUserIds = targetUserIds, lookupName = lookupSenderName
                     )
                     call.respond(HttpStatusCode.OK, res.value)
                 }
@@ -169,7 +217,7 @@ fun Route.registerChatRoutes(
                         conversationId = conversationId,
                         action = "ROLE_UPDATED",
                         actorUserId = userId,
-                        targetUserIds = listOf(targetUserId)
+                        targetUserIds = listOf(targetUserId), lookupName = lookupSenderName, role = body.role
                     )
                     call.respond(HttpStatusCode.OK, res.value)
                 }
@@ -198,7 +246,7 @@ fun Route.registerChatRoutes(
                         conversationId = conversationId,
                         action = if (userId == targetUserId) "LEFT" else "REMOVED",
                         actorUserId = userId,
-                        targetUserIds = listOf(targetUserId)
+                        targetUserIds = listOf(targetUserId), lookupName = lookupSenderName
                     )
                     call.respond(HttpStatusCode.NoContent)
                 }
@@ -408,7 +456,7 @@ fun Route.registerChatRoutes(
             when (val res = repository.setConversationPinned(userId, conversationId, body.pinned, Instant.now().toString())) {
                 is GroupOpResult.Ok -> call.respond(
                     HttpStatusCode.OK,
-                    enrichConversationsWithPresence(listOf(res.value), repository, sessions).first()
+                    enrichConversationsWithPresence(listOf(res.value), repository, sessions, lookupSenderName).first()
                 )
                 is GroupOpResult.Err -> call.respondError(HttpStatusCode.fromValue(res.statusCode), res.code, res.message)
             }
@@ -507,11 +555,22 @@ private suspend fun broadcastGroupMembersChanged(
     conversationId: Long,
     action: String,
     actorUserId: Long,
-    targetUserIds: List<Long>
+    targetUserIds: List<Long>,
+    lookupName: suspend (Long) -> String? = { null },
+    role: String? = null,
+    conversationName: String? = null
 ) {
-    if (sessions == null) return
+    suspend fun displayName(id: Long): String = try { lookupName(id)?.takeIf { it.isNotBlank() } ?: "Thành viên" }
+        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (_: Exception) { "Thành viên" }
+    val actor = displayName(actorUserId)
+    val targets = targetUserIds.map { displayName(it) }.joinToString(", ")
+    val payload = groupSystemPayload(conversationId, action, actor, targets, role, conversationName)
+    val saved = repository.saveSystemMessage(actorUserId, payload, Instant.now().toString())
+    check(saved.errorCode == null && saved.isMember) { "Could not persist group event" }
+    saved.created?.let { message -> sessions?.broadcastToUsers(repository.activeMemberIds(conversationId), "message.created", null, message) }
     val recipients = repository.activeMemberIds(conversationId) + targetUserIds
-    sessions.broadcastToUsers(
+    sessions?.broadcastToUsers(
         userIds = recipients,
         type = "group.members_changed",
         requestId = null,
@@ -519,7 +578,7 @@ private suspend fun broadcastGroupMembersChanged(
             conversationId = conversationId,
             action = action,
             actorUserId = actorUserId,
-            targetUserIds = targetUserIds
+            targetUserIds = targetUserIds, conversationName = conversationName
         )
     )
 }
@@ -527,7 +586,8 @@ private suspend fun broadcastGroupMembersChanged(
 private suspend fun enrichConversationsWithPresence(
     items: List<ConversationSummaryDto>,
     repository: ChatRepository,
-    sessions: ChatSessionRegistry?
+    sessions: ChatSessionRegistry?,
+    lookupSenderName: suspend (Long) -> String?
 ): List<ConversationSummaryDto> {
     val missingLastSeenPeerIds = items
         .filter { it.type == "DIRECT" && it.peerUserId != null && it.peerLastSeenAt == null }
@@ -538,7 +598,9 @@ private suspend fun enrichConversationsWithPresence(
     } else {
         emptyMap()
     }
-    return items.map { item ->
+    return items.map { raw ->
+        val message = raw.lastMessage
+        val item = if (message != null) raw.copy(lastMessage = message.copy(senderName = runCatching { lookupSenderName(message.senderId) }.getOrNull())) else raw
         val peerId = item.peerUserId
         if (item.type == "DIRECT" && peerId != null) {
             item.copy(
