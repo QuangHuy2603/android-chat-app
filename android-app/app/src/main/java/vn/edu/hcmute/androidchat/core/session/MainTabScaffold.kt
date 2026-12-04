@@ -18,11 +18,11 @@ enum class MainTab { CHATS, CONTACTS, PROFILE }
 
 @Composable
 fun MainTabScaffold(selected: MainTab?, onSelect: (MainTab) -> Unit,
-    onSearch: () -> Unit, onCreateGroup: () -> Unit, onFriendRequests: () -> Unit, profileTopBar: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+    onSearch: () -> Unit, onCreateGroup: () -> Unit, onFriendRequests: () -> Unit, profileTopBar: (@Composable () -> Unit)? = null, incomingRequestCount: Int = 0, onScanQr: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Scaffold(contentWindowInsets = WindowInsets(0.dp), topBar = {
         if(selected == MainTab.PROFILE) profileTopBar?.invoke()
-        else if(selected != null) MainSearchTopBar(onSearch, onCreateGroup, onFriendRequests)
+        else if(selected != null) MainSearchTopBar(onSearch, onCreateGroup, onFriendRequests, incomingRequestCount, onScanQr)
     }, bottomBar = {
         if (selected != null && !imeOpen) NavigationBar(modifier = Modifier.testTag("main_bottom_nav")) {
             MainTab.entries.forEach { tab ->
@@ -32,8 +32,10 @@ fun MainTabScaffold(selected: MainTab?, onSelect: (MainTab) -> Unit,
                 })
                 NavigationBarItem(selected = selected == tab, onClick = { if (selected != tab) onSelect(tab) },
                     modifier = Modifier.testTag("main_tab_${tab.name}"), icon = {
+                        BadgedBox(badge = { if (tab == MainTab.CONTACTS && incomingRequestCount > 0) Badge { Text(incomingRequestCount.toString()) } }) {
                         Icon(when(tab) { MainTab.CHATS -> Icons.Filled.ChatBubble; MainTab.CONTACTS -> Icons.Outlined.People
                             MainTab.PROFILE -> Icons.Outlined.Person }, contentDescription = null)
+                        }
                     }, label = { Text(label, maxLines = 1) })
             }
         }

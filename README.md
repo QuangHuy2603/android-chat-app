@@ -1,7 +1,11 @@
 
 # Android Chat Application
 
+> Bản QA đang được ổn định trên branch `codex/stable-local-qa`. Xem [báo cáo hiện tại](docs/qa/stable_local/READINESS.md) trước khi dùng các báo cáo QA cũ. APK/backend phải được build cùng source; gọi nhóm và FCM trên thiết bị chỉ được nghiệm thu khi có bằng chứng thực tế.
+
 Đồ án cuối kỳ môn Lập trình di động Android.
+
+AI disclosure (2026-12-04): Codex hỗ trợ sửa đồng bộ CHAT, quyền forward media, danh bạ/Retry, voice playback, vòng đời REST/WebSocket cuộc gọi, shared WebRTC capture, foreground service, FCM và regression tests. Nhóm cần review các thay đổi liên module và giải thích được trước khi merge. Không tạo commit hoặc lịch sử đóng góp thay thành viên.
 
 ## 1. Công nghệ sử dụng
 
@@ -131,3 +135,17 @@ UI-05: AI hỗ trợ thay password text toggle bằng Material eye icons, dùng 
 
 
 UI-06: AI hỗ trợ UnifiedSearchScreen chung cho Chat/Contacts, route state retention và per-user Recent public references. Không thêm Backend/schema/history endpoint hay sửa media/call logic. Evidence thật, phân loại live/render/unit và giới hạn: docs/qa/ui06_unified_search/.
+
+AI hỗ trợ bổ sung luồng lời mời kết bạn: WebSocket/FCM offline, điều hướng thông báo, badge đếm lời mời đến và thời gian tương đối VI/EN. Contract và giới hạn kiểm thử: `docs/api-contract.md`, `docs/qa/friend_requests.md`.
+
+AI hỗ trợ sửa khôi phục phiên offline, tên người gửi trong thông báo và inset/bottom sheet màn chat. Lượt sửa này chỉ cập nhật code và test hồi quy, không build APK theo yêu cầu; xem `docs/qa/offline_notifications_insets.md`.
+
+AI hỗ trợ bổ sung Snackbar ghim/bỏ ghim, đồng bộ nền cuộc trò chuyện qua backend/WebSocket, trạng thái hồ sơ trống và cập nhật biệt danh bằng StateFlow. Chỉ sửa code/test, chưa build hoặc chạy thiết bị; xem `docs/qa/chat_experience.md`.
+
+AI hỗ trợ sửa các mục cuộc gọi 11–16: tên/biệt danh người gọi, timeout/cuộc gọi nhỡ, thẻ cuộc gọi trong chat, reset signaling và vòng đời renderer/WebRTC. Có migration mới V011; chưa áp dụng DB, chưa build APK hoặc chạy test/thiết bị ở lượt sửa này. Xem `docs/qa/call_experience.md`.
+
+AI hỗ trợ các mục 17–23: gộp chọn/gửi ảnh, chụp ảnh/quay video, thời gian tìm kiếm, presence bạn bè và khi app vào nền, mô tả media và nút thao tác tin nhắn. Chỉ cập nhật source/test/tài liệu; chưa build APK hoặc chạy test/thiết bị. Chi tiết và giới hạn: [media_experience.md](docs/qa/media_experience.md).
+
+AI hỗ trợ sửa 6 mục Nhóm: token hiện hành/retry 401, sự kiện hệ thống, giao diện và nhật ký gọi nhóm, người đã xem, đổi tên/chuyển nhóm trưởng. Chưa build APK, chạy test hoặc xác minh trên thiết bị; báo cáo và giới hạn đồng bộ: [group_experience.md](docs/qa/group_experience.md).
+
+AI hỗ trợ các cải tiến QR/hồ sơ/thông báo: CameraX + ZXing quét camera/ảnh, sao chép/chia sẻ QR, nhãn quyền riêng tư và tùy chọn thông báo chat riêng/nhóm áp dụng cả foreground. Chỉ sửa source/test/tài liệu; chưa build APK hoặc chạy test/thiết bị. Xem [qr_profile_notifications.md](docs/qa/qr_profile_notifications.md).
