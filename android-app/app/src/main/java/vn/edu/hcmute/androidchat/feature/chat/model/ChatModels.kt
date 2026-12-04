@@ -64,8 +64,11 @@ data class MessageUiModel(
     val reactionCounts: Map<String, Int> = emptyMap(),
     val mediaRef: Long? = null,
     val metadataJson: String? = null,
-    val myReactions: Set<String> = emptySet()
+    val myReactions: Set<String> = emptySet(),
+    val readBy: List<MessageReadReceipt> = emptyList()
 )
+
+data class MessageReadReceipt(val userId: Long, val readAt: String, val displayName: String? = null, val avatarUrl: String? = null)
 
 data class ChatListUiState(
     val isOpeningDirect: Boolean = false,
@@ -89,6 +92,10 @@ data class ChatListUiState(
         }
 }
 
+enum class ChatRoomNotice { PINNED, UNPINNED, WALLPAPER_FAILED }
+
+data class ConversationAppearance(val conversationId: Long, val wallpaper: String, val revision: Long)
+
 data class ChatRoomUiState(
     val conversationId: Long = 0L,
     val conversationTitle: String = "",
@@ -103,7 +110,16 @@ data class ChatRoomUiState(
     val editingMessage: MessageUiModel? = null,
     val searchQuery: String = "",
     val searchResults: List<MessageUiModel> = emptyList(),
+    val searchNextCursor: String? = null,
+    val hasMoreSearch: Boolean = false,
+    val isSearching: Boolean = false,
+    val navigationTargetMessageId: Long? = null,
     val pinnedMessageIds: List<Long> = emptyList(),
+    val wallpaper: String = "default",
+    val appearanceRevision: Long = -1,
+    val isUpdatingAppearance: Boolean = false,
+    val notice: ChatRoomNotice? = null,
+    val noticeSequence: Long = 0,
     val firstVisibleMessageIndex: Int = 0,
     val firstVisibleMessageOffset: Int = 0,
     val typingUserNames: List<String> = emptyList(),
@@ -116,6 +132,29 @@ data class ChatRoomUiState(
 )
 
 object ChatMessageFormatter {
+    fun preview(
+        type: MessageType,
+        content: String?,
+        metadataJson: String? = null,
+        senderName: String? = null,
+        language: String = java.util.Locale.getDefault().language
+    ): String {
+        val vi = language == "vi"
+        if (type == MessageType.SYSTEM) return runCatching {
+            org.json.JSONObject(metadataJson.orEmpty()).optString(if (vi) "textVi" else "textEn").takeIf { it.isNotBlank() } ?: sanitizePreview(content)
+        }.getOrElse { sanitizePreview(content) }
+        val count = runCatching { org.json.JSONObject(metadataJson.orEmpty()).optInt("imageCount", 1) }.getOrDefault(1)
+        val action = when (type) {
+            MessageType.IMAGE -> if (vi) {
+                if (count > 1) "đã gửi nhiều ảnh" else "đã gửi 1 ảnh"
+            } else if (count > 1) "sent multiple photos" else "sent a photo"
+            MessageType.VIDEO -> if (vi) "đã gửi 1 video" else "sent a video"
+            else -> return sanitizePreview(content)
+        }
+        val sender = senderName?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+        return if (sender != null) "$sender $action" else action.replaceFirstChar { it.titlecase() }
+    }
+
     private val MEDIA_TAG_REGEX = Regex("""\s*\[media:\d+\]""")
     private val HASH_MEDIA_TAG_REGEX = Regex("""\s*#\d+""")
     private val VOICE_LEGACY_MMSS_REGEX = Regex("""^(Tin nhắn thoại\s*)\(0:(\d{2})\)(.*)$""")

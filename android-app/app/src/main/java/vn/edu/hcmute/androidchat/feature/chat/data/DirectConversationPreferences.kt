@@ -1,14 +1,18 @@
 package vn.edu.hcmute.androidchat.feature.chat.data
 
 import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.time.ZonedDateTime
 
-/** Device-local presentation preferences. No credentials or peer profile fields. */
+/** Device-local direct/group notification settings; aliases apply to direct chats only. */
 data class DirectConversationSettings(
     val alias:String="", val muteUntil:Long=0, val callAlerts:Boolean=true,
     val hidden:Boolean=false, val deleted:Boolean=false
 ) {
     fun messagesEnabled(now:Long=System.currentTimeMillis()) = !hidden && (muteUntil==0L || muteUntil<=now)
+    fun callsEnabled() = callAlerts && !hidden
 }
 
 enum class MuteDuration { HOUR, FOUR_HOURS, MORNING, FOREVER;
@@ -26,6 +30,10 @@ interface DirectConversationStore {
 }
 
 class DirectConversationPreferences(context:Context):DirectConversationStore {
+    val revisions = sharedRevision.asStateFlow()
+    private companion object {
+        val sharedRevision = MutableStateFlow(0L)
+    }
     private val prefs=context.applicationContext.getSharedPreferences("direct_conversation_settings",Context.MODE_PRIVATE)
     private fun key(owner:Long,id:Long):String {require(owner>0 && id>0);return "$owner:$id:"}
     override fun get(owner:Long,id:Long):DirectConversationSettings {
@@ -36,5 +44,6 @@ class DirectConversationPreferences(context:Context):DirectConversationStore {
         val k=key(owner,id)
         prefs.edit().putString(k+"alias",value.alias.trim().take(80)).putLong(k+"mute",value.muteUntil)
             .putBoolean(k+"calls",value.callAlerts).putBoolean(k+"hidden",value.hidden).putBoolean(k+"deleted",value.deleted).apply()
+        sharedRevision.update { it + 1 }
     }
 }

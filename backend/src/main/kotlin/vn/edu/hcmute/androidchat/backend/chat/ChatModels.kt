@@ -67,7 +67,9 @@ data class MessageDto(
     val editedAt: String? = null,
     val deletedAt: String? = null,
     val reactions: Map<String, List<Long>> = emptyMap(),
-    val deliveryStatus: String? = null
+    val deliveryStatus: String? = null,
+    val senderName: String? = null,
+    val readBy: List<ReadReceiptDto> = emptyList()
 )
 
 @Serializable
@@ -137,7 +139,8 @@ data class CallSignalPayload(
     val signalType: String,
     val fromUserId: Long? = null,
     val targetUserId: Long? = null,
-    val sdpOrCandidate: String? = null
+    val sdpOrCandidate: String? = null,
+    val negotiationId: String? = null
 )
 
 @Serializable
@@ -194,5 +197,20 @@ data class GroupMembersChangedPayload(
     val conversationId: Long,
     val action: String,
     val actorUserId: Long,
-    val targetUserIds: List<Long>
+    val targetUserIds: List<Long>,
+    val conversationName: String? = null
 )
+
+@Serializable
+data class ConversationAppearanceDto(val conversationId: Long, val wallpaper: String = "default", val revision: Long = 0)
+
+@Serializable
+data class UpdateConversationAppearanceRequest(val wallpaper: String)
+
+val conversationWallpapers = setOf("default", "soft_blue", "soft_green", "warm", "pink")
+
+@Serializable
+data class ReadReceiptDto(val userId: Long, val readAt: String, val displayName: String? = null, val avatarUrl: String? = null)
+
+@Serializable
+data class RenameGroupRequest(val name: String)

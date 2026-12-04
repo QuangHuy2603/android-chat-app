@@ -1,5 +1,8 @@
 package vn.edu.hcmute.androidchat.feature.chat
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -18,6 +21,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import vn.edu.hcmute.androidchat.feature.chat.data.ReactionMutationResult
 import vn.edu.hcmute.androidchat.feature.chat.data.ChatApiService
 import vn.edu.hcmute.androidchat.feature.chat.data.ChatLocalCache
 import vn.edu.hcmute.androidchat.feature.chat.data.ChatRealtimeTransport
@@ -45,6 +49,35 @@ class ChatViewModelsTest {
     @After
     fun tearDownMainDispatcher() {
         Dispatchers.resetMain()
+    }
+
+    @Test fun appearanceRevisionRejectsLateRestAndOtherConversationEvents() = runTest {
+        val transport = FakeChatRealtimeTransport()
+        val api = FakeChatApiService()
+        val gate = CompletableDeferred<vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance>()
+        api.appearanceGate = gate
+        val vm = ChatRoomViewModel(transport, api)
+        vm.openConversation(202, "Peer", currentUserId = 42)
+        vm.loadInitialHistory("http://localhost", "token", 42)
+        transport.eventsFlow.emit(ChatServerEvent.AppearanceChanged(vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance(202, "pink", 4)))
+        gate.complete(vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance(202, "default", 1))
+        testScheduler.runCurrent()
+        assertEquals("pink", vm.uiState.value.wallpaper)
+        assertEquals(4L, vm.uiState.value.appearanceRevision)
+        transport.eventsFlow.emit(ChatServerEvent.AppearanceChanged(vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance(303, "warm", 20)))
+        assertEquals("pink", vm.uiState.value.wallpaper)
+    }
+
+    @Test fun wallpaperRequiresServerAcknowledgmentAndKeepsOldValueOnFailure() = runTest {
+        val api = FakeChatApiService()
+        val vm = ChatRoomViewModel(apiService = api)
+        vm.openConversation(202, "Peer", currentUserId = 42)
+        vm.updateWallpaper("http://localhost", { "token" }, "pink")
+        assertEquals("pink", vm.uiState.value.wallpaper)
+        vm.updateWallpaper("http://localhost", { null }, "soft_green")
+        assertEquals("pink", vm.uiState.value.wallpaper)
+        assertEquals(vn.edu.hcmute.androidchat.feature.chat.model.ChatRoomNotice.WALLPAPER_FAILED, vm.uiState.value.notice)
+        assertFalse(vm.uiState.value.isUpdatingAppearance)
     }
 
     @Test
@@ -339,7 +372,7 @@ class ChatViewModelsTest {
         fakeTransport.eventsFlow.emit(ChatServerEvent.Typing(999L, 99L, true, 5_000L))
         assertTrue(vm.uiState.value.typingUserNames.isEmpty())
         fakeTransport.eventsFlow.emit(ChatServerEvent.Typing(101L, 99L, true, 5_000L))
-        assertEquals(listOf("User #99"), vm.uiState.value.typingUserNames)
+        assertEquals(listOf("Room"), vm.uiState.value.typingUserNames)
         fakeTransport.eventsFlow.emit(ChatServerEvent.Typing(101L, 99L, false, 0L))
         assertTrue(vm.uiState.value.typingUserNames.isEmpty())
 
@@ -393,8 +426,12 @@ class ChatViewModelsTest {
 
         roomVm.pinMessage("http://localhost:8080", "tok", 900L)
         assertEquals(listOf(900L), roomVm.uiState.value.pinnedMessageIds)
+        assertEquals(vn.edu.hcmute.androidchat.feature.chat.model.ChatRoomNotice.PINNED, roomVm.uiState.value.notice)
+        roomVm.consumeNotice(roomVm.uiState.value.noticeSequence)
+        assertNull(roomVm.uiState.value.notice)
         roomVm.unpinMessage("http://localhost:8080", "tok", 900L)
         assertTrue(roomVm.uiState.value.pinnedMessageIds.isEmpty())
+        assertEquals(vn.edu.hcmute.androidchat.feature.chat.model.ChatRoomNotice.UNPINNED, roomVm.uiState.value.notice)
 
         val listVm = ChatListViewModel(apiService = fakeApi, localCache = fakeCache)
         listVm.loadConversations("http://localhost:8080", "tok")
@@ -610,6 +647,7 @@ class ChatViewModelsTest {
         fakeTransport.eventsFlow.emit(ChatServerEvent.Presence(99L, "ONLINE", "2026-11-14T10:03:00Z"))
         assertTrue(vm.uiState.value.isPeerOnline)
 
+        vm.setRoomVisible(true)
         // History load sends READ only for unread peer message 10
         vm.loadInitialHistory("http://localhost:8080", "tok", currentUserId = 42L)
         assertEquals(listOf("101:10:READ"), fakeTransport.sentReceipts)
@@ -680,6 +718,7 @@ class ChatViewModelsTest {
         )
         val vm = ChatRoomViewModel(transport = fakeTransport, apiService = fakeApi)
         vm.openConversation(conversationId = 101L, title = "Peer 99", currentUserId = 42L, peerUserId = 99L)
+        vm.setRoomVisible(true)
         vm.loadInitialHistory("http://localhost:8080", "tok", currentUserId = 42L)
         assertTrue(fakeTransport.sentReceipts.isEmpty())
 
@@ -849,6 +888,98 @@ class ChatViewModelsTest {
         assertEquals("Tin nhắn thoại (2s)", listVm.uiState.value.conversations.single().lastMessagePreview)
     }
 
+    @Test
+    fun lateHistoryFromPreviousRoomCannotContaminateNewRoom() = runTest {
+        val oldResponse = CompletableDeferred<CursorPageResult<MessageUiModel>>()
+        val api = object : ChatApiService by FakeChatApiService() {
+            override suspend fun listMessages(baseUrl: String, accessToken: String, conversationId: Long, currentUserId: Long, cursor: String?, limit: Int): Result<CursorPageResult<MessageUiModel>> {
+                val page = if (conversationId == 101L) withContext(NonCancellable) { oldResponse.await() }
+                else CursorPageResult(listOf(stableMessage(2, 202)), null, false)
+                return Result.success(page)
+            }
+        }
+        val vm = ChatRoomViewModel(apiService = api)
+        vm.openConversation(101, "First", currentUserId = 42)
+        vm.loadInitialHistory("http://localhost", "token", 42)
+        vm.openConversation(202, "Second", currentUserId = 42)
+        vm.loadInitialHistory("http://localhost", "token", 42)
+        oldResponse.complete(CursorPageResult(listOf(stableMessage(1, 101)), null, false))
+        assertEquals(listOf(202L), vm.uiState.value.messages.map { it.conversationId }.distinct())
+        assertEquals(listOf(2L), vm.uiState.value.messages.map { it.serverId })
+    }
+
+    @Test
+    fun reconnectReconcilesRecallNewMessagesAndPreservesOnePendingMessage() = runTest {
+        val transport = FakeChatRealtimeTransport()
+        transport.connectionStateFlow.value = WsConnectionState.CONNECTED
+        var remote = listOf(stableMessage(1, 101, "before"))
+        val api = object : ChatApiService by FakeChatApiService() {
+            override suspend fun listMessages(baseUrl: String, accessToken: String, conversationId: Long, currentUserId: Long, cursor: String?, limit: Int) =
+                Result.success(CursorPageResult(remote, null, false))
+        }
+        val vm = ChatRoomViewModel(transport, api)
+        vm.openConversation(101, "Peer", currentUserId = 42)
+        vm.loadInitialHistory("http://localhost", "token", 42)
+        transport.connectionStateFlow.value = WsConnectionState.DISCONNECTED
+        vm.onDraftChanged("pending")
+        val pending = vm.queueOutgoingTextMessage(42, "now")!!
+        remote = listOf(stableMessage(1, 101, "").copy(isRecalled = true), stableMessage(2, 101, "missed offline"))
+        transport.connectionStateFlow.value = WsConnectionState.CONNECTED
+        assertTrue(vm.uiState.value.messages.first { it.serverId == 1L }.isRecalled)
+        assertEquals("missed offline", vm.uiState.value.messages.first { it.serverId == 2L }.content)
+        assertEquals(1, vm.uiState.value.messages.count { it.clientMessageId == pending.clientMessageId })
+    }
+
+    @Test
+    fun backgroundRoomNeverMarksIncomingMessagesReadUntilVisible() = runTest {
+        val transport = FakeChatRealtimeTransport()
+        transport.connectionStateFlow.value = WsConnectionState.CONNECTED
+        val api = FakeChatApiService(customMessages = listOf(stableMessage(1, 101)))
+        val vm = ChatRoomViewModel(transport, api)
+        vm.openConversation(101, "Peer", currentUserId = 42)
+        vm.loadInitialHistory("http://localhost", "token", 42)
+        assertTrue(transport.sentReceipts.isEmpty())
+        vm.setRoomVisible(true)
+        assertEquals(listOf("101:1:READ"), transport.sentReceipts)
+        vm.setRoomVisible(false)
+        transport.eventsFlow.emit(ChatServerEvent.MessageCreated(2, "stable-2", 101, 99, MessageType.TEXT, "background", "2026-12-04T00:00:00Z"))
+        assertEquals(listOf("101:1:READ"), transport.sentReceipts)
+        vm.setRoomVisible(true)
+        assertEquals(listOf("101:1:READ", "101:2:READ"), transport.sentReceipts)
+    }
+
+    @Test
+    fun websocketReactionBeforeHttpDoesNotToggleOwnSelectionTwice() = runTest {
+        val transport = FakeChatRealtimeTransport()
+        val api = object : ChatApiService by FakeChatApiService(customMessages = listOf(stableMessage(1, 101))) {
+            override suspend fun toggleReactionState(baseUrl: String, accessToken: String, messageId: Long, emoji: String, intendedAdded: Boolean): Result<ReactionMutationResult> {
+                transport.eventsFlow.emit(ChatServerEvent.ReactionUpdated(101, messageId, 42, emoji, true, mapOf(emoji to 1)))
+                return Result.success(ReactionMutationResult(mapOf(emoji to 1), true))
+            }
+        }
+        val vm = ChatRoomViewModel(transport, api)
+        vm.openConversation(101, "Peer", currentUserId = 42)
+        vm.loadInitialHistory("http://localhost", "token", 42)
+        vm.toggleReaction("http://localhost", "token", 1, "👍")
+        assertEquals(setOf("👍"), vm.uiState.value.messages.single().myReactions)
+        assertEquals(mapOf("👍" to 1), vm.uiState.value.messages.single().reactionCounts)
+    }
+
+    @Test
+    fun navigatingToOldReplyLoadsHistoryBeforeSelectingTarget() = runTest {
+        val vm = ChatRoomViewModel(apiService = FakeChatApiService())
+        vm.openConversation(101, "Peer", currentUserId = 42)
+        vm.loadInitialHistory("http://localhost", "token", 42)
+        assertFalse(vm.uiState.value.messages.any { it.serverId == 1L })
+        vm.loadUntilMessage("http://localhost", "token", 42, 1)
+        assertEquals(1L, vm.uiState.value.navigationTargetMessageId)
+        assertTrue(vm.uiState.value.messages.any { it.serverId == 1L })
+    }
+
+    private fun stableMessage(id: Long, conversationId: Long, content: String = "message-$id") = MessageUiModel(
+        localId = "stable-$id", serverId = id, clientMessageId = "stable-$id", conversationId = conversationId,
+        senderId = 99, isFromCurrentUser = false, content = content, createdAt = "2026-12-04T00:00:00Z", deliveryStatus = MessageDeliveryStatus.DELIVERED)
+
     private class FakeChatRealtimeTransport : ChatRealtimeTransport {
         val connectionStateFlow = MutableStateFlow(WsConnectionState.DISCONNECTED)
         val eventsFlow = MutableSharedFlow<ChatServerEvent>(extraBufferCapacity = 16)
@@ -907,6 +1038,12 @@ class ChatViewModelsTest {
         private val groupMembers: List<vn.edu.hcmute.androidchat.feature.groups.model.GroupMemberUiModel> = emptyList()
     ) : ChatApiService {
         var directFailure = false
+        var appearanceGate: CompletableDeferred<vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance>? = null
+        var appearanceRevision = 0L
+        override suspend fun getAppearance(baseUrl: String, accessToken: String, conversationId: Long) =
+            Result.success(appearanceGate?.await() ?: vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance(conversationId, "default", appearanceRevision))
+        override suspend fun updateAppearance(baseUrl: String, accessToken: String, conversationId: Long, wallpaper: String) =
+            Result.success(vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance(conversationId, wallpaper, ++appearanceRevision))
         override suspend fun listConversations(
             baseUrl: String,
             accessToken: String,

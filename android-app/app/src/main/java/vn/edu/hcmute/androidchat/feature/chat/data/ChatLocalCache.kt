@@ -37,6 +37,7 @@ class SqliteChatLocalCache(context: Context, ownerUserId: Long? = null) : ChatLo
             val db = dbHelper.writableDatabase
             db.beginTransaction()
             try {
+                db.delete(TABLE_CONVERSATIONS, null, null)
                 for (item in conversations) {
                     val values = ContentValues().apply {
                         put("id", item.id)
@@ -99,7 +100,8 @@ class SqliteChatLocalCache(context: Context, ownerUserId: Long? = null) : ChatLo
             val db = dbHelper.writableDatabase
             db.beginTransaction()
             try {
-                for (msg in messages) {
+                db.delete(TABLE_MESSAGES, "conversation_id = ?", arrayOf(conversationId.toString()))
+                for (msg in messages.filter { it.conversationId == conversationId }) {
                     val values = ContentValues().apply {
                         put("client_message_id", msg.clientMessageId)
                         put("server_id", msg.serverId)
@@ -123,6 +125,7 @@ class SqliteChatLocalCache(context: Context, ownerUserId: Long? = null) : ChatLo
                         }
                         put("metadata_json", msg.metadataJson)
                         put("reaction_counts", encodeReactionCounts(msg.reactionCounts))
+                        put("read_by", encodeReadBy(msg.readBy))
                         put("is_edited", if (msg.isEdited) 1 else 0)
                         put("is_recalled", if (msg.isRecalled) 1 else 0)
                     }
@@ -147,7 +150,7 @@ class SqliteChatLocalCache(context: Context, ownerUserId: Long? = null) : ChatLo
             """
                 SELECT client_message_id, server_id, conversation_id, sender_id, is_from_current_user,
                        type, content, created_at, delivery_status, reply_to_id, is_edited, is_recalled,
-                       forwarded_from_id, media_ref, metadata_json, reaction_counts
+                       forwarded_from_id, media_ref, metadata_json, reaction_counts, read_by
                 FROM $TABLE_MESSAGES
                 WHERE conversation_id = ?
                 ORDER BY COALESCE(server_id, 9223372036854775807) ASC, rowid ASC
@@ -175,7 +178,8 @@ class SqliteChatLocalCache(context: Context, ownerUserId: Long? = null) : ChatLo
                     isRecalled = cursor.getInt(11) == 1,
                     reactionCounts = decodeReactionCounts(if (cursor.isNull(15)) null else cursor.getString(15)),
                     mediaRef = if (cursor.isNull(13)) null else cursor.getLong(13),
-                    metadataJson = if (cursor.isNull(14)) null else cursor.getString(14)
+                    metadataJson = if (cursor.isNull(14)) null else cursor.getString(14),
+                    readBy = runCatching { ChatRestParser.parseReadBy(org.json.JSONArray(cursor.getString(16).orEmpty())) }.getOrDefault(emptyList())
                 )
             }
         }
@@ -225,6 +229,7 @@ class SqliteChatLocalCache(context: Context, ownerUserId: Long? = null) : ChatLo
                         media_ref INTEGER,
                         metadata_json TEXT,
                         reaction_counts TEXT,
+                        read_by TEXT,
                         is_edited INTEGER NOT NULL DEFAULT 0,
                         is_recalled INTEGER NOT NULL DEFAULT 0,
                         PRIMARY KEY (conversation_id, client_message_id)
@@ -234,6 +239,7 @@ class SqliteChatLocalCache(context: Context, ownerUserId: Long? = null) : ChatLo
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+            if (oldVersion < 4) db.execSQL("ALTER TABLE $TABLE_MESSAGES ADD COLUMN read_by TEXT")
             if (oldVersion < 2) {
                 runCatching {
                     db.execSQL("ALTER TABLE $TABLE_CONVERSATIONS ADD COLUMN peer_user_id INTEGER")
@@ -258,6 +264,10 @@ class SqliteChatLocalCache(context: Context, ownerUserId: Long? = null) : ChatLo
             }
         }
     }
+
+    private fun encodeReadBy(readers: List<vn.edu.hcmute.androidchat.feature.chat.model.MessageReadReceipt>): String = org.json.JSONArray().apply {
+        readers.forEach { reader -> put(JSONObject().put("userId", reader.userId).put("readAt", reader.readAt).put("displayName", reader.displayName).put("avatarUrl", reader.avatarUrl)) }
+    }.toString()
 
     private fun encodeReactionCounts(counts: Map<String, Int>): String? {
         if (counts.isEmpty()) return null
@@ -285,7 +295,7 @@ class SqliteChatLocalCache(context: Context, ownerUserId: Long? = null) : ChatLo
 
     private companion object {
         const val DB_NAME = "chat_local_cache.db"
-        const val DB_VERSION = 3
+        const val DB_VERSION = 4
         const val TABLE_CONVERSATIONS = "cached_conversations"
         const val TABLE_MESSAGES = "cached_messages"
     }

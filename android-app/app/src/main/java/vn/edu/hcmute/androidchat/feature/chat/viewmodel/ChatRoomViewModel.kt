@@ -2,7 +2,10 @@ package vn.edu.hcmute.androidchat.feature.chat.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +18,8 @@ import vn.edu.hcmute.androidchat.feature.chat.data.ChatLocalCache
 import vn.edu.hcmute.androidchat.feature.chat.data.ChatRealtimeTransport
 import vn.edu.hcmute.androidchat.feature.chat.data.ChatServerEvent
 import vn.edu.hcmute.androidchat.feature.chat.model.ChatMessageFormatter
+import vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance
+import vn.edu.hcmute.androidchat.feature.chat.model.ChatRoomNotice
 import vn.edu.hcmute.androidchat.feature.chat.model.ChatRoomUiState
 import vn.edu.hcmute.androidchat.feature.chat.model.MessageDeliveryStatus
 import vn.edu.hcmute.androidchat.feature.chat.model.MessageType
@@ -31,11 +36,33 @@ import java.util.UUID
 class ChatRoomViewModel(
     private val transport: ChatRealtimeTransport? = null,
     private val apiService: ChatApiService? = null,
-    private val localCache: ChatLocalCache? = null
+    private val localCache: ChatLocalCache? = null,
+    private val tokens: vn.edu.hcmute.androidchat.feature.auth.session.AuthTokenProvider? = null
 ) : ViewModel() {
+    private suspend fun currentAccessToken(): String = try {
+        tokens?.accessToken().orEmpty()
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        // The API resolves authorization again and reports failures through Result.
+        ""
+    }
+
     private val _uiState = MutableStateFlow(ChatRoomUiState())
     val uiState: StateFlow<ChatRoomUiState> = _uiState.asStateFlow()
 
+    private var refreshingMessageIds: MutableSet<Long>? = null
+    private var roomGeneration = 0L
+    private var roomVisible = false
+    private var appearanceLoadJob: Job? = null
+    private var appearanceUpdateJob: Job? = null
+    private var noticeSequence = 0L
+    private var historyJob: Job? = null
+    private var olderHistoryJob: Job? = null
+    private var navigationJob: Job? = null
+    private var searchJob: Job? = null
+    private var searchGeneration = 0L
+    private val reactionsInFlight = mutableSetOf<Pair<Long, String>>()
     private var activeCurrentUserId: Long = 0L
     private var currentOpenConversationId: Long? = null
     private var typingDebounceJob: Job? = null
@@ -43,7 +70,6 @@ class ChatRoomViewModel(
     private val sentReadReceiptIds = mutableSetOf<Long>()
     private var savedDraftBeforeEdit: String? = null
     private var lastBaseUrl: String? = null
-    private var lastAccessToken: String? = null
     private val groupMemberNamesByUserId = mutableMapOf<Long, String>()
 
     init {
@@ -54,6 +80,7 @@ class ChatRoomViewModel(
                     onConnectionStateChanged(state)
                     if (state == WsConnectionState.CONNECTED && previous != WsConnectionState.CONNECTED) {
                         retryPendingMessages()
+                        refreshActiveHistory()
                         sendReadReceiptsForUnread(_uiState.value.messages)
                     }
                 }
@@ -80,6 +107,9 @@ class ChatRoomViewModel(
         }
         val isReenteringOrSwitching = currentOpenConversationId != conversationId
         if (isReenteringOrSwitching) {
+            invalidateRoomRequests()
+            roomVisible = false
+            sentReadReceiptIds.clear()
             groupMemberNamesByUserId.clear()
             savedDraftBeforeEdit = null
         }
@@ -119,6 +149,8 @@ class ChatRoomViewModel(
     fun clearActiveConversation() {
         val prevConvId = currentOpenConversationId
         currentOpenConversationId = null
+        roomVisible = false
+        invalidateRoomRequests()
         typingDebounceJob?.cancel()
         typingExpiryJobs.values.forEach { it.cancel() }
         typingExpiryJobs.clear()
@@ -129,54 +161,101 @@ class ChatRoomViewModel(
         }
     }
 
+    fun setRoomVisible(visible: Boolean) {
+        roomVisible = visible && currentOpenConversationId != null
+        if (roomVisible) sendReadReceiptsForUnread(_uiState.value.messages)
+    }
+
+    private fun invalidateRoomRequests() {
+        roomGeneration++
+        refreshingMessageIds = null
+        historyJob?.cancel()
+        appearanceLoadJob?.cancel()
+        appearanceUpdateJob?.cancel()
+        _uiState.update { it.copy(isUpdatingAppearance = false, notice = null) }
+        olderHistoryJob?.cancel()
+        navigationJob?.cancel()
+        searchJob?.cancel()
+        searchGeneration++
+        typingDebounceJob?.cancel()
+        typingExpiryJobs.values.forEach { it.cancel() }
+        typingExpiryJobs.clear()
+        reactionsInFlight.clear()
+    }
+
+    fun updateGroupTitle(conversationId: Long, title: String) {
+        _uiState.update { if (it.isGroup && it.conversationId == conversationId) it.copy(conversationTitle = title) else it }
+    }
+
+    private fun isCurrentRoom(conversationId: Long, generation: Long): Boolean =
+        conversationId == currentOpenConversationId && conversationId == _uiState.value.conversationId && generation == roomGeneration
+
+    private fun refreshActiveHistory() {
+        val baseUrl = lastBaseUrl ?: return
+        val id = currentOpenConversationId ?: return
+        val generation = roomGeneration
+        viewModelScope.launch {
+            val token = currentAccessToken()
+            if (isCurrentRoom(id, generation)) loadInitialHistory(baseUrl, token, activeCurrentUserId)
+        }
+    }
+
     fun loadInitialHistory(baseUrl: String, accessToken: String, currentUserId: Long, limit: Int = 30) {
         val conversationId = _uiState.value.conversationId
-        if (conversationId <= 0L) return
+        if (conversationId <= 0L || currentOpenConversationId != conversationId) return
+        val generation = roomGeneration
         activeCurrentUserId = currentUserId
         lastBaseUrl = baseUrl
-        lastAccessToken = accessToken
-
-        viewModelScope.launch {
-            val cached = runCatching { localCache?.getMessages(conversationId).orEmpty() }
-                .getOrDefault(emptyList())
+        loadAppearance(baseUrl, accessToken)
+        historyJob?.cancel()
+        olderHistoryJob?.cancel()
+        historyJob = viewModelScope.launch {
+            val cached = runCatching { localCache?.getMessages(conversationId).orEmpty() }.getOrDefault(emptyList())
+            currentCoroutineContext().ensureActive()
+            if (!isCurrentRoom(conversationId, generation)) return@launch
             if (cached.isNotEmpty() && _uiState.value.messages.isEmpty()) {
-                _uiState.update { it.copy(messages = cached) }
-                sendReadReceiptsForUnread(cached)
+                _uiState.update { it.copy(messages = cached.filter { m -> m.conversationId == conversationId }) }
             }
-
             val service = apiService ?: return@launch
-            val currentState = _uiState.value
-            if (!currentState.isGroup && currentState.peerUserId == null) {
-                resolvePeerUserIdIfNeeded(baseUrl, accessToken, conversationId, currentUserId, service)
-            } else if (currentState.isGroup) {
-                loadGroupMemberNames(baseUrl, accessToken, conversationId, service)
-            }
+            if (_uiState.value.isGroup) loadGroupMemberNames(baseUrl, accessToken, conversationId, service)
+            else if (_uiState.value.peerUserId == null) resolvePeerUserIdIfNeeded(baseUrl, accessToken, conversationId, currentUserId, service)
             loadPinnedMessages(baseUrl, accessToken)
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            service.listMessages(
-                baseUrl = baseUrl,
-                accessToken = accessToken,
-                conversationId = conversationId,
-                currentUserId = currentUserId,
-                cursor = null,
-                limit = limit
-            ).onSuccess { page ->
+            val oldestLoadedId = _uiState.value.messages.mapNotNull { it.serverId }.minOrNull()
+            val changedDuringRefresh = mutableSetOf<Long>()
+            refreshingMessageIds = changedDuringRefresh
+            val receivedDuringRefresh = mutableListOf<MessageUiModel>()
+            val initialServerIds = _uiState.value.messages.mapNotNull { it.serverId }.toSet()
+            _uiState.update { it.copy(isLoading = true, isLoadingOlder = false, errorMessage = null) }
+            try {
+                var cursor: String? = null
+                var hasMore: Boolean
+                val fetched = mutableListOf<MessageUiModel>()
+                do {
+                    val page = service.listMessages(baseUrl, accessToken, conversationId, currentUserId, cursor, limit).getOrThrow()
+                    currentCoroutineContext().ensureActive()
+                    if (!isCurrentRoom(conversationId, generation)) return@launch
+                    fetched += page.items.filter { it.conversationId == conversationId }
+                    hasMore = page.hasMore
+                    val next = page.nextCursor
+                    if (next == cursor && hasMore) error("History cursor did not advance")
+                    cursor = next
+                } while (hasMore && cursor != null && oldestLoadedId != null && (fetched.mapNotNull { it.serverId }.minOrNull() ?: Long.MAX_VALUE) > oldestLoadedId)
+                if (!isCurrentRoom(conversationId, generation)) return@launch
+                receivedDuringRefresh += _uiState.value.messages.filter { it.serverId != null && (it.serverId !in initialServerIds || it.serverId in changedDuringRefresh) }
                 _uiState.update { state ->
-                    val merged = mergeMessages(existing = page.items, incoming = state.messages)
-                    state.copy(
-                        isLoading = false,
-                        messages = merged,
-                        hasMoreHistory = page.hasMore,
-                        nextHistoryCursor = page.nextCursor,
-                        errorMessage = null
-                    )
+                    val pending = state.messages.filter { it.serverId == null }
+                    state.copy(isLoading = false, messages = mergeMessages(fetched.filterNot { it.serverId in changedDuringRefresh }, receivedDuringRefresh + pending),
+                        hasMoreHistory = hasMore, nextHistoryCursor = cursor, errorMessage = null)
                 }
                 sendReadReceiptsForUnread(_uiState.value.messages)
-                runCatching { localCache?.saveMessages(conversationId, _uiState.value.messages) }
-            }.onFailure { err ->
-                _uiState.update {
-                    it.copy(isLoading = false, errorMessage = err.message ?: "Failed to load history")
-                }
+                if (refreshingMessageIds === changedDuringRefresh) refreshingMessageIds = null
+                localCache?.saveMessages(conversationId, _uiState.value.messages)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                if (isCurrentRoom(conversationId, generation)) _uiState.update { it.copy(isLoading = false, errorMessage = failure.message ?: "Failed to load history") }
+            } finally {
+                if (refreshingMessageIds === changedDuringRefresh) refreshingMessageIds = null
             }
         }
     }
@@ -185,35 +264,46 @@ class ChatRoomViewModel(
         val state = _uiState.value
         val conversationId = state.conversationId
         val cursor = state.nextHistoryCursor
-        if (conversationId <= 0L || !state.hasMoreHistory || state.isLoadingOlder || cursor == null) return
+        if (conversationId <= 0L || !state.hasMoreHistory || state.isLoading || state.isLoadingOlder || cursor == null) return
         val service = apiService ?: return
+        val generation = roomGeneration
         activeCurrentUserId = currentUserId
-
-        viewModelScope.launch {
+        olderHistoryJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoadingOlder = true) }
-            service.listMessages(
-                baseUrl = baseUrl,
-                accessToken = accessToken,
-                conversationId = conversationId,
-                currentUserId = currentUserId,
-                cursor = cursor,
-                limit = limit
-            ).onSuccess { page ->
-                _uiState.update { current ->
-                    val merged = mergeMessages(existing = page.items, incoming = current.messages)
-                    current.copy(
-                        isLoadingOlder = false,
-                        messages = merged,
-                        hasMoreHistory = page.hasMore,
-                        nextHistoryCursor = page.nextCursor
-                    )
-                }
+            val result = service.listMessages(baseUrl, accessToken, conversationId, currentUserId, cursor, limit)
+            currentCoroutineContext().ensureActive()
+            if (!isCurrentRoom(conversationId, generation)) return@launch
+            result.onSuccess { page ->
+                _uiState.update { current -> current.copy(isLoadingOlder = false,
+                    messages = mergeMessages(current.messages, page.items.filter { it.conversationId == conversationId }),
+                    hasMoreHistory = page.hasMore, nextHistoryCursor = page.nextCursor) }
                 sendReadReceiptsForUnread(_uiState.value.messages)
-                runCatching { localCache?.saveMessages(conversationId, _uiState.value.messages) }
-            }.onFailure { err ->
-                _uiState.update {
-                    it.copy(isLoadingOlder = false, errorMessage = err.message ?: "Failed to load older messages")
-                }
+                localCache?.saveMessages(conversationId, _uiState.value.messages)
+            }.onFailure { failure -> _uiState.update { it.copy(isLoadingOlder = false, errorMessage = failure.message ?: "Failed to load older messages") } }
+        }
+    }
+
+    fun loadUntilMessage(baseUrl: String, accessToken: String, currentUserId: Long, messageId: Long) {
+        val conversationId = _uiState.value.conversationId
+        if (messageId <= 0L || conversationId <= 0L) return
+        val generation = roomGeneration
+        navigationJob?.cancel()
+        navigationJob = viewModelScope.launch {
+            if (_uiState.value.messages.isEmpty() && historyJob?.isActive != true) {
+                loadInitialHistory(baseUrl, accessToken, currentUserId)
+            }
+            do { historyJob?.join() } while (historyJob?.isActive == true && isCurrentRoom(conversationId, generation))
+            while (isCurrentRoom(conversationId, generation) && _uiState.value.messages.none { it.serverId == messageId }) {
+                val state = _uiState.value
+                if (!state.hasMoreHistory || state.nextHistoryCursor == null) break
+                val previousCursor = state.nextHistoryCursor
+                loadOlderHistory(baseUrl, accessToken, currentUserId)
+                olderHistoryJob?.join()
+                if (_uiState.value.nextHistoryCursor == previousCursor) break
+            }
+            if (isCurrentRoom(conversationId, generation)) {
+                _uiState.update { state -> state.copy(navigationTargetMessageId = messageId.takeIf { id -> state.messages.any { it.serverId == id } },
+                    errorMessage = if (state.messages.any { it.serverId == messageId }) state.errorMessage else "Message is unavailable") }
             }
         }
     }
@@ -340,7 +430,10 @@ class ChatRoomViewModel(
         mimeType: String,
         byteSize: Long? = null,
         createdAtLabel: String,
-        isTransportConnected: Boolean = false
+        isTransportConnected: Boolean = false,
+        imageCount: Int = 1,
+        batchId: String? = null,
+        durationMs: Long? = null
     ): MessageUiModel? {
         val normalized = mimeType.trim().lowercase(Locale.US)
         val messageType = when {
@@ -356,6 +449,10 @@ class ChatRoomViewModel(
         if (byteSize != null) {
             meta.put("byteSize", byteSize)
         }
+        if (messageType == MessageType.IMAGE && imageCount > 1 && batchId != null) {
+            meta.put("imageCount", imageCount).put("batchId", batchId)
+        }
+        durationMs?.takeIf { it > 0 }?.let { meta.put("durationMs", it) }
         return enqueueOutgoingMessage(
             currentUserId = currentUserId,
             content = safeName,
@@ -624,7 +721,7 @@ class ChatRoomViewModel(
     fun markMessageRead(messageId: Long): Boolean {
         val activeTransport = transport ?: return false
         val conversationId = _uiState.value.conversationId
-        if (conversationId <= 0L || messageId <= 0L) return false
+        if (!roomVisible || conversationId <= 0L || messageId <= 0L) return false
         return activeTransport.sendReceipt(
             conversationId = conversationId,
             messageId = messageId,
@@ -639,9 +736,13 @@ class ChatRoomViewModel(
         val service = apiService ?: return
         if (newContent.isEmpty()) return
 
+        val conversationId = _uiState.value.conversationId
+        val generation = roomGeneration
         viewModelScope.launch {
             service.editMessage(baseUrl, accessToken, serverId, activeCurrentUserId, newContent)
                 .onSuccess { updated ->
+                    if (!isCurrentRoom(conversationId, generation)) return@onSuccess
+
                     savedDraftBeforeEdit = null
                     _uiState.update { state ->
                         state.copy(
@@ -655,6 +756,8 @@ class ChatRoomViewModel(
                     persistCurrentMessages()
                 }
                 .onFailure { err ->
+                    if (!isCurrentRoom(conversationId, generation)) return@onFailure
+
                     _uiState.update { it.copy(errorMessage = err.message ?: "Failed to edit message") }
                 }
         }
@@ -662,9 +765,8 @@ class ChatRoomViewModel(
 
     fun deleteMessage(messageId: Long) {
         val baseUrl = lastBaseUrl
-        val accessToken = lastAccessToken
-        if (apiService != null && !baseUrl.isNullOrBlank() && !accessToken.isNullOrBlank()) {
-            deleteMessage(baseUrl, accessToken, messageId)
+        if (apiService != null && !baseUrl.isNullOrBlank()) {
+            viewModelScope.launch { deleteMessage(baseUrl, currentAccessToken(), messageId) }
         } else {
             removeMessageLocally(messageId)
         }
@@ -676,12 +778,18 @@ class ChatRoomViewModel(
             removeMessageLocally(messageId)
             return
         }
+        val conversationId = _uiState.value.conversationId
+        val generation = roomGeneration
         viewModelScope.launch {
             service.deleteMessage(baseUrl, accessToken, messageId)
                 .onSuccess {
+                    if (!isCurrentRoom(conversationId, generation)) return@onSuccess
+
                     removeMessageLocally(messageId)
                 }
                 .onFailure { err ->
+                    if (!isCurrentRoom(conversationId, generation)) return@onFailure
+
                     _uiState.update { it.copy(errorMessage = err.message ?: "Failed to delete message") }
                 }
         }
@@ -699,9 +807,13 @@ class ChatRoomViewModel(
 
     fun recallMessage(baseUrl: String, accessToken: String, messageId: Long) {
         val service = apiService ?: return
+        val conversationId = _uiState.value.conversationId
+        val generation = roomGeneration
         viewModelScope.launch {
             service.recallMessage(baseUrl, accessToken, messageId, activeCurrentUserId)
                 .onSuccess {
+                    if (!isCurrentRoom(conversationId, generation)) return@onSuccess
+
                     _uiState.update { state ->
                         state.copy(
                             messages = state.messages.map {
@@ -712,6 +824,8 @@ class ChatRoomViewModel(
                     persistCurrentMessages()
                 }
                 .onFailure { err ->
+                    if (!isCurrentRoom(conversationId, generation)) return@onFailure
+
                     _uiState.update { it.copy(errorMessage = err.message ?: "Failed to recall message") }
                 }
         }
@@ -726,6 +840,8 @@ class ChatRoomViewModel(
     ) {
         val service = apiService ?: return
         val clientMsgId = UUID.randomUUID().toString()
+        val conversationId = _uiState.value.conversationId
+        val generation = roomGeneration
         viewModelScope.launch {
             service.forwardMessage(
                 baseUrl = baseUrl,
@@ -735,8 +851,12 @@ class ChatRoomViewModel(
                 clientMessageId = clientMsgId,
                 currentUserId = activeCurrentUserId
             ).onSuccess { forwarded ->
+                    if (!isCurrentRoom(conversationId, generation)) return@onSuccess
+
                 onForwarded(forwarded)
             }.onFailure { err ->
+                    if (!isCurrentRoom(conversationId, generation)) return@onFailure
+
                 _uiState.update { it.copy(errorMessage = err.message ?: "Failed to forward message") }
             }
         }
@@ -744,71 +864,79 @@ class ChatRoomViewModel(
 
     fun toggleReaction(baseUrl: String, accessToken: String, messageId: Long, emoji: String) {
         val service = apiService ?: return
-        viewModelScope.launch {
-            service.toggleReaction(baseUrl, accessToken, messageId, emoji)
-                .onSuccess { counts ->
-                    _uiState.update { state ->
-                        state.copy(
-                            messages = state.messages.map { msg ->
-                                if (msg.serverId == messageId) {
-                                    val nextMine = if (emoji in msg.myReactions) {
-                                        msg.myReactions - emoji
-                                    } else {
-                                        msg.myReactions + emoji
-                                    }
-                                    msg.copy(
-                                        reactionCounts = counts,
-                                        myReactions = nextMine.filterTo(mutableSetOf()) { (counts[it] ?: 0) > 0 }
-                                    )
-                                } else {
-                                    msg
-                                }
-                            }
-                        )
-                    }
-                    persistCurrentMessages()
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(errorMessage = err.message ?: "Failed to react") }
-                }
-        }
-    }
-
-    fun searchInConversation(baseUrl: String, accessToken: String, query: String) {
         val conversationId = _uiState.value.conversationId
-        val trimmed = query.trim()
-        _uiState.update { it.copy(searchQuery = query, searchResults=if(it.searchQuery==query)it.searchResults else emptyList()) }
-        if (conversationId <= 0L || trimmed.isEmpty()) {
-            _uiState.update { it.copy(searchResults = emptyList()) }
-            return
-        }
-        val service = apiService ?: return
+        val generation = roomGeneration
+        val key = messageId to emoji
+        if (!reactionsInFlight.add(key)) return
+        val intendedAdded = emoji !in (_uiState.value.messages.firstOrNull { it.serverId == messageId }?.myReactions ?: emptySet())
         viewModelScope.launch {
-            service.searchMessages(
-                baseUrl = baseUrl,
-                accessToken = accessToken,
-                conversationId = conversationId,
-                query = trimmed,
-                currentUserId = activeCurrentUserId
-            ).onSuccess { page ->
-                _uiState.update { if(it.conversationId==conversationId && it.searchQuery==query)it.copy(searchResults = page.items.filter {m->m.conversationId==conversationId})else it }
-            }.onFailure { err ->
-                _uiState.update { if(it.conversationId==conversationId && it.searchQuery==query)it.copy(errorMessage = err.message ?: "Search failed")else it }
+            try {
+                service.toggleReactionState(baseUrl, accessToken, messageId, emoji, intendedAdded)
+                    .onSuccess { result ->
+                        if (!isCurrentRoom(conversationId, generation)) return@onSuccess
+                        _uiState.update { state -> state.copy(messages = state.messages.map { msg ->
+                            if (msg.serverId != messageId) msg else msg.copy(reactionCounts = result.counts,
+                                myReactions = if (result.added) msg.myReactions + emoji else msg.myReactions - emoji)
+                        }) }
+                        persistCurrentMessages()
+                    }.onFailure { failure ->
+                        if (isCurrentRoom(conversationId, generation)) _uiState.update { it.copy(errorMessage = failure.message ?: "Failed to react") }
+                    }
+            } finally {
+                if (generation == roomGeneration) reactionsInFlight.remove(key)
             }
         }
     }
 
+    fun searchInConversation(baseUrl: String, accessToken: String, query: String) {
+        searchJob?.cancel()
+        searchGeneration++
+        val conversationId = _uiState.value.conversationId
+        val trimmed = query.trim()
+        _uiState.update { it.copy(searchQuery = query, searchResults = emptyList(), searchNextCursor = null, hasMoreSearch = false, isSearching = false) }
+        if (conversationId <= 0L || trimmed.isEmpty()) return
+        loadSearchPage(baseUrl, accessToken, conversationId, query, null)
+    }
+
+    fun loadMoreSearch(baseUrl: String, accessToken: String) {
+        val state = _uiState.value
+        if (!state.hasMoreSearch || state.isSearching || state.searchNextCursor == null) return
+        loadSearchPage(baseUrl, accessToken, state.conversationId, state.searchQuery, state.searchNextCursor)
+    }
+
+    private fun loadSearchPage(baseUrl: String, accessToken: String, conversationId: Long, query: String, cursor: String?) {
+        val service = apiService ?: return
+        val generation = roomGeneration
+        val searchRevision = searchGeneration
+        searchJob = viewModelScope.launch {
+            _uiState.update { it.copy(isSearching = true) }
+            val result = service.searchMessages(baseUrl, accessToken, conversationId, query.trim(), activeCurrentUserId, cursor)
+            currentCoroutineContext().ensureActive()
+            if (!isCurrentRoom(conversationId, generation) || searchRevision != searchGeneration || _uiState.value.searchQuery != query) return@launch
+            result.onSuccess { page ->
+                _uiState.update { state -> state.copy(isSearching = false,
+                    searchResults = ((if (cursor == null) emptyList() else state.searchResults) + page.items.filter { it.conversationId == conversationId }).distinctBy { it.serverId },
+                    searchNextCursor = page.nextCursor, hasMoreSearch = page.hasMore) }
+            }.onFailure { failure -> _uiState.update { it.copy(isSearching = false, errorMessage = failure.message ?: "Search failed") } }
+        }
+    }
+
     fun clearSearch() {
-        _uiState.update { it.copy(searchQuery = "", searchResults = emptyList()) }
+        searchJob?.cancel()
+        searchGeneration++
+        _uiState.update { it.copy(searchQuery = "", searchResults = emptyList(), searchNextCursor = null, hasMoreSearch = false, isSearching = false) }
     }
 
     fun loadPinnedMessages(baseUrl: String, accessToken: String) {
         val conversationId = _uiState.value.conversationId
         if (conversationId <= 0L) return
         val service = apiService ?: return
+        val generation = roomGeneration
         viewModelScope.launch {
             service.listPinnedMessageIds(baseUrl, accessToken, conversationId)
-                .onSuccess { ids -> _uiState.update { it.copy(pinnedMessageIds = ids) } }
+                .onSuccess { ids ->
+                    if (!isCurrentRoom(conversationId, generation)) return@onSuccess
+                    _uiState.update { it.copy(pinnedMessageIds = ids) } }
         }
     }
 
@@ -816,15 +944,19 @@ class ChatRoomViewModel(
         val conversationId = _uiState.value.conversationId
         if (conversationId <= 0L || messageId <= 0L) return
         val service = apiService ?: return
+        val generation = roomGeneration
         viewModelScope.launch {
             service.pinMessage(baseUrl, accessToken, conversationId, messageId)
                 .onSuccess {
+                    if (!isCurrentRoom(conversationId, generation)) return@onSuccess
                     _uiState.update { state ->
                         if (messageId in state.pinnedMessageIds) state
                         else state.copy(pinnedMessageIds = listOf(messageId) + state.pinnedMessageIds)
                     }
+                    showNotice(ChatRoomNotice.PINNED)
                 }
                 .onFailure { err ->
+                    if (!isCurrentRoom(conversationId, generation)) return@onFailure
                     _uiState.update { it.copy(errorMessage = err.message ?: "Failed to pin message") }
                 }
         }
@@ -834,18 +966,86 @@ class ChatRoomViewModel(
         val conversationId = _uiState.value.conversationId
         if (conversationId <= 0L || messageId <= 0L) return
         val service = apiService ?: return
+        val generation = roomGeneration
         viewModelScope.launch {
             service.unpinMessage(baseUrl, accessToken, conversationId, messageId)
                 .onSuccess {
+                    if (!isCurrentRoom(conversationId, generation)) return@onSuccess
                     _uiState.update { state ->
                         state.copy(pinnedMessageIds = state.pinnedMessageIds.filterNot { it == messageId })
                     }
+                    showNotice(ChatRoomNotice.UNPINNED)
+                }
+                .onFailure { err ->
+                    if (isCurrentRoom(conversationId, generation)) _uiState.update { it.copy(errorMessage = err.message ?: "Failed to unpin message") }
                 }
         }
     }
 
+    fun consumeNotice(sequence: Long) {
+        _uiState.update { if (it.noticeSequence == sequence) it.copy(notice = null) else it }
+    }
+
+    private fun showNotice(notice: ChatRoomNotice) {
+        val sequence = ++noticeSequence
+        _uiState.update { it.copy(notice = notice, noticeSequence = sequence) }
+    }
+
+    private fun applyAppearance(value: ConversationAppearance) {
+        _uiState.update { state ->
+            if (state.conversationId != value.conversationId || value.revision < state.appearanceRevision) state
+            else state.copy(wallpaper = value.wallpaper, appearanceRevision = value.revision)
+        }
+    }
+
+    private fun loadAppearance(baseUrl: String, accessToken: String) {
+        val id = currentOpenConversationId ?: return
+        val generation = roomGeneration
+        appearanceLoadJob?.cancel()
+        appearanceLoadJob = viewModelScope.launch {
+            val value = apiService?.getAppearance(baseUrl, accessToken, id)?.getOrNull() ?: return@launch
+            currentCoroutineContext().ensureActive()
+            if (isCurrentRoom(id, generation)) applyAppearance(value)
+        }
+    }
+
+    fun updateWallpaper(baseUrl: String, token: suspend () -> String?, wallpaper: String) {
+        val id = currentOpenConversationId ?: return
+        val generation = roomGeneration
+        val service = apiService ?: return
+        if (_uiState.value.isUpdatingAppearance) return
+        _uiState.update { it.copy(isUpdatingAppearance = true) }
+        appearanceUpdateJob = viewModelScope.launch {
+            try {
+                val access = token() ?: error("No active session")
+                val value = service.updateAppearance(baseUrl, access, id, wallpaper).getOrThrow()
+                currentCoroutineContext().ensureActive()
+                if (isCurrentRoom(id, generation)) applyAppearance(value)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                if (isCurrentRoom(id, generation)) showNotice(ChatRoomNotice.WALLPAPER_FAILED)
+            } finally {
+                if (isCurrentRoom(id, generation)) _uiState.update { it.copy(isUpdatingAppearance = false) }
+            }
+        }
+    }
+
     private fun handleServerEvent(event: ChatServerEvent) {
+        if (event is ChatServerEvent.AppearanceChanged) {
+            if (currentOpenConversationId == event.appearance.conversationId) applyAppearance(event.appearance)
+            return
+        }
         val currentConversationId = _uiState.value.conversationId
+        val changedId = when (event) {
+            is ChatServerEvent.MessageCreated -> event.id.takeIf { event.conversationId == currentConversationId }
+            is ChatServerEvent.MessageUpdated -> event.messageId.takeIf { event.conversationId == currentConversationId }
+            is ChatServerEvent.MessageRecalled -> event.messageId.takeIf { event.conversationId == currentConversationId }
+            is ChatServerEvent.MessageDeleted -> event.messageId.takeIf { event.conversationId == currentConversationId }
+            is ChatServerEvent.ReactionUpdated -> event.messageId.takeIf { event.conversationId == currentConversationId }
+            else -> null
+        }
+        if (changedId != null) refreshingMessageIds?.add(changedId)
         when (event) {
             is ChatServerEvent.MessageAck -> {
                 if (event.conversationId == currentConversationId) {
@@ -913,7 +1113,10 @@ class ChatRoomViewModel(
                     state.copy(
                         messages = state.messages.map { msg ->
                             if (msg.serverId == event.messageId) {
-                                msg.copy(deliveryStatus = nextMonotonicStatus(msg.deliveryStatus, event.status))
+                                msg.copy(deliveryStatus = nextMonotonicStatus(msg.deliveryStatus, event.status),
+                                    readBy = if (event.status == MessageDeliveryStatus.READ && event.userId != msg.senderId)
+                                        (msg.readBy.filterNot { it.userId == event.userId } + vn.edu.hcmute.androidchat.feature.chat.model.MessageReadReceipt(event.userId, event.at, state.memberNamesByUserId[event.userId])).sortedBy { it.readAt }
+                                        else msg.readBy)
                             } else {
                                 msg
                             }
@@ -941,7 +1144,7 @@ class ChatRoomViewModel(
 
             is ChatServerEvent.Typing -> {
                 if (event.conversationId != currentConversationId || event.userId == activeCurrentUserId) return
-                val label = groupMemberNamesByUserId[event.userId] ?: "User #${event.userId}"
+                val label = groupMemberNamesByUserId[event.userId] ?: if (!_uiState.value.isGroup) _uiState.value.conversationTitle else "User #${event.userId}"
                 typingExpiryJobs.remove(event.userId)?.cancel()
                 if (event.isTyping) {
                     _uiState.update { state ->
@@ -1028,10 +1231,10 @@ class ChatRoomViewModel(
             is ChatServerEvent.GroupMembersChanged -> {
                 if (event.conversationId != currentConversationId) return
                 val baseUrl = lastBaseUrl
-                val token = lastAccessToken
+                event.conversationName?.let { title -> _uiState.update { it.copy(conversationTitle = title) } }
                 val service = apiService
-                if (!baseUrl.isNullOrBlank() && !token.isNullOrBlank() && service != null) {
-                    loadGroupMemberNames(baseUrl, token, event.conversationId, service)
+                if (!baseUrl.isNullOrBlank() && service != null) {
+                    viewModelScope.launch { loadGroupMemberNames(baseUrl, currentAccessToken(), event.conversationId, service) }
                 }
             }
 
@@ -1041,7 +1244,7 @@ class ChatRoomViewModel(
                 }
             }
 
-            is ChatServerEvent.CallSignal -> Unit
+            else -> Unit
         }
     }
 
@@ -1083,7 +1286,7 @@ class ChatRoomViewModel(
 
     private fun sendReadReceiptsForUnread(messages: List<MessageUiModel>) {
         val activeTransport = transport ?: return
-        if (activeTransport.connectionState.value != WsConnectionState.CONNECTED) return
+        if (!roomVisible || activeTransport.connectionState.value != WsConnectionState.CONNECTED) return
         val conversationId = currentOpenConversationId ?: return
         if (conversationId <= 0L || conversationId != _uiState.value.conversationId) return
 
@@ -1108,9 +1311,11 @@ class ChatRoomViewModel(
         conversationId: Long,
         service: ChatApiService
     ) {
+        val generation = roomGeneration
         viewModelScope.launch {
             service.listGroupMembers(baseUrl, accessToken, conversationId)
                 .onSuccess { members ->
+                    if (!isCurrentRoom(conversationId, generation)) return@onSuccess
                     if (_uiState.value.conversationId == conversationId) {
                         setGroupMembers(members)
                     }
@@ -1125,9 +1330,11 @@ class ChatRoomViewModel(
         currentUserId: Long,
         service: ChatApiService
     ) {
+        val generation = roomGeneration
         viewModelScope.launch {
             service.listGroupMembers(baseUrl, accessToken, conversationId)
                 .onSuccess { members ->
+                    if (!isCurrentRoom(conversationId, generation)) return@onSuccess
                     val resolvedPeerId = members.firstOrNull { it.userId != currentUserId }?.userId
                     if (resolvedPeerId != null) {
                         _uiState.update { state ->

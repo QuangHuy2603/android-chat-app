@@ -1,0 +1,21 @@
+<resources>
+    <string name="group_rename">Đổi tên nhóm</string>
+    <string name="group_name">Tên nhóm</string>
+    <string name="group_save">Lưu</string>
+    <string name="group_rename_failed">Chưa đổi được tên nhóm. Kiểm tra kết nối và quyền của bạn rồi thử lại.</string>
+    <string name="group_read_details">Những người đã xem</string>
+    <string name="group_seen_by">%1$s đã xem</string>
+    <string name="group_member">Thành viên</string>
+    <string name="group_you">Bạn</string>
+    <string name="group_switch_camera">Lật camera</string>
+    <string name="group_speaker">Loa ngoài</string>
+    <string name="group_call_idle">Sẵn sàng</string>
+    <string name="group_call_ringing">Đang gọi</string>
+    <string name="group_call_joined">Đã tham gia</string>
+    <string name="group_call_reconnecting">Đang kết nối lại</string>
+    <string name="group_call_left">Đã rời</string>
+    <string name="group_call_error">Lỗi kết nối</string>
+    <string name="group_call_ended">Cuộc gọi nhóm đã kết thúc</string>
+    <string name="group_transfer_owner">Chuyển quyền nhóm trưởng</string>
+    <string name="group_transfer_confirm">Chuyển quyền nhóm trưởng cho %1$s? Bạn sẽ trở thành phó nhóm.</string>
+</resources>

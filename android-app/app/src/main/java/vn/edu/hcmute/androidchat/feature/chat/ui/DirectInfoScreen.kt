@@ -83,7 +83,7 @@ fun DirectInfoScreen(
                     item {Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         DirectInfoAction(Icons.Default.Search,stringResource(R.string.ui19_search),"info_search",Modifier.weight(1f),onSearch)
                         DirectInfoAction(Icons.Default.Person,stringResource(R.string.ui19_profile),"info_open_profile",Modifier.weight(1f),{onProfile?.invoke()},onProfile!=null)
-                        DirectInfoAction(Icons.Default.NotificationsOff,stringResource(if(s.settings.muteUntil>System.currentTimeMillis())R.string.ui19_muted else R.string.ui19_mute),"info_mute",Modifier.weight(1f),{sheet="mute"})
+                        DirectInfoAction(Icons.Default.NotificationsOff,stringResource(if(s.settings.muteUntil>System.currentTimeMillis())R.string.notify_messages_muted else R.string.notify_mute_messages),"info_mute",Modifier.weight(1f),{sheet="mute"})
                     }}
                     item {InfoAction(stringResource(R.string.ui19_media),"info_media"){page="media";if(s.messages.isEmpty())vm.loadMedia()}}
                     val common=s.groups.count {it.joined}
@@ -102,6 +102,7 @@ fun DirectInfoScreen(
                     item {Text(stringResource(if((s.settings.muteUntil==0L || s.settings.muteUntil<=System.currentTimeMillis()))R.string.ui19_enabled else R.string.ui19_muted),Modifier.padding(horizontal=20.dp))}
                     item {HorizontalDivider();Text(stringResource(R.string.ui19_calls),Modifier.padding(20.dp),style=MaterialTheme.typography.titleMedium)}
                     item {InfoSwitch(stringResource(R.string.ui19_incoming),s.settings.callAlerts,"info_call_alerts"){v->vm.updateSettings {it.copy(callAlerts=v)}}}
+                    item {Text(stringResource(R.string.notify_separate_hint),Modifier.padding(20.dp),style=MaterialTheme.typography.bodySmall)}
                 }
                 "groups","add"->{
                     if(page=="add")item {OutlinedTextField(query,{query=it},label={Text(stringResource(R.string.ui19_find_group))},modifier=Modifier.fillMaxWidth().padding(16.dp).testTag("info_group_search"))}
@@ -130,6 +131,8 @@ fun DirectInfoScreen(
         }
     }
     if(sheet=="mute")ModalBottomSheet(onDismissRequest={sheet=""}) {
+        Text(stringResource(R.string.notify_mute_messages),Modifier.padding(20.dp),style=MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.notify_separate_hint),Modifier.padding(horizontal=20.dp),style=MaterialTheme.typography.bodySmall)
         listOf(MuteDuration.HOUR to R.string.ui19_hour,MuteDuration.FOUR_HOURS to R.string.ui19_four,MuteDuration.MORNING to R.string.ui19_morning,MuteDuration.FOREVER to R.string.ui19_forever).forEach {(duration,label)->
             InfoAction(stringResource(label),"info_mute_${duration.name}"){vm.updateSettings {it.copy(muteUntil=duration.until())};sheet=""}
         }

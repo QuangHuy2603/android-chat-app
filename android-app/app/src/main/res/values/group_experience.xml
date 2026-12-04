@@ -1,0 +1,21 @@
+<resources>
+    <string name="group_rename">Rename group</string>
+    <string name="group_name">Group name</string>
+    <string name="group_save">Save</string>
+    <string name="group_rename_failed">Could not rename this group. Check your connection and permission, then retry.</string>
+    <string name="group_read_details">Read by</string>
+    <string name="group_seen_by">Seen by %1$s</string>
+    <string name="group_member">Member</string>
+    <string name="group_you">You</string>
+    <string name="group_switch_camera">Flip camera</string>
+    <string name="group_speaker">Speaker</string>
+    <string name="group_call_idle">Ready</string>
+    <string name="group_call_ringing">Calling</string>
+    <string name="group_call_joined">Joined</string>
+    <string name="group_call_reconnecting">Reconnecting</string>
+    <string name="group_call_left">Left</string>
+    <string name="group_call_error">Connection error</string>
+    <string name="group_call_ended">Group call ended</string>
+    <string name="group_transfer_owner">Transfer group ownership</string>
+    <string name="group_transfer_confirm">Transfer ownership to %1$s? You will become an admin.</string>
+</resources>

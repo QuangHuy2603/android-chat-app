@@ -84,7 +84,7 @@ fun GroupMembersScreen(
     onAddMemberQueryChange: (String) -> Unit = {},
     onClearError: () -> Unit = {},
     modifier: Modifier = Modifier,
-    groupTitle: String = "Thành viên nhóm",
+    groupTitle: String = "",
     openAddOnEntry:Boolean=false,
     onAddEntryConsumed:()->Unit={}
 ) {
@@ -117,7 +117,7 @@ fun GroupMembersScreen(
                 title = {
                     Column {
                         Text(
-                            text = groupTitle,
+                            text = groupTitle.ifBlank { stringResource(R.string.stable_chat_members_title) },
                             color = ChatStitchTokens.TextPrimary,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 17.sp,
@@ -125,7 +125,7 @@ fun GroupMembersScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${uiState.members.size} thành viên",
+                            text = stringResource(R.string.stable_chat_member_count, uiState.members.size),
                             color = ChatStitchTokens.TextMuted,
                             fontSize = 12.sp
                         )
@@ -136,7 +136,7 @@ fun GroupMembersScreen(
                         IconButton(onClick = { showAddSheet = true }) {
                             Icon(
                                 imageVector = Icons.Filled.PersonAdd,
-                                contentDescription = "Thêm thành viên",
+                                contentDescription = stringResource(R.string.stable_chat_add_member),
                                 tint = ChatStitchTokens.BrandBlue
                             )
                         }
@@ -169,7 +169,7 @@ fun GroupMembersScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Rời nhóm")
+                            Text(stringResource(R.string.stable_chat_leave_group))
                         }
                     }
                 }
@@ -213,7 +213,7 @@ fun GroupMembersScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
-                                contentDescription = "Đóng",
+                                contentDescription = stringResource(R.string.stable_chat_close),
                                 tint = ChatStitchTokens.AlertRed,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -230,7 +230,7 @@ fun GroupMembersScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Chưa có thành viên nào.",
+                        text = stringResource(R.string.stable_chat_no_members),
                         color = ChatStitchTokens.TextMuted
                     )
                 }
@@ -282,8 +282,8 @@ fun GroupMembersScreen(
     confirmRemoveMember?.let { target ->
         AlertDialog(
             onDismissRequest = { confirmRemoveMember = null },
-            title = { Text("Xóa thành viên?") },
-            text = { Text("Bạn có chắc muốn xóa ${target.displayName} khỏi nhóm?") },
+            title = { Text(stringResource(R.string.stable_chat_remove_member_title)) },
+            text = { Text(stringResource(R.string.stable_chat_remove_member_body, target.displayName)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -291,12 +291,12 @@ fun GroupMembersScreen(
                         onRemoveMemberClick(target.userId)
                     }
                 ) {
-                    Text("Xóa", color = ChatStitchTokens.AlertRed)
+                    Text(stringResource(R.string.stable_chat_remove), color = ChatStitchTokens.AlertRed)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmRemoveMember = null }) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.stable_chat_cancel))
                 }
             }
         )
@@ -305,8 +305,8 @@ fun GroupMembersScreen(
     if (showLeaveConfirm) {
         AlertDialog(
             onDismissRequest = { showLeaveConfirm = false },
-            title = { Text("Rời nhóm?") },
-            text = { Text("Bạn sẽ không còn nhận tin nhắn từ nhóm này nữa.") },
+            title = { Text(stringResource(R.string.stable_chat_leave_group_title)) },
+            text = { Text(stringResource(R.string.stable_chat_leave_group_body)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -314,12 +314,12 @@ fun GroupMembersScreen(
                         onLeaveGroupClick()
                     }
                 ) {
-                    Text("Rời nhóm", color = ChatStitchTokens.AlertRed)
+                    Text(stringResource(R.string.stable_chat_leave_group), color = ChatStitchTokens.AlertRed)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showLeaveConfirm = false }) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.stable_chat_cancel))
                 }
             }
         )
@@ -336,6 +336,7 @@ private fun GroupMemberRow(
     onRemove: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    var transferConfirm by remember { mutableStateOf(false) }
 
     Surface(color = ChatStitchTokens.CardWhite) {
         Row(
@@ -363,7 +364,7 @@ private fun GroupMemberRow(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isCurrentUser) "${member.displayName} (Bạn)" else member.displayName,
+                    text = if (isCurrentUser) stringResource(R.string.stable_chat_you, member.displayName) else member.displayName,
                     color = ChatStitchTokens.TextPrimary,
                     fontWeight = FontWeight.Medium,
                     fontSize = 15.sp,
@@ -379,7 +380,7 @@ private fun GroupMemberRow(
                     IconButton(onClick = { menuExpanded = true }) {
                         Icon(
                             imageVector = Icons.Filled.MoreVert,
-                            contentDescription = "Tùy chọn thành viên",
+                            contentDescription = stringResource(R.string.stable_chat_member_options),
                             tint = ChatStitchTokens.TextMuted
                         )
                     }
@@ -388,9 +389,10 @@ private fun GroupMemberRow(
                         onDismissRequest = { menuExpanded = false }
                     ) {
                         if (canChangeRole) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.group_transfer_owner)) }, onClick = { menuExpanded = false; transferConfirm = true })
                             if (member.role == GroupRole.MEMBER) {
                                 DropdownMenuItem(
-                                    text = { Text("Bổ nhiệm Phó nhóm") },
+                                    text = { Text(stringResource(R.string.stable_chat_promote_admin)) },
                                     onClick = {
                                         menuExpanded = false
                                         onUpdateRole(GroupRole.ADMIN)
@@ -398,7 +400,7 @@ private fun GroupMemberRow(
                                 )
                             } else if (member.role == GroupRole.ADMIN) {
                                 DropdownMenuItem(
-                                    text = { Text("Hạ xuống Thành viên") },
+                                    text = { Text(stringResource(R.string.stable_chat_demote_member)) },
                                     onClick = {
                                         menuExpanded = false
                                         onUpdateRole(GroupRole.MEMBER)
@@ -408,7 +410,7 @@ private fun GroupMemberRow(
                         }
                         if (canRemove) {
                             DropdownMenuItem(
-                                text = { Text("Xóa khỏi nhóm", color = ChatStitchTokens.AlertRed) },
+                                text = { Text(stringResource(R.string.stable_chat_remove_from_group), color = ChatStitchTokens.AlertRed) },
                                 onClick = {
                                     menuExpanded = false
                                     onRemove()
@@ -420,14 +422,22 @@ private fun GroupMemberRow(
             }
         }
     }
+    if(transferConfirm) AlertDialog(
+        onDismissRequest = { transferConfirm = false },
+        title = { Text(stringResource(R.string.group_transfer_owner)) },
+        text = { Text(stringResource(R.string.group_transfer_confirm, member.displayName)) },
+        confirmButton = { TextButton(onClick = { transferConfirm = false; onUpdateRole(GroupRole.OWNER) }) { Text(stringResource(R.string.group_save)) } },
+        dismissButton = { TextButton(onClick = { transferConfirm = false }) { Text(stringResource(R.string.stable_chat_cancel)) } }
+    )
+
 }
 
 @Composable
 private fun RoleBadge(role: GroupRole) {
     val (label, bgColor, textColor) = when (role) {
-        GroupRole.OWNER -> Triple("Trưởng nhóm", ChatStitchTokens.BrandBlue.copy(alpha = 0.12f), ChatStitchTokens.BrandBlue)
-        GroupRole.ADMIN -> Triple("Phó nhóm", ChatStitchTokens.OnlineGreen.copy(alpha = 0.12f), ChatStitchTokens.OnlineGreen)
-        GroupRole.MEMBER -> Triple("Thành viên", ChatStitchTokens.SoftBlueContainer, ChatStitchTokens.TextSecondary)
+        GroupRole.OWNER -> Triple(stringResource(R.string.stable_chat_owner), ChatStitchTokens.BrandBlue.copy(alpha = 0.12f), ChatStitchTokens.BrandBlue)
+        GroupRole.ADMIN -> Triple(stringResource(R.string.stable_chat_admin), ChatStitchTokens.OnlineGreen.copy(alpha = 0.12f), ChatStitchTokens.OnlineGreen)
+        GroupRole.MEMBER -> Triple(stringResource(R.string.stable_chat_member), ChatStitchTokens.SoftBlueContainer, ChatStitchTokens.TextSecondary)
     }
     Surface(
         color = bgColor,
@@ -463,7 +473,7 @@ private fun AddMembersBottomSheet(
                 .padding(bottom = 24.dp)
         ) {
             Text(
-                text = "Thêm thành viên",
+                text = stringResource(R.string.stable_chat_add_member),
                 color = ChatStitchTokens.TextPrimary,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 18.sp
@@ -472,7 +482,7 @@ private fun AddMembersBottomSheet(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
-                placeholder = { Text("Tìm bạn bè theo tên hoặc ID…") },
+                placeholder = { Text(stringResource(R.string.stable_chat_find_member)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -480,7 +490,7 @@ private fun AddMembersBottomSheet(
             OutlinedTextField(
                 value = manualIdInput,
                 onValueChange = { input -> manualIdInput = input.filter { it.isDigit() } },
-                label = { Text("Hoặc nhập User ID") },
+                label = { Text(stringResource(R.string.stable_chat_manual_user_id)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth()
@@ -489,7 +499,7 @@ private fun AddMembersBottomSheet(
 
             if (addableFriends.isEmpty()) {
                 Text(
-                    text = "Không có bạn bè khả dụng để thêm.",
+                    text = stringResource(R.string.stable_chat_no_available_friends),
                     color = ChatStitchTokens.TextMuted,
                     fontSize = 13.sp,
                     modifier = Modifier.padding(vertical = 12.dp)
@@ -537,7 +547,7 @@ private fun AddMembersBottomSheet(
                 colors = ButtonDefaults.buttonColors(containerColor = ChatStitchTokens.BrandBlue),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Thêm (${idsToAdd.size})")
+                Text(stringResource(R.string.stable_chat_add_count, idsToAdd.size))
             }
         }
     }
