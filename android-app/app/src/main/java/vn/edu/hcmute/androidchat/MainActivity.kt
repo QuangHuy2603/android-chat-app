@@ -1,5 +1,7 @@
 package vn.edu.hcmute.androidchat
 
+import vn.edu.hcmute.androidchat.feature.auth.session.accessTokenForUi
+
 import vn.edu.hcmute.androidchat.core.session.MainTab
 import vn.edu.hcmute.androidchat.core.session.MainTabScaffold
 import vn.edu.hcmute.androidchat.feature.calls.history.*
@@ -690,7 +692,7 @@ class MainActivity : ComponentActivity() {
                     preparingFriendCall = true
                     settingsScope.launch {
                         try {
-                        val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                        val token = uiAccessToken() ?: return@launch
                         if (authViewModel.uiState.value.authenticatedUser?.sessionId != owner.sessionId) return@launch
                         listModel.openDirectConversation(backendBaseUrl, token, peer.id) { conversation ->
                             if (authViewModel.uiState.value.authenticatedUser?.sessionId == owner.sessionId && currentRoute == origin)
@@ -709,7 +711,7 @@ class MainActivity : ComponentActivity() {
                         val listModel = chatListViewModel
                         val roomModel = chatRoomViewModel
                         settingsScope.launch {
-                            val token = authFeature.tokenProvider.accessToken()
+                            val token = uiAccessToken()
                             if (token != null && authViewModel.uiState.value.authenticatedUser?.sessionId == ownerSession) {
                                 listModel.openDirectConversation(backendBaseUrl, token, peer.id) { conversation ->
                                     if (authViewModel.uiState.value.authenticatedUser?.sessionId == ownerSession && currentRoute == originRoute) {
@@ -777,7 +779,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                     currentRoute = SkeletonRoute.CHAT_ROOM
                                     settingsScope.launch {
-                                        val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                        val token = uiAccessToken() ?: return@launch
                                         chatRoomViewModel.loadUntilMessage(backendBaseUrl, token, currentUserId, matchedMsg.serverId ?: return@launch)
                                     }
                                 }
@@ -824,7 +826,7 @@ class MainActivity : ComponentActivity() {
                             chatListViewModel.restoreCachedConversations()
                         }
                         val token = try {
-                            authFeature.tokenProvider.accessToken()
+                            uiAccessToken(showFailure = false)
                         } catch (exception: kotlinx.coroutines.CancellationException) {
                             throw exception
                         } catch (_: Exception) {
@@ -837,6 +839,9 @@ class MainActivity : ComponentActivity() {
                             settingsScope.launch(Dispatchers.IO) {
                                 runCatching { devicePushRegistrar.register(enabled = true) }
                             }
+                        } else {
+                            chatTransport.connectWhenReady(toWebSocketUrl(backendBaseUrl))
+                            chatListViewModel.loadConversations(backendBaseUrl, "")
                         }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -977,7 +982,7 @@ class MainActivity : ComponentActivity() {
                 }
                 LaunchedEffect(pendingNotificationConversationId, authState.authenticatedUser?.sessionId) {
                     if (pendingNotificationConversationId > 0 && authState.authenticatedUser != null && chatListViewModel.uiState.value.conversations.none { it.id == pendingNotificationConversationId }) {
-                        chatListViewModel.loadConversations(backendBaseUrl, authFeature.tokenProvider.accessToken().orEmpty())
+                        chatListViewModel.loadConversations(backendBaseUrl, uiAccessToken().orEmpty())
                     }
                 }
                 // Deep-link from tapped system notification
@@ -1123,7 +1128,7 @@ class MainActivity : ComponentActivity() {
                             onSubmitSearch = {
                                 contactsViewModel.searchUsers()
                                 settingsScope.launch {
-                                    val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                    val token = uiAccessToken() ?: return@launch
                                     chatListViewModel.searchGlobalMessages(backendBaseUrl, token, contactsState.query)
                                 }
                             }
@@ -1134,7 +1139,7 @@ class MainActivity : ComponentActivity() {
                                 onConversationClick = openConversation,
                                 onTogglePinClick = { conversation ->
                                     settingsScope.launch {
-                                        val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                        val token = uiAccessToken() ?: return@launch
 
                                         chatListViewModel.togglePinConversation(backendBaseUrl, token, conversation.id)
                                     }
@@ -1225,12 +1230,10 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             LaunchedEffect(roomState.conversationId, authState.authenticatedUser?.sessionId) {
-                                val token = authFeature.tokenProvider.accessToken()
-
-                                if (!token.isNullOrBlank() && roomState.conversationId > 0L) {
+                                if (roomState.conversationId > 0L) {
                                     chatRoomViewModel.loadInitialHistory(
                                         baseUrl = backendBaseUrl,
-                                        accessToken = token,
+                                        accessToken = "",
                                         currentUserId = currentUserId
                                     )
                                 }
@@ -1264,9 +1267,9 @@ class MainActivity : ComponentActivity() {
                                     uiState = roomState,
                                     onConversationInfoClick = { if(currentRoute==SkeletonRoute.CHAT_ROOM){searchKeyboard?.hide();currentRoute=SkeletonRoute.CONVERSATION_INFO} },
                                     openSearchOnEntry=openRoomSearch, onSearchEntryConsumed={openRoomSearch=false},
-                                    onNavigateToMessage = { id -> lifecycleScope.launch { authFeature.tokenProvider.accessToken()?.let { token ->
+                                    onNavigateToMessage = { id -> lifecycleScope.launch { uiAccessToken()?.let { token ->
                                         chatRoomViewModel.loadUntilMessage(backendBaseUrl, token, authState.authenticatedUser!!.user.id, id) } } },
-                                    onLoadMoreSearch = { lifecycleScope.launch { authFeature.tokenProvider.accessToken()?.let { token -> chatRoomViewModel.loadMoreSearch(backendBaseUrl, token) } } },
+                                    onLoadMoreSearch = { lifecycleScope.launch { uiAccessToken()?.let { token -> chatRoomViewModel.loadMoreSearch(backendBaseUrl, token) } } },
                                     onBackClick = {
                                         voiceViewModel.clear()
                                         voiceMessagePlayback.stop()
@@ -1281,7 +1284,7 @@ class MainActivity : ComponentActivity() {
                                     onSendClick = {
                                         if (roomState.editingMessage != null) {
                                             settingsScope.launch {
-                                                val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                                val token = uiAccessToken() ?: return@launch
 
                                                 chatRoomViewModel.submitEdit(backendBaseUrl, token)
                                             }
@@ -1328,7 +1331,7 @@ class MainActivity : ComponentActivity() {
                                     wallpaperColorArgb = activeWallpaper.takeUnless { it == ChatWallpaper.DEFAULT }?.backgroundColorHex,
                                     onToggleReaction = { messageId, emoji ->
                                         settingsScope.launch {
-                                            val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                            val token = uiAccessToken() ?: return@launch
 
                                             chatRoomViewModel.toggleReaction(backendBaseUrl, token, messageId, emoji)
                                         }
@@ -1339,14 +1342,14 @@ class MainActivity : ComponentActivity() {
                                     onCancelEdit = { chatRoomViewModel.startEditing(null) },
                                     onSubmitEdit = {
                                         settingsScope.launch {
-                                            val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                            val token = uiAccessToken() ?: return@launch
 
                                             chatRoomViewModel.submitEdit(backendBaseUrl, token)
                                         }
                                     },
                                     onForwardMessage = { sourceMsgId, targetConvId ->
                                         settingsScope.launch {
-                                            val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                            val token = uiAccessToken() ?: return@launch
 
                                             chatRoomViewModel.forwardMessage(
                                                 baseUrl = backendBaseUrl,
@@ -1360,7 +1363,7 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onTogglePinMessage = { messageId, currentlyPinned ->
                                         settingsScope.launch {
-                                            val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                            val token = uiAccessToken() ?: return@launch
 
                                             if (currentlyPinned) {
                                                 chatRoomViewModel.unpinMessage(backendBaseUrl, token, messageId)
@@ -1371,14 +1374,14 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onRecallMessage = { messageId ->
                                         settingsScope.launch {
-                                            val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                            val token = uiAccessToken() ?: return@launch
 
                                             chatRoomViewModel.recallMessage(backendBaseUrl, token, messageId)
                                         }
                                     },
                                     onDeleteMessage = { messageId ->
                                         settingsScope.launch {
-                                            val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                            val token = uiAccessToken() ?: return@launch
 
                                             chatRoomViewModel.deleteMessage(backendBaseUrl, token, messageId)
                                         }
@@ -1387,7 +1390,7 @@ class MainActivity : ComponentActivity() {
                                     onCancelFailedMessage = chatRoomViewModel::cancelFailedMessage,
                                     onSearchQueryChange = { query ->
                                         settingsScope.launch {
-                                            val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                            val token = uiAccessToken() ?: return@launch
 
                                             chatRoomViewModel.searchInConversation(backendBaseUrl, token, query)
                                         }
@@ -1395,7 +1398,7 @@ class MainActivity : ComponentActivity() {
                                     onClearSearch = chatRoomViewModel::clearSearch,
                                     onLoadOlderHistory = {
                                         settingsScope.launch {
-                                            val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                            val token = uiAccessToken() ?: return@launch
 
                                             chatRoomViewModel.loadOlderHistory(backendBaseUrl, token, currentUserId)
                                         }
@@ -1509,7 +1512,7 @@ class MainActivity : ComponentActivity() {
                                 onToggleMember = createGroupViewModel::toggleMemberSelection,
                                 onSubmitClick = {
                                     settingsScope.launch {
-                                        val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                        val token = uiAccessToken() ?: return@launch
 
                                         createGroupViewModel.submitCreateGroup(
                                             baseUrl = backendBaseUrl,
@@ -1543,7 +1546,7 @@ class MainActivity : ComponentActivity() {
                                 infoEntered=false;infoEntryFailed=false
                                 settingsScope.launch {
                                     try {
-                                    val token=authFeature.tokenProvider.accessToken()
+                                    val token=uiAccessToken()
                                     if(owner!=null && token!=null && authViewModel.uiState.value.authenticatedUser?.sessionId==owner.sessionId && groupId>0 && roomState.isGroup) {
                                         groupMembersViewModel.setCurrentUserId(owner.user.id)
                                         groupMembersViewModel.loadMembers(backendBaseUrl,token,groupId)
@@ -1567,7 +1570,7 @@ class MainActivity : ComponentActivity() {
                                 avatarUrl=listState.conversations.firstOrNull {it.id==groupId}?.avatarUrl,avatarBaseUrl=backendBaseUrl,
                                 onRename={name -> groupMembersViewModel.renameGroup(backendBaseUrl,groupId,name){ updated ->
                                     chatRoomViewModel.updateGroupTitle(groupId,updated)
-                                    settingsScope.launch { chatListViewModel.loadConversations(backendBaseUrl,authFeature.tokenProvider.accessToken().orEmpty()) }
+                                    settingsScope.launch { chatListViewModel.loadConversations(backendBaseUrl,uiAccessToken().orEmpty()) }
                                 }},notificationSettings=directPreferences.get(requireNotNull(ownerId),groupId),
                                 onNotificationChange={updated ->
                                     directPreferences.set(requireNotNull(ownerId),groupId,updated)
@@ -1579,7 +1582,7 @@ class MainActivity : ComponentActivity() {
                             val currentUserId = requireNotNull(authState.authenticatedUser).user.id
                             LaunchedEffect(membersState.hasLeftGroup) {
                                 if (membersState.hasLeftGroup) {
-                                    val token = authFeature.tokenProvider.accessToken()
+                                    val token = uiAccessToken()
                                     if (!token.isNullOrBlank()) {
                                         chatListViewModel.loadConversations(backendBaseUrl, token)
                                     }
@@ -1595,7 +1598,7 @@ class MainActivity : ComponentActivity() {
                                 onBackClick = { openGroupAdd=false; currentRoute = SkeletonRoute.GROUP_INFO },
                                 onAddMembersClick = { userIds ->
                                     settingsScope.launch {
-                                        val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                        val token = uiAccessToken() ?: return@launch
 
                                         groupMembersViewModel.addMembers(
                                             backendBaseUrl,
@@ -1607,7 +1610,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onUpdateRoleClick = { targetUserId, newRole ->
                                     settingsScope.launch {
-                                        val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                        val token = uiAccessToken() ?: return@launch
 
                                         groupMembersViewModel.updateRole(
                                             backendBaseUrl,
@@ -1620,7 +1623,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onRemoveMemberClick = { targetUserId ->
                                     settingsScope.launch {
-                                        val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                        val token = uiAccessToken() ?: return@launch
 
                                         groupMembersViewModel.removeMember(
                                             backendBaseUrl,
@@ -1632,7 +1635,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onLeaveGroupClick = {
                                     settingsScope.launch {
-                                        val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                        val token = uiAccessToken() ?: return@launch
 
                                         groupMembersViewModel.leaveGroup(
                                             baseUrl = backendBaseUrl,
@@ -2021,9 +2024,16 @@ class MainActivity : ComponentActivity() {
         downloadToTargetFile(mediaId, target)
     }
 
+    private suspend fun uiAccessToken(showFailure: Boolean = true): String? =
+        authFeature.tokenProvider.accessTokenForUi {
+            if (showFailure) runOnUiThread {
+                Toast.makeText(this, getString(R.string.recovery_network_unavailable), Toast.LENGTH_SHORT).show()
+            }
+        }
+
     private suspend fun downloadToTargetFile(mediaId: Long, target: File): File? = withContext(Dispatchers.IO) {
 
-        var token = authFeature.tokenProvider.accessToken() ?: return@withContext null
+        var token = uiAccessToken() ?: return@withContext null
         if (token.isBlank()) return@withContext null
 
         for (attempt in 0..1) {
@@ -2052,6 +2062,8 @@ class MainActivity : ComponentActivity() {
                 if (target.exists()) target.delete()
                 temp.renameTo(target)
                 return@withContext target
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 return@withContext null
             } finally {
