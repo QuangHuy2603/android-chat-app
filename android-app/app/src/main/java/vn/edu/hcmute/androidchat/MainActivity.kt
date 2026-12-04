@@ -106,6 +106,10 @@ import vn.edu.hcmute.androidchat.feature.media.call.CallPhase
 import vn.edu.hcmute.androidchat.feature.media.call.CallScreen
 import vn.edu.hcmute.androidchat.feature.media.call.CallSignalSender
 import vn.edu.hcmute.androidchat.feature.media.call.CallSignalTypes
+import vn.edu.hcmute.androidchat.feature.media.call.CallSessionRuntime
+import vn.edu.hcmute.androidchat.feature.media.call.CallSessionSnapshot
+import vn.edu.hcmute.androidchat.feature.media.call.HttpCallSessionApi
+import vn.edu.hcmute.androidchat.feature.media.push.NotificationVisibility
 import vn.edu.hcmute.androidchat.feature.media.call.CallViewModel
 import vn.edu.hcmute.androidchat.feature.media.call.GroupCallPhase
 import vn.edu.hcmute.androidchat.feature.media.call.GroupCallScreen
@@ -129,7 +133,6 @@ import vn.edu.hcmute.androidchat.feature.media.voice.VoiceMessageViewModel
 import vn.edu.hcmute.androidchat.feature.media.voice.VoicePhase
 import vn.edu.hcmute.androidchat.feature.media.wallpaper.ChatWallpaper
 import vn.edu.hcmute.androidchat.feature.media.wallpaper.WallpaperPickerScreen
-import vn.edu.hcmute.androidchat.feature.media.wallpaper.WallpaperPreferences
 import vn.edu.hcmute.androidchat.feature.settings.data.AuthAppSettingsStore
 import vn.edu.hcmute.androidchat.feature.settings.model.AppLanguage
 import vn.edu.hcmute.androidchat.feature.settings.model.AppThemePreference
@@ -165,6 +168,7 @@ private enum class SkeletonRoute {
     AVATAR_EDIT,
     BIO_EDIT,
     MY_QR,
+    QR_SCAN,
     APPEARANCE_LANGUAGE,
     CALL_HISTORY,
     CALL_HISTORY_DETAILS,
@@ -189,20 +193,18 @@ class MainActivity : ComponentActivity() {
     private val authFeature by lazy { AuthFeature(applicationContext, backendBaseUrl) }
     private val appSettingsStore by lazy { AuthAppSettingsStore(applicationContext) }
 
-    private val chatApiService by lazy { OkHttpChatApiService() }
-    private val chatTransport by lazy {
-        OkHttpChatWebSocketClient(
-            accessTokenProvider = { authFeature.tokenProvider.accessToken() },
-            refreshAccessToken = { authFeature.tokenProvider.refreshAfterUnauthorized() }
-        )
-    }
+    private val chatApiService by lazy { OkHttpChatApiService(tokens = authFeature.tokenProvider) }
+    private val connectionOwner: vn.edu.hcmute.androidchat.core.session.ChatConnectionViewModel by viewModels()
+    private val chatTransport get() = connectionOwner.transport
+    private val callApi by lazy { HttpCallSessionApi(backendBaseUrl, authFeature.tokenProvider) }
     private val chatLocalCache get() = SqliteChatLocalCache(applicationContext, sessionModels.userId)
     private val notificationManager by lazy { ChatNotificationManager(applicationContext) }
 
     @Volatile
-    private var cachedAccessToken: String? = null
 
+    private var pendingFriendRequestsUserId by mutableLongStateOf(0L)
     private var pendingNotificationConversationId by mutableLongStateOf(0L)
+    private var pendingNotificationCallId by mutableStateOf<String?>(null)
 
     private val tokenAccessor: suspend () -> String = {
         authFeature.tokenProvider.accessToken() ?: throw AuthHttpException(401)
@@ -237,7 +239,8 @@ class MainActivity : ComponentActivity() {
                 return ChatListViewModel(
                     transport = chatTransport,
                     apiService = chatApiService,
-                    localCache = chatLocalCache
+                    localCache = chatLocalCache,
+                    tokens = authFeature.tokenProvider
                 ) as T
             }
         }
@@ -257,7 +260,8 @@ class MainActivity : ComponentActivity() {
                 return ChatRoomViewModel(
                     transport = chatTransport,
                     apiService = chatApiService,
-                    localCache = chatLocalCache
+                    localCache = chatLocalCache,
+                    tokens = authFeature.tokenProvider
                 ) as T
             }
         }
@@ -289,7 +293,7 @@ class MainActivity : ComponentActivity() {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 val repository = StreamMediaRepository(
-                    source = AndroidMediaSource(applicationContext.contentResolver),
+                    source = AndroidMediaSource(applicationContext.contentResolver, "${applicationContext.packageName}.fileprovider"),
                     service = createMediaUploadService()
                 )
                 return MediaViewModel(repository) as T
@@ -302,7 +306,7 @@ class MainActivity : ComponentActivity() {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 val repository = StreamMediaRepository(
-                    source = AndroidMediaSource(applicationContext.contentResolver),
+                    source = AndroidMediaSource(applicationContext.contentResolver, "${applicationContext.packageName}.fileprovider"),
                     service = createMediaUploadService()
                 )
                 return BatchMediaViewModel(repository) as T
@@ -310,7 +314,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val callViewModel: CallViewModel get() = sessionModels.get(CallViewModel::class.java) {
+    private val callViewModel: CallViewModel get() = CallSessionRuntime.retainedDirect ?: sessionModels.get(CallViewModel::class.java) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -319,7 +323,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val groupCallViewModel: GroupCallViewModel get() = sessionModels.get(GroupCallViewModel::class.java) {
+    private val groupCallViewModel: GroupCallViewModel get() = CallSessionRuntime.retainedGroup ?: sessionModels.get(GroupCallViewModel::class.java) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -328,7 +332,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val voiceMessagePlayback by lazy { AndroidVoicePlayback(applicationContext) }
+    private val voiceMessagePlayback: vn.edu.hcmute.androidchat.feature.media.voice.ReceivedVoiceViewModel get() = sessionModels.get(vn.edu.hcmute.androidchat.feature.media.voice.ReceivedVoiceViewModel::class.java) {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST") override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                vn.edu.hcmute.androidchat.feature.media.voice.ReceivedVoiceViewModel(AndroidVoicePlayback(applicationContext)) as T
+        }
+    }
 
     private val voiceViewModel: VoiceMessageViewModel get() = sessionModels.get(VoiceMessageViewModel::class.java) {
         object : ViewModelProvider.Factory {
@@ -351,6 +360,8 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        pendingFriendRequestsUserId = intent.getLongExtra(ChatNotificationManager.EXTRA_FRIEND_REQUESTS_USER_ID, 0L)
+        pendingNotificationCallId = intent.getStringExtra(ChatNotificationManager.EXTRA_CALL_ID)
         extractNotificationConversationId(intent)?.let {
             pendingNotificationConversationId = it
         }
@@ -359,6 +370,9 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        chatTransport.updateTokenProviders({ authFeature.tokenProvider.accessToken() }, { authFeature.tokenProvider.refreshAfterUnauthorized() })
+        pendingNotificationCallId = intent?.getStringExtra(ChatNotificationManager.EXTRA_CALL_ID)
+        pendingFriendRequestsUserId = intent?.getLongExtra(ChatNotificationManager.EXTRA_FRIEND_REQUESTS_USER_ID, 0L) ?: 0L
         enableEdgeToEdge()
         notificationManager.ensureChannels()
         extractNotificationConversationId(intent)?.let {
@@ -389,9 +403,10 @@ class MainActivity : ComponentActivity() {
                 appLanguage = languagePreference
             ) {
                 val authState by authViewModel.uiState.collectAsState()
-                if (sessionModels.bind(authState.authenticatedUser?.sessionId, authState.authenticatedUser?.user?.id)) {
-                    chatTransport.disconnect()
-                    cachedAccessToken = null
+                if (!authState.isRestoringSession && sessionModels.bind(authState.authenticatedUser?.sessionId, authState.authenticatedUser?.user?.id)) {
+                    if (authState.authenticatedUser?.sessionId != CallSessionRuntime.ownerSessionId) CallSessionRuntime.endCurrent()
+                    if (CallSessionRuntime.currentCallId() == null) chatTransport.disconnect()
+
                 }
                 key(authState.authenticatedUser?.sessionId) {
                 val settingsScope = rememberCoroutineScope()
@@ -430,6 +445,8 @@ class MainActivity : ComponentActivity() {
                 var openGroupAdd by rememberSaveable {mutableStateOf(false)}
                 var avatarEditorVisit by rememberSaveable {mutableStateOf(0)}
                 var otherProfileReturnRoute by rememberSaveable {mutableStateOf(SkeletonRoute.CHAT_ROOM)}
+                var qrReturnRoute by rememberSaveable {mutableStateOf(SkeletonRoute.SETTINGS)}
+                var qrScanReturnRoute by rememberSaveable {mutableStateOf(SkeletonRoute.MY_QR)}
                 val routeState = rememberSaveable { mutableStateOf(SkeletonRoute.CHAT_LIST) }
                 // Every departure discards only that form, synchronously, even for rapid
                 // A -> B -> A navigation before Compose launches another effect.
@@ -458,14 +475,9 @@ class MainActivity : ComponentActivity() {
                 var activeSessionId by rememberSaveable { mutableStateOf<String?>(null) }
                 val directPreferences=remember {vn.edu.hcmute.androidchat.feature.chat.data.DirectConversationPreferences(this@MainActivity)}
                 val ownerId=authState.authenticatedUser?.user?.id
-                var preferenceRevision by remember {mutableStateOf(0)}
-                DisposableEffect(Unit) {
-                    val prefs=getSharedPreferences("direct_conversation_settings",MODE_PRIVATE)
-                    val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener {_,_->preferenceRevision++}
-                    prefs.registerOnSharedPreferenceChangeListener(listener)
-                    onDispose {prefs.unregisterOnSharedPreferenceChangeListener(listener)}
-                }
+                val preferenceRevision by directPreferences.revisions.collectAsState()
                 val rawListState by chatListViewModel.uiState.collectAsState()
+                val peerPresence by chatListViewModel.peerPresence.collectAsState()
                 val rawRoomState by chatRoomViewModel.uiState.collectAsState()
                 val listState=remember(rawListState,ownerId,preferenceRevision) {
                     rawListState.copy(conversations=rawListState.conversations.mapNotNull {c ->
@@ -477,7 +489,6 @@ class MainActivity : ComponentActivity() {
                 }
                 val roomState=if(!rawRoomState.isGroup && ownerId!=null && rawRoomState.conversationId>0)
                     rawRoomState.copy(conversationTitle=directPreferences.get(ownerId,rawRoomState.conversationId).alias.ifBlank {rawRoomState.conversationTitle})else rawRoomState
-                val wallpaperPreferences=remember(ownerId) {WallpaperPreferences(this@MainActivity,ownerId)}
                 val directInfo = sessionModels.get(vn.edu.hcmute.androidchat.feature.chat.viewmodel.DirectInfoViewModel::class.java) {
                     object:androidx.lifecycle.ViewModelProvider.Factory {
                         override fun <T:androidx.lifecycle.ViewModel> create(modelClass:Class<T>):T {
@@ -497,8 +508,13 @@ class MainActivity : ComponentActivity() {
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
                         when (event) {
-                            Lifecycle.Event.ON_START -> isAppForeground = true
-                            Lifecycle.Event.ON_STOP -> isAppForeground = false
+                            Lifecycle.Event.ON_START -> { isAppForeground = true; CallSessionRuntime.setAppForeground(true); NotificationVisibility.foreground = true }
+                            Lifecycle.Event.ON_STOP -> {
+                                if (!this@MainActivity.isChangingConfigurations) {
+                                    isAppForeground = false; CallSessionRuntime.setAppForeground(false)
+                                    NotificationVisibility.foreground = false; chatRoomViewModel.setRoomVisible(false); chatListViewModel.setActiveConversation(null)
+                                }
+                            }
                             else -> Unit
                         }
                     }
@@ -506,8 +522,64 @@ class MainActivity : ComponentActivity() {
                     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                 }
 
-                var activeWallpaper by remember { mutableStateOf(ChatWallpaper.DEFAULT) }
+                LaunchedEffect(isAppForeground, currentRoute, roomState.conversationId) {
+                    val visible = isAppForeground && currentRoute == SkeletonRoute.CHAT_ROOM
+                    chatRoomViewModel.setRoomVisible(visible)
+                    chatListViewModel.setActiveConversation(if (visible) roomState.conversationId else null)
+                    NotificationVisibility.foreground = isAppForeground
+                    NotificationVisibility.conversationId = if (visible) roomState.conversationId else null
+                }
+                val callPeerName: (CallSessionSnapshot) -> String = { snapshot ->
+                    val owner = authViewModel.uiState.value.authenticatedUser?.user?.id ?: 0L
+                    (if (owner > 0 && snapshot.conversationId > 0 && snapshot.mode == "DIRECT")
+                        directPreferences.get(owner, snapshot.conversationId).alias.takeIf { it.isNotBlank() } else null)
+                        ?: snapshot.callerName?.takeIf { it.isNotBlank() }
+                        ?: contactsViewModel.uiState.value.friends.firstOrNull { it.id == snapshot.callerId }?.displayName?.takeIf { it.isNotBlank() }
+                        ?: chatListViewModel.uiState.value.conversations.firstOrNull { it.peerUserId == snapshot.callerId }
+                            ?.title?.takeIf { it.isNotBlank() && it != "Chat #${snapshot.conversationId}" }
+                        ?: getString(R.string.stable_notification_calls)
+                }
+                val receiveCallSnapshot: (CallSessionSnapshot) -> Unit = snapshot@ { rawSnapshot ->
+                    val owner = authViewModel.uiState.value.authenticatedUser?.user?.id ?: return@snapshot
+                    val settings = if (rawSnapshot.conversationId > 0)
+                        directPreferences.get(owner, rawSnapshot.conversationId)
+                        else vn.edu.hcmute.androidchat.feature.chat.data.DirectConversationSettings()
+                    if (!vn.edu.hcmute.androidchat.feature.media.call.shouldPresentCallSnapshot(
+                            rawSnapshot, owner, settings, CallSessionRuntime.owns(rawSnapshot.callId))) {
+                        notificationManager.cancelNotification(rawSnapshot.callId.hashCode())
+                        return@snapshot
+                    }
+                    val snapshot = rawSnapshot.copy(callerName = callPeerName(rawSnapshot))
+                    val occupied = CallSessionRuntime.currentCallId()
+                    if (occupied != null && occupied != snapshot.callId) return@snapshot
+                    if (snapshot.mode == "GROUP") groupCallViewModel.onSessionSnapshot(applicationContext, snapshot)
+                    else callViewModel.onSessionSnapshot(applicationContext, snapshot)
+                    if (!snapshot.isTerminal()) {
+                        val activeUi = if (snapshot.mode == "GROUP")
+                            groupCallViewModel.uiState.value.callId == snapshot.callId && !groupCallViewModel.isAvailableForCall
+                        else callViewModel.uiState.value.callId == snapshot.callId && !callViewModel.isAvailableForCall
+                        if (!activeUi) return@snapshot
+                        val target = if (snapshot.mode == "GROUP") SkeletonRoute.GROUP_CALL else SkeletonRoute.CALL
+                        if (currentRoute != target) { previousRouteBeforeCall = currentRoute; currentRoute = target }
+                    } else {
+                        notificationManager.cancelNotification(snapshot.callId.hashCode())
+                        if (snapshot.state == "EXPIRED" && owner == snapshot.calleeId) {
+                            notificationManager.showMissedCallNotification(snapshot.callId, callPeerName(snapshot),
+                                snapshot.conversationId, snapshot.media == CallMedia.VIDEO, owner)
+                        }
+                    }
+                }
+                val activeWallpaper = ChatWallpaper.entries.firstOrNull { it.value == roomState.wallpaper } ?: ChatWallpaper.DEFAULT
+                val changeWallpaper: (ChatWallpaper) -> Unit = { picked ->
+                    chatRoomViewModel.updateWallpaper(backendBaseUrl, { authFeature.tokenProvider.accessToken() }, picked.value)
+                }
                 var showWallpaperSheet by rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(rawRoomState.noticeSequence) {
+                    if (rawRoomState.notice == vn.edu.hcmute.androidchat.feature.chat.model.ChatRoomNotice.WALLPAPER_FAILED) {
+                        chatRoomViewModel.consumeNotice(rawRoomState.noticeSequence)
+                        Toast.makeText(context, getString(R.string.chat_wallpaper_update_failed), Toast.LENGTH_LONG).show()
+                    }
+                }
                 var showStickerSheet by rememberSaveable { mutableStateOf(false) }
                 var pendingCallOwner by remember { mutableStateOf<String?>(null) }
                 var pendingCallAction by remember { mutableStateOf<PendingCallAction?>(null) }
@@ -704,28 +776,27 @@ class MainActivity : ComponentActivity() {
                                         initialPeerLastSeenAt = conv?.peerLastSeenAt
                                     )
                                     currentRoute = SkeletonRoute.CHAT_ROOM
+                                    settingsScope.launch {
+                                        val token = authFeature.tokenProvider.accessToken() ?: return@launch
+                                        chatRoomViewModel.loadUntilMessage(backendBaseUrl, token, currentUserId, matchedMsg.serverId ?: return@launch)
+                                    }
                                 }
 
-                // Sync room wallpaper when opening a conversation
                 LaunchedEffect(roomState.conversationId) {
-                    activeWallpaper = if (roomState.conversationId > 0L) {
-                        wallpaperPreferences.get(roomState.conversationId)
-                    } else {
-                        ChatWallpaper.DEFAULT
-                    }
                     if (roomState.conversationId > 0L) {
                         notificationManager.cancelConversationNotification(roomState.conversationId)
                     }
                 }
 
                 // Auth session setup + push token registration + runtime notification permission
-                LaunchedEffect(authState.authenticatedUser?.sessionId) {
+                LaunchedEffect(authState.authenticatedUser?.sessionId, authState.isRestoringSession, authState.authenticatedUser?.isOffline) {
+                    if (authState.isRestoringSession) return@LaunchedEffect
                     val authenticated = authState.authenticatedUser
                     val currentSessionId = authenticated?.sessionId
                     if (authenticated == null) {
                         activeSessionId = null
                         currentRoute = SkeletonRoute.CHAT_LIST
-                        cachedAccessToken = null
+
                         chatListViewModel.setActiveConversation(null)
                         chatRoomViewModel.clearActiveConversation()
                         chatTransport.disconnect()
@@ -736,14 +807,33 @@ class MainActivity : ComponentActivity() {
                             activeSessionId = currentSessionId
                             currentRoute = SkeletonRoute.CHAT_LIST
                         }
+                        CallSessionRuntime.attachSession(authenticated.sessionId)
+                        callViewModel.configureLifecycle(callApi, authenticated.user.id)
+                        groupCallViewModel.configureLifecycle(callApi, authenticated.user.id)
+                        callViewModel.attachNegotiationSignaling { conv, call, kind, target, data, negotiation ->
+                            chatTransport.sendCallNegotiation(conv, call, kind, target, data, negotiation)
+                        }
+                        groupCallViewModel.attachNegotiationSignaling { conv, call, kind, target, data, negotiation ->
+                            chatTransport.sendCallNegotiation(conv, call, kind, target, data, negotiation)
+                        }
                         chatListViewModel.setCurrentUserId(authenticated.user.id)
                         groupMembersViewModel.setCurrentUserId(authenticated.user.id)
-                        val token = authFeature.tokenProvider.accessToken()
-                        cachedAccessToken = token
+                        contactsViewModel.loadConnections()
+                        if (authenticated.isOffline) {
+                            chatListViewModel.onConnectionStateChanged(vn.edu.hcmute.androidchat.feature.chat.model.WsConnectionState.RECONNECTING)
+                            chatListViewModel.restoreCachedConversations()
+                        }
+                        val token = try {
+                            authFeature.tokenProvider.accessToken()
+                        } catch (exception: kotlinx.coroutines.CancellationException) {
+                            throw exception
+                        } catch (_: Exception) {
+                            null
+                        }
+
                         if (!token.isNullOrBlank()) {
                             chatTransport.connect(toWebSocketUrl(backendBaseUrl), token)
                             chatListViewModel.loadConversations(backendBaseUrl, token)
-                            contactsViewModel.loadConnections()
                             settingsScope.launch(Dispatchers.IO) {
                                 runCatching { devicePushRegistrar.register(enabled = true) }
                             }
@@ -754,6 +844,10 @@ class MainActivity : ComponentActivity() {
                             notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
                     }
+                }
+
+                LaunchedEffect(contactsState.friends.map { it.id }.toSet(), listState.connectionState) {
+                    if (listState.connectionState == WsConnectionState.CONNECTED) chatTransport.syncPresence()
                 }
 
                 // Feed friend list into GroupMembersViewModel for adding members
@@ -774,21 +868,32 @@ class MainActivity : ComponentActivity() {
                     val currentUser = authState.authenticatedUser?.user ?: return@LaunchedEffect
                     chatTransport.events.collect { event ->
                         when (event) {
+                            is ChatServerEvent.FriendRequestChanged -> {
+                                contactsViewModel.refreshConnections()
+                                if (event.actorUserId != currentUser.id) {
+                                    notificationManager.showFriendRequestNotification(event.requestId, event.status,
+                                        event.eventId, currentUser.id)
+                                }
+                            }
+
                             is ChatServerEvent.MessageCreated -> {
                                 val inThisRoom = isAppForeground &&
                                     currentRoute == SkeletonRoute.CHAT_ROOM &&
-                                    roomState.conversationId == event.conversationId
-                                if (event.senderId != currentUser.id && !inThisRoom) {
-                                    val convTitle = listState.conversations
+                                    chatRoomViewModel.uiState.value.conversationId == event.conversationId
+                                if (event.senderId != currentUser.id && !inThisRoom && event.type != MessageType.SYSTEM) {
+                                    val convTitle = event.senderName?.takeIf { it.isNotBlank() }
+                                        ?: event.conversationTitle?.takeIf { it.isNotBlank() }
+                                        ?: chatListViewModel.uiState.value.conversations
                                         .firstOrNull { it.id == event.conversationId }
-                                        ?.title
-                                        ?: getString(R.string.notification_conversation_fallback, event.conversationId)
+                                        ?.title?.takeIf { it.isNotBlank() && it != "Chat #${event.conversationId}" }
+                                        ?: contactsViewModel.uiState.value.friends.firstOrNull { it.id == event.senderId }
+                                            ?.displayName?.takeIf { it.isNotBlank() }
+                                        ?: getString(R.string.stable_notification_new_message)
                                     val preview = when (event.type) {
-                                        MessageType.IMAGE -> getString(R.string.notification_preview_image)
-                                        MessageType.VIDEO -> getString(R.string.notification_preview_video)
+                                        MessageType.IMAGE, MessageType.VIDEO -> vn.edu.hcmute.androidchat.feature.chat.model.ChatMessageFormatter.preview(event.type, event.content, event.metadataJson, event.senderName ?: convTitle)
                                         MessageType.VOICE -> getString(R.string.notification_preview_voice)
                                         MessageType.AUDIO -> getString(R.string.notification_preview_audio)
-                                        MessageType.FILE -> getString(R.string.notification_preview_file)
+                                        MessageType.FILE -> event.content
                                         MessageType.STICKER -> getString(R.string.notification_preview_sticker, event.content.orEmpty())
                                         MessageType.LOCATION -> getString(R.string.notification_preview_location)
                                         else -> event.content ?: getString(R.string.notification_preview_message)
@@ -796,7 +901,7 @@ class MainActivity : ComponentActivity() {
                                     notificationManager.showMessageNotification(
                                         conversationId = event.conversationId,
                                         senderName = convTitle,
-                                        messagePreview = preview
+                                        messagePreview = preview, eventId = "message:${event.id}", recipientUserId = currentUser.id
                                     )
                                 }
                             }
@@ -804,69 +909,27 @@ class MainActivity : ComponentActivity() {
                             is ChatServerEvent.Error -> {
                                 if (event.requestId == callViewModel.uiState.value.callId) callViewModel.onSignalingFailure(event.message)
                             }
-                            is ChatServerEvent.CallSignal -> {
-                                if (event.fromUserId != currentUser.id &&
-                                    (event.targetUserId == null || event.targetUserId == currentUser.id)
-                                ) {
-                                    val isGroupSignal = event.signalType.equals(CallSignalTypes.GROUP_JOIN, ignoreCase = true) ||
-                                        event.signalType.equals(CallSignalTypes.GROUP_LEAVE, ignoreCase = true) ||
-                                        event.callId.startsWith("group-")
-                                    if (isGroupSignal) {
-                                        groupCallViewModel.onIncomingSignal(
-                                            context = applicationContext,
-                                            conversationId = event.conversationId,
-                                            callId = event.callId,
-                                            signalType = event.signalType,
-                                            fromUserId = event.fromUserId,
-                                            targetUserId = event.targetUserId,
-                                            sdpOrCandidate = event.sdpOrCandidate
-                                        )
-                                        if (event.signalType.equals(CallSignalTypes.GROUP_JOIN, ignoreCase = true) &&
-                                            groupCallState.phase == GroupCallPhase.IDLE &&
-                                            currentRoute != SkeletonRoute.GROUP_CALL
-                                        ) {
-                                            val title = listState.conversations
-                                                .firstOrNull { it.id == event.conversationId }
-                                                ?.title
-                                                ?: getString(R.string.notification_group_fallback, event.conversationId)
-                                            notificationManager.showIncomingCallNotification(
-                                                callId = event.callId,
-                                                callerName = title,
-                                                conversationId = event.conversationId,
-                                                isVideo = true
-                                            )
-                                        }
-                                    } else {
-                                        val local=directPreferences.get(currentUser.id,event.conversationId)
-                                        val wasIdle = callViewModel.isAvailableForCall
-                                        callViewModel.onIncomingSignal(
-                                            context = applicationContext,
-                                            conversationId = event.conversationId,
-                                            callId = event.callId,
-                                            signalType = event.signalType,
-                                            fromUserId = event.fromUserId,
-                                            sdpOrCandidate = event.sdpOrCandidate
-                                        )
-                                        val nextState = callViewModel.uiState.value
-                                        if (wasIdle && nextState.phase == CallPhase.INCOMING_RINGING && local.callAlerts && !local.hidden) {
-                                            val callerTitle = listState.conversations
-                                                .firstOrNull { it.id == event.conversationId }
-                                                ?.title
-                                                ?: getString(R.string.notification_user_fallback, event.fromUserId)
-                                            if (!isAppForeground) {
-                                                notificationManager.showIncomingCallNotification(
-                                                    callId = event.callId,
-                                                    callerName = callerTitle,
-                                                    conversationId = event.conversationId,
-                                                    isVideo = nextState.media == CallMedia.VIDEO
-                                                )
-                                            }
-                                            if (currentRoute != SkeletonRoute.CALL) {
-                                                previousRouteBeforeCall = currentRoute
-                                                currentRoute = SkeletonRoute.CALL
-                                            }
-                                        }
+                            is ChatServerEvent.CallSessionChanged -> {
+                                val snapshot = runCatching { CallSessionSnapshot.parse(event.snapshotJson) }.getOrNull()
+                                if (snapshot != null) {
+                                    receiveCallSnapshot(snapshot)
+                                    if (!snapshot.isTerminal() && event.eventType in setOf("call.invite", "call.group.invite") && snapshot.callerId != currentUser.id) {
+                                        notificationManager.showIncomingCallNotification(snapshot.callId,
+                                            callPeerName(snapshot),
+                                            snapshot.conversationId, snapshot.media == CallMedia.VIDEO,
+                                            eventId = "call:${snapshot.callId}:${snapshot.revision}",
+                                            recipientUserId = currentUser.id, expiresAt = snapshot.expiresAt)
                                     }
+                                }
+                            }
+                            is ChatServerEvent.CallSignal -> {
+                                if (CallSessionRuntime.owns(event.callId)) return@collect
+                                if (event.callId == groupCallViewModel.uiState.value.callId) {
+                                    groupCallViewModel.onIncomingSignal(applicationContext, event.conversationId, event.callId,
+                                        event.signalType, event.fromUserId, event.targetUserId, event.sdpOrCandidate, event.negotiationId)
+                                } else {
+                                    callViewModel.onIncomingSignal(applicationContext, event.conversationId, event.callId,
+                                        event.signalType, event.fromUserId, event.sdpOrCandidate, event.negotiationId)
                                 }
                             }
 
@@ -875,6 +938,48 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                LaunchedEffect(pendingFriendRequestsUserId, authState.authenticatedUser?.sessionId, authState.isRestoringSession) {
+                    val user = authState.authenticatedUser?.user ?: return@LaunchedEffect
+                    if (authState.isRestoringSession || pendingFriendRequestsUserId == 0L) return@LaunchedEffect
+                    val targetUserId = pendingFriendRequestsUserId
+                    pendingFriendRequestsUserId = 0L
+                    intent?.removeExtra(ChatNotificationManager.EXTRA_FRIEND_REQUESTS_USER_ID)
+                    if (targetUserId == user.id) {
+                        pendingNotificationConversationId = 0L
+                        requestsReturnRoute = SkeletonRoute.CONTACTS
+                        contactsViewModel.refreshConnections()
+                        currentRoute = SkeletonRoute.FRIEND_REQUESTS
+                    }
+                }
+                LaunchedEffect(pendingNotificationCallId, authState.authenticatedUser?.sessionId) {
+                    if (authState.authenticatedUser == null) return@LaunchedEffect
+                    val callId = pendingNotificationCallId ?: return@LaunchedEffect
+                    pendingNotificationCallId = null
+                    pendingNotificationConversationId = 0L
+                    runCatching { callApi.get(callId) }.onSuccess(receiveCallSnapshot)
+                        .onFailure { notificationManager.cancelNotification(callId.hashCode()) }
+                }
+                LaunchedEffect(listState.connectionState, authState.authenticatedUser?.sessionId) {
+                    if (authState.authenticatedUser == null) return@LaunchedEffect
+                    if (listState.connectionState == vn.edu.hcmute.androidchat.feature.chat.model.WsConnectionState.CONNECTED) {
+                        contactsViewModel.refreshConnections()
+                        if (CallSessionRuntime.currentCallId() == null) {
+                            groupCallViewModel.onTransportRestored(); callViewModel.onTransportRestored()
+                        }
+                        runCatching { callApi.active() }.onSuccess { sessions ->
+                            sessions.firstOrNull { !it.isTerminal() }?.let(receiveCallSnapshot)
+                        }
+                    } else {
+                        if (CallSessionRuntime.currentCallId() == null) {
+                            callViewModel.onTransportLost(); groupCallViewModel.onTransportLost()
+                        }
+                    }
+                }
+                LaunchedEffect(pendingNotificationConversationId, authState.authenticatedUser?.sessionId) {
+                    if (pendingNotificationConversationId > 0 && authState.authenticatedUser != null && chatListViewModel.uiState.value.conversations.none { it.id == pendingNotificationConversationId }) {
+                        chatListViewModel.loadConversations(backendBaseUrl, authFeature.tokenProvider.accessToken().orEmpty())
+                    }
+                }
                 // Deep-link from tapped system notification
                 LaunchedEffect(pendingNotificationConversationId, listState.conversations, authState.authenticatedUser?.sessionId) {
                     val targetConvId = pendingNotificationConversationId
@@ -921,8 +1026,10 @@ class MainActivity : ComponentActivity() {
                                 groupCallViewModel.leaveCall()
                                 currentRoute = previousRouteBeforeCall
                             }
-                            SkeletonRoute.MEDIA_PICKER,
-                            SkeletonRoute.BATCH_MEDIA,
+                            SkeletonRoute.MEDIA_PICKER, SkeletonRoute.BATCH_MEDIA -> {
+                                mediaViewModel.clear(); batchMediaViewModel.clear()
+                                currentRoute = SkeletonRoute.CHAT_ROOM
+                            }
                             SkeletonRoute.LOCATION_SHARE,
                             SkeletonRoute.CONVERSATION_INFO,
                             SkeletonRoute.GROUP_INFO -> currentRoute = SkeletonRoute.CHAT_ROOM
@@ -937,8 +1044,10 @@ class MainActivity : ComponentActivity() {
                             }
                             SkeletonRoute.FRIEND_REQUESTS -> currentRoute = requestsReturnRoute
                             SkeletonRoute.PRIVACY -> if (searchImeOpen) searchKeyboard?.hide() else currentRoute = SkeletonRoute.SETTINGS
+                            SkeletonRoute.MY_QR -> currentRoute = qrReturnRoute
+                            SkeletonRoute.QR_SCAN -> currentRoute = qrScanReturnRoute
                             SkeletonRoute.PROFILE_EDIT,
-                            SkeletonRoute.BIO_EDIT, SkeletonRoute.AVATAR_EDIT, SkeletonRoute.MY_QR,
+                            SkeletonRoute.BIO_EDIT, SkeletonRoute.AVATAR_EDIT,
                             SkeletonRoute.APPEARANCE_LANGUAGE -> if (searchImeOpen) searchKeyboard?.hide() else currentRoute = SkeletonRoute.SETTINGS
                             SkeletonRoute.CALL_HISTORY_DETAILS -> currentRoute = SkeletonRoute.CALL_HISTORY
                             SkeletonRoute.CALL_HISTORY,
@@ -957,7 +1066,8 @@ class MainActivity : ComponentActivity() {
                         SkeletonRoute.PROFILE_SETTINGS -> MainTab.PROFILE
                         else -> null
                     }
-                    MainTabScaffold(mainTab, profileTopBar = {
+                    MainTabScaffold(mainTab, incomingRequestCount = contactsState.incomingRequests.size,
+                        onScanQr = { qrReturnRoute=currentRoute;qrScanReturnRoute=currentRoute;currentRoute=SkeletonRoute.QR_SCAN }, profileTopBar = {
                         vn.edu.hcmute.androidchat.feature.settings.ui.ProfileTopBar(
                             authState.authenticatedUser?.user?.username.orEmpty(),
                             onSettings = { currentRoute = SkeletonRoute.SETTINGS })
@@ -1024,8 +1134,8 @@ class MainActivity : ComponentActivity() {
                                 onConversationClick = openConversation,
                                 onTogglePinClick = { conversation ->
                                     settingsScope.launch {
-                                        val token = authFeature.tokenProvider.accessToken() ?: cachedAccessToken ?: return@launch
-                                        cachedAccessToken = token
+                                        val token = authFeature.tokenProvider.accessToken() ?: return@launch
+
                                         chatListViewModel.togglePinConversation(backendBaseUrl, token, conversation.id)
                                     }
                                 }
@@ -1063,7 +1173,7 @@ class MainActivity : ComponentActivity() {
                                 name=rawRoomState.conversationTitle,avatar=resolvedPeer?.avatarUrl ?: peer?.avatarUrl,baseUrl=backendBaseUrl,vm=directInfo,
                                 onBack={currentRoute=SkeletonRoute.CHAT_ROOM},
                                 onSearch={openRoomSearch=true;currentRoute=SkeletonRoute.CHAT_ROOM},
-                                wallpaper=activeWallpaper,onWallpaper={picked->wallpaperPreferences.set(roomState.conversationId,picked);activeWallpaper=picked},
+                                wallpaper=activeWallpaper,onWallpaper=changeWallpaper,
                                 onOpen={message->openAttachmentMessage(message,settingsScope,context) {error->android.widget.Toast.makeText(context,error,android.widget.Toast.LENGTH_LONG).show()}},
                                 onLink={url->runCatching {this@MainActivity.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)))}.onFailure {android.widget.Toast.makeText(context,getString(R.string.ui19_error),android.widget.Toast.LENGTH_LONG).show()}},
                                 onBlocksChanged={contactsViewModel.loadConnections()},
@@ -1116,7 +1226,7 @@ class MainActivity : ComponentActivity() {
                             }
                             LaunchedEffect(roomState.conversationId, authState.authenticatedUser?.sessionId) {
                                 val token = authFeature.tokenProvider.accessToken()
-                                cachedAccessToken = token
+
                                 if (!token.isNullOrBlank() && roomState.conversationId > 0L) {
                                     chatRoomViewModel.loadInitialHistory(
                                         baseUrl = backendBaseUrl,
@@ -1125,21 +1235,22 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
-                            var playingVoiceMessageId by remember { mutableStateOf<String?>(null) }
+                            val receivedVoiceState by voiceMessagePlayback.state.collectAsState()
+                            val playingVoiceMessageId = receivedVoiceState.messageId.takeIf { receivedVoiceState.playing }
                             var playingVoicePositionMs by remember { mutableStateOf(0L) }
                             var playingVoiceDurationMs by remember { mutableStateOf(0L) }
                             var voiceStatusMessage by remember { mutableStateOf<String?>(null) }
                             val noAudioMessage = stringResource(R.string.chat_voice_no_audio)
                             val playFailedMessage = stringResource(R.string.chat_voice_play_failed)
-                            LaunchedEffect(playingVoiceMessageId) {
-                                if (playingVoiceMessageId == null) {
+                            LaunchedEffect(receivedVoiceState.messageId) {
+                                if (receivedVoiceState.messageId == null) {
                                     playingVoicePositionMs = 0L
                                     playingVoiceDurationMs = 0L
                                     return@LaunchedEffect
                                 }
-                                while (isActive && playingVoiceMessageId != null) {
-                                    playingVoicePositionMs = voiceMessagePlayback.currentPositionMs()
-                                    val duration = voiceMessagePlayback.totalDurationMs()
+                                while (isActive && voiceMessagePlayback.state.value.messageId != null) {
+                                    playingVoicePositionMs = voiceMessagePlayback.positionMs()
+                                    val duration = voiceMessagePlayback.durationMs()
                                     if (duration > 0L) {
                                         playingVoiceDurationMs = duration
                                     }
@@ -1149,13 +1260,16 @@ class MainActivity : ComponentActivity() {
 
                             Box(modifier = Modifier.fillMaxSize()) {
                                 ChatRoomScreen(
+                                    onNoticeShown = chatRoomViewModel::consumeNotice,
                                     uiState = roomState,
                                     onConversationInfoClick = { if(currentRoute==SkeletonRoute.CHAT_ROOM){searchKeyboard?.hide();currentRoute=SkeletonRoute.CONVERSATION_INFO} },
                                     openSearchOnEntry=openRoomSearch, onSearchEntryConsumed={openRoomSearch=false},
+                                    onNavigateToMessage = { id -> lifecycleScope.launch { authFeature.tokenProvider.accessToken()?.let { token ->
+                                        chatRoomViewModel.loadUntilMessage(backendBaseUrl, token, authState.authenticatedUser!!.user.id, id) } } },
+                                    onLoadMoreSearch = { lifecycleScope.launch { authFeature.tokenProvider.accessToken()?.let { token -> chatRoomViewModel.loadMoreSearch(backendBaseUrl, token) } } },
                                     onBackClick = {
                                         voiceViewModel.clear()
                                         voiceMessagePlayback.stop()
-                                        playingVoiceMessageId = null
                                         playingVoicePositionMs = 0L
                                         playingVoiceDurationMs = 0L
                                         voiceStatusMessage = null
@@ -1167,8 +1281,8 @@ class MainActivity : ComponentActivity() {
                                     onSendClick = {
                                         if (roomState.editingMessage != null) {
                                             settingsScope.launch {
-                                                val token = authFeature.tokenProvider.accessToken() ?: cachedAccessToken ?: return@launch
-                                                cachedAccessToken = token
+                                                val token = authFeature.tokenProvider.accessToken() ?: return@launch
+
                                                 chatRoomViewModel.submitEdit(backendBaseUrl, token)
                                             }
                                         } else {
@@ -1182,6 +1296,7 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onAttachMediaClick = {
                                         mediaViewModel.clear()
+                                        batchMediaViewModel.clear()
                                         currentRoute = SkeletonRoute.MEDIA_PICKER
                                     },
                                     voiceState = voiceState,
@@ -1192,7 +1307,6 @@ class MainActivity : ComponentActivity() {
                                     onStartVoiceRecording = {
                                         voiceStatusMessage = null
                                         voiceMessagePlayback.stop()
-                                        playingVoiceMessageId = null
                                         voiceViewModel.startRecording()
                                     },
                                     onStopVoiceRecording = voiceViewModel::stopRecording,
@@ -1203,45 +1317,19 @@ class MainActivity : ComponentActivity() {
                                     playingVoiceMessageId = playingVoiceMessageId,
                                     playingVoicePositionMs = playingVoicePositionMs,
                                     playingVoiceDurationMs = playingVoiceDurationMs,
-                                    voiceStatusMessage = voiceStatusMessage,
+                                    voiceStatusMessage = if (receivedVoiceState.failed) playFailedMessage else voiceStatusMessage,
                                     onPlayVoiceMessage = { message ->
                                         voiceStatusMessage = null
-                                        if (playingVoiceMessageId == message.localId) {
-                                            voiceMessagePlayback.stop()
-                                            playingVoiceMessageId = null
-                                        } else {
-                                            val mediaId = message.mediaRef ?: extractVoiceMediaId(message.content)
-                                            if (mediaId == null) {
-                                                voiceStatusMessage = noAudioMessage
-                                            } else {
-                                                settingsScope.launch {
-                                                    val audioFile = downloadVoiceFileIfNeeded(mediaId)
-                                                    if (audioFile == null || audioFile.length() <= 0L) {
-                                                        voiceStatusMessage = playFailedMessage
-                                                    } else {
-                                                        runCatching {
-                                                            playingVoiceMessageId = message.localId
-                                                            playingVoicePositionMs = 0L
-                                                            voiceMessagePlayback.play(audioFile.absolutePath) {
-                                                                playingVoiceMessageId = null
-                                                                playingVoicePositionMs = 0L
-                                                                playingVoiceDurationMs = 0L
-                                                            }
-                                                        }.onFailure {
-                                                            playingVoiceMessageId = null
-                                                            voiceStatusMessage = playFailedMessage
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
+                                        val mediaId = message.mediaRef ?: extractVoiceMediaId(message.content)
+                                        if (mediaId == null) voiceStatusMessage = noAudioMessage
+                                        else voiceMessagePlayback.toggle(message.localId) { downloadVoiceFileIfNeeded(mediaId) }
                                     },
                                     availableConversations = listState.conversations,
                                     wallpaperColorArgb = activeWallpaper.takeUnless { it == ChatWallpaper.DEFAULT }?.backgroundColorHex,
                                     onToggleReaction = { messageId, emoji ->
                                         settingsScope.launch {
-                                            val token = authFeature.tokenProvider.accessToken() ?: cachedAccessToken ?: return@launch
-                                            cachedAccessToken = token
+                                            val token = authFeature.tokenProvider.accessToken() ?: return@launch
+
                                             chatRoomViewModel.toggleReaction(backendBaseUrl, token, messageId, emoji)
                                         }
                                     },
@@ -1251,15 +1339,15 @@ class MainActivity : ComponentActivity() {
                                     onCancelEdit = { chatRoomViewModel.startEditing(null) },
                                     onSubmitEdit = {
                                         settingsScope.launch {
-                                            val token = authFeature.tokenProvider.accessToken() ?: cachedAccessToken ?: return@launch
-                                            cachedAccessToken = token
+                                            val token = authFeature.tokenProvider.accessToken() ?: return@launch
+
                                             chatRoomViewModel.submitEdit(backendBaseUrl, token)
                                         }
                                     },
                                     onForwardMessage = { sourceMsgId, targetConvId ->
                                         settingsScope.launch {
-                                            val token = authFeature.tokenProvider.accessToken() ?: cachedAccessToken ?: return@launch
-                                            cachedAccessToken = token
+                                            val token = authFeature.tokenProvider.accessToken() ?: return@launch
+
                                             chatRoomViewModel.forwardMessage(
                                                 baseUrl = backendBaseUrl,
                                                 accessToken = token,
@@ -1272,8 +1360,8 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onTogglePinMessage = { messageId, currentlyPinned ->
                                         settingsScope.launch {
-                                            val token = authFeature.tokenProvider.accessToken() ?: cachedAccessToken ?: return@launch
-                                            cachedAccessToken = token
+                                            val token = authFeature.tokenProvider.accessToken() ?: return@launch
+
                                             if (currentlyPinned) {
                                                 chatRoomViewModel.unpinMessage(backendBaseUrl, token, messageId)
                                             } else {
@@ -1283,15 +1371,15 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onRecallMessage = { messageId ->
                                         settingsScope.launch {
-                                            val token = authFeature.tokenProvider.accessToken() ?: cachedAccessToken ?: return@launch
-                                            cachedAccessToken = token
+                                            val token = authFeature.tokenProvider.accessToken() ?: return@launch
+
                                             chatRoomViewModel.recallMessage(backendBaseUrl, token, messageId)
                                         }
                                     },
                                     onDeleteMessage = { messageId ->
                                         settingsScope.launch {
-                                            val token = authFeature.tokenProvider.accessToken() ?: cachedAccessToken ?: return@launch
-                                            cachedAccessToken = token
+                                            val token = authFeature.tokenProvider.accessToken() ?: return@launch
+
                                             chatRoomViewModel.deleteMessage(backendBaseUrl, token, messageId)
                                         }
                                     },
@@ -1299,16 +1387,16 @@ class MainActivity : ComponentActivity() {
                                     onCancelFailedMessage = chatRoomViewModel::cancelFailedMessage,
                                     onSearchQueryChange = { query ->
                                         settingsScope.launch {
-                                            val token = authFeature.tokenProvider.accessToken() ?: cachedAccessToken ?: return@launch
-                                            cachedAccessToken = token
+                                            val token = authFeature.tokenProvider.accessToken() ?: return@launch
+
                                             chatRoomViewModel.searchInConversation(backendBaseUrl, token, query)
                                         }
                                     },
                                     onClearSearch = chatRoomViewModel::clearSearch,
                                     onLoadOlderHistory = {
                                         settingsScope.launch {
-                                            val token = authFeature.tokenProvider.accessToken() ?: cachedAccessToken ?: return@launch
-                                            cachedAccessToken = token
+                                            val token = authFeature.tokenProvider.accessToken() ?: return@launch
+
                                             chatRoomViewModel.loadOlderHistory(backendBaseUrl, token, currentUserId)
                                         }
                                     },
@@ -1401,10 +1489,7 @@ class MainActivity : ComponentActivity() {
                                         WallpaperPickerScreen(
                                             selected = activeWallpaper,
                                             onSelected = { picked ->
-                                                if (roomState.conversationId > 0L) {
-                                                    wallpaperPreferences.set(roomState.conversationId, picked)
-                                                }
-                                                activeWallpaper = picked
+                                                changeWallpaper(picked)
                                                 showWallpaperSheet = false
                                             },
                                             onDismiss = { showWallpaperSheet = false }
@@ -1425,7 +1510,7 @@ class MainActivity : ComponentActivity() {
                                 onSubmitClick = {
                                     settingsScope.launch {
                                         val token = authFeature.tokenProvider.accessToken() ?: return@launch
-                                        cachedAccessToken = token
+
                                         createGroupViewModel.submitCreateGroup(
                                             baseUrl = backendBaseUrl,
                                             accessToken = token
@@ -1479,14 +1564,22 @@ class MainActivity : ComponentActivity() {
                                 {if(currentRoute==SkeletonRoute.GROUP_INFO){openGroupAdd=false;currentRoute=SkeletonRoute.GROUP_MEMBERS}},
                                 {chatRoomViewModel.clearSearch();openRoomSearch=true;currentRoute=SkeletonRoute.CHAT_ROOM},
                                 {if(currentRoute==SkeletonRoute.GROUP_INFO && scoped.canManageMembers){openGroupAdd=true;currentRoute=SkeletonRoute.GROUP_MEMBERS}},refreshInfo,
-                                avatarUrl=listState.conversations.firstOrNull {it.id==groupId}?.avatarUrl,avatarBaseUrl=backendBaseUrl)
+                                avatarUrl=listState.conversations.firstOrNull {it.id==groupId}?.avatarUrl,avatarBaseUrl=backendBaseUrl,
+                                onRename={name -> groupMembersViewModel.renameGroup(backendBaseUrl,groupId,name){ updated ->
+                                    chatRoomViewModel.updateGroupTitle(groupId,updated)
+                                    settingsScope.launch { chatListViewModel.loadConversations(backendBaseUrl,authFeature.tokenProvider.accessToken().orEmpty()) }
+                                }},notificationSettings=directPreferences.get(requireNotNull(ownerId),groupId),
+                                onNotificationChange={updated ->
+                                    directPreferences.set(requireNotNull(ownerId),groupId,updated)
+                                    if(!updated.messagesEnabled())notificationManager.cancelConversationNotification(groupId)
+                                })
                         }
                         SkeletonRoute.GROUP_MEMBERS -> {
                             val membersState by groupMembersViewModel.uiState.collectAsState()
                             val currentUserId = requireNotNull(authState.authenticatedUser).user.id
                             LaunchedEffect(membersState.hasLeftGroup) {
                                 if (membersState.hasLeftGroup) {
-                                    val token = authFeature.tokenProvider.accessToken() ?: cachedAccessToken
+                                    val token = authFeature.tokenProvider.accessToken()
                                     if (!token.isNullOrBlank()) {
                                         chatListViewModel.loadConversations(backendBaseUrl, token)
                                     }
@@ -1502,8 +1595,8 @@ class MainActivity : ComponentActivity() {
                                 onBackClick = { openGroupAdd=false; currentRoute = SkeletonRoute.GROUP_INFO },
                                 onAddMembersClick = { userIds ->
                                     settingsScope.launch {
-                                        val token = authFeature.tokenProvider.accessToken() ?: cachedAccessToken ?: return@launch
-                                        cachedAccessToken = token
+                                        val token = authFeature.tokenProvider.accessToken() ?: return@launch
+
                                         groupMembersViewModel.addMembers(
                                             backendBaseUrl,
                                             token,
@@ -1514,8 +1607,8 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onUpdateRoleClick = { targetUserId, newRole ->
                                     settingsScope.launch {
-                                        val token = authFeature.tokenProvider.accessToken() ?: cachedAccessToken ?: return@launch
-                                        cachedAccessToken = token
+                                        val token = authFeature.tokenProvider.accessToken() ?: return@launch
+
                                         groupMembersViewModel.updateRole(
                                             backendBaseUrl,
                                             token,
@@ -1527,8 +1620,8 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onRemoveMemberClick = { targetUserId ->
                                     settingsScope.launch {
-                                        val token = authFeature.tokenProvider.accessToken() ?: cachedAccessToken ?: return@launch
-                                        cachedAccessToken = token
+                                        val token = authFeature.tokenProvider.accessToken() ?: return@launch
+
                                         groupMembersViewModel.removeMember(
                                             backendBaseUrl,
                                             token,
@@ -1539,8 +1632,8 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onLeaveGroupClick = {
                                     settingsScope.launch {
-                                        val token = authFeature.tokenProvider.accessToken() ?: cachedAccessToken ?: return@launch
-                                        cachedAccessToken = token
+                                        val token = authFeature.tokenProvider.accessToken() ?: return@launch
+
                                         groupMembersViewModel.leaveGroup(
                                             baseUrl = backendBaseUrl,
                                             accessToken = token,
@@ -1567,6 +1660,7 @@ class MainActivity : ComponentActivity() {
                             onVoiceCall = { callFriend(it, CallMedia.AUDIO) },
                             onVideoCall = { callFriend(it, CallMedia.VIDEO) },
                             initialSection = ContactsSection.FRIENDS,
+                            presenceByUserId = peerPresence,
                             showBack = false,
                             avatarBaseUrl = backendBaseUrl,
                             openingChat = listState.isOpeningDirect,
@@ -1593,8 +1687,8 @@ class MainActivity : ComponentActivity() {
                             }
                             vn.edu.hcmute.androidchat.feature.settings.ui.EditPersonalInformationScreen(
                                 personalInfoState,personalInformation::edit,
-                                { if(personalInfoState.failed && personalInfoState.saved.isEmpty()) personalInformation.load() else personalInformation.save() },
-                                { currentRoute=SkeletonRoute.SETTINGS })
+                                personalInformation::save,
+                                { currentRoute=SkeletonRoute.SETTINGS }, onRetry=personalInformation::load)
                         }
                         SkeletonRoute.SETTINGS -> vn.edu.hcmute.androidchat.feature.settings.ui.SettingsScreen(
                             displayName = authState.authenticatedUser?.user?.displayName
@@ -1606,7 +1700,7 @@ class MainActivity : ComponentActivity() {
                             onAvatarClick = { avatarEditorVisit++; authViewModel.discardProfileDraft(); profileTools.load(); currentRoute = SkeletonRoute.AVATAR_EDIT },
                             onBioClick = { authViewModel.discardProfileDraft(); currentRoute = SkeletonRoute.BIO_EDIT },
                             onPrivacyClick = { profileTools.load(); currentRoute = SkeletonRoute.PRIVACY },
-                            onQrClick = { currentRoute=SkeletonRoute.MY_QR },
+                            onQrClick = { qrReturnRoute=SkeletonRoute.SETTINGS;currentRoute=SkeletonRoute.MY_QR },
                             onNameClick = { authViewModel.discardProfileDraft(); currentRoute=SkeletonRoute.PROFILE_EDIT },
                             onAppearanceLanguageClick = { currentRoute = SkeletonRoute.APPEARANCE_LANGUAGE },
                             onLogout = {
@@ -1628,7 +1722,18 @@ class MainActivity : ComponentActivity() {
                                 {payload ->profileTools.resolve(payload) {target ->
                                     if(target==owner.id)currentRoute=SkeletonRoute.PROFILE_SETTINGS
                                     else {otherProfileReturnRoute=SkeletonRoute.MY_QR;otherProfile.open(target,owner.id);currentRoute=SkeletonRoute.OTHER_USER_PROFILE}
-                                }},{currentRoute=SkeletonRoute.SETTINGS})
+                                }},{currentRoute=qrReturnRoute},onScan={qrScanReturnRoute=SkeletonRoute.MY_QR;currentRoute=SkeletonRoute.QR_SCAN})
+                        }
+                        SkeletonRoute.QR_SCAN -> authState.authenticatedUser?.user?.let { owner ->
+                            vn.edu.hcmute.androidchat.feature.settings.qr.QrScannerScreen(
+                                onBack={currentRoute=qrScanReturnRoute},
+                                onResult={payload ->
+                                    currentRoute=SkeletonRoute.MY_QR
+                                    profileTools.resolve(payload) {target ->
+                                        if(target==owner.id)currentRoute=SkeletonRoute.PROFILE_SETTINGS
+                                        else {otherProfileReturnRoute=SkeletonRoute.MY_QR;otherProfile.open(target,owner.id);currentRoute=SkeletonRoute.OTHER_USER_PROFILE}
+                                    }
+                                })
                         }
                         SkeletonRoute.APPEARANCE_LANGUAGE -> vn.edu.hcmute.androidchat.feature.settings.ui.AppearanceLanguageScreen(
                             themePreference = themePreference,
@@ -1648,11 +1753,33 @@ class MainActivity : ComponentActivity() {
 
                         SkeletonRoute.MEDIA_PICKER -> {
                             val currentUserId = requireNotNull(authState.authenticatedUser).user.id
+                            val attachmentConversationId = remember { roomState.conversationId }
                             MediaPickerScreen(
                                 viewModel = mediaViewModel,
-                                conversationId = roomState.conversationId,
-                                onBackClick = { currentRoute = SkeletonRoute.CHAT_ROOM },
-                                onMediaUploaded = { uploaded, selected ->
+                                batchViewModel = batchMediaViewModel,
+                                onPhotosUploaded = photos@ { items ->
+                                    if (chatRoomViewModel.uiState.value.conversationId != attachmentConversationId || authViewModel.uiState.value.authenticatedUser?.user?.id != currentUserId) return@photos
+                                    val batchId = java.util.UUID.randomUUID().toString()
+                                    items.forEach { (uploaded, selected) ->
+                                        chatRoomViewModel.queueOutgoingMediaMessage(
+                                            currentUserId = currentUserId,
+                                            mediaId = uploaded.mediaId,
+                                            fileName = uploaded.fileName.ifBlank { selected.name },
+                                            mimeType = uploaded.mimeType,
+                                            byteSize = uploaded.byteSize,
+                                            createdAtLabel = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()),
+                                            isTransportConnected = roomState.connectionState == WsConnectionState.CONNECTED,
+                                            imageCount = items.size,
+                                            batchId = batchId
+                                        )
+                                    }
+                                    batchMediaViewModel.clear()
+                                    currentRoute = SkeletonRoute.CHAT_ROOM
+                                },
+                                conversationId = attachmentConversationId,
+                                onBackClick = { mediaViewModel.clear(); batchMediaViewModel.clear(); currentRoute = SkeletonRoute.CHAT_ROOM },
+                                onMediaUploaded = media@ { uploaded, selected ->
+                                    if (chatRoomViewModel.uiState.value.conversationId != attachmentConversationId || authViewModel.uiState.value.authenticatedUser?.user?.id != currentUserId) return@media
                                     val nowLabel = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
                                     chatRoomViewModel.queueOutgoingMediaMessage(
                                         currentUserId = currentUserId,
@@ -1661,7 +1788,8 @@ class MainActivity : ComponentActivity() {
                                         mimeType = uploaded.mimeType,
                                         byteSize = uploaded.byteSize,
                                         createdAtLabel = nowLabel,
-                                        isTransportConnected = roomState.connectionState == WsConnectionState.CONNECTED
+                                        isTransportConnected = roomState.connectionState == WsConnectionState.CONNECTED,
+                                        durationMs = selected.durationMs
                                     )
                                     mediaViewModel.clear()
                                     currentRoute = SkeletonRoute.CHAT_ROOM
@@ -1728,7 +1856,7 @@ class MainActivity : ComponentActivity() {
                             GroupCallScreen(
                                 viewModel = groupCallViewModel,
                                 onBackClick = {
-                                    groupCallViewModel.leaveCall()
+                                    if (groupCallViewModel.uiState.value.phase !in setOf(GroupCallPhase.LEFT, GroupCallPhase.ERROR)) groupCallViewModel.leaveCall()
                                     currentRoute = previousRouteBeforeCall
                                 }
                             )
@@ -1748,6 +1876,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         if (isFinishing) {
+            CallSessionRuntime.endCurrent()
             voiceMessagePlayback.stop()
             chatTransport.disconnect()
         }
@@ -1894,34 +2023,42 @@ class MainActivity : ComponentActivity() {
 
     private suspend fun downloadToTargetFile(mediaId: Long, target: File): File? = withContext(Dispatchers.IO) {
 
-        val token = authFeature.tokenProvider.accessToken() ?: cachedAccessToken.orEmpty()
+        var token = authFeature.tokenProvider.accessToken() ?: return@withContext null
         if (token.isBlank()) return@withContext null
 
-        val connection = (URL("${backendBaseUrl.trimEnd('/')}/media/$mediaId/download")
-            .openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 10_000
-            readTimeout = 20_000
-            setRequestProperty("Authorization", "Bearer $token")
-        }
-        try {
-            if (connection.responseCode !in 200..299) return@withContext null
-            val temp = File(target.parentFile, "${target.name}.tmp")
-            connection.inputStream.use { input ->
-                temp.outputStream().use { output -> input.copyTo(output) }
+        for (attempt in 0..1) {
+            val connection = (URL("${backendBaseUrl.trimEnd('/')}/media/$mediaId/download")
+                .openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 10_000
+                readTimeout = 20_000
+                setRequestProperty("Authorization", "Bearer $token")
             }
-            if (temp.length() <= 0L) {
-                temp.delete()
+            try {
+                if (connection.responseCode == 401 && attempt == 0) {
+                    connection.disconnect()
+                    token = authFeature.tokenProvider.refreshAfterUnauthorized() ?: return@withContext null
+                    continue
+                }
+                if (connection.responseCode !in 200..299) return@withContext null
+                val temp = File(target.parentFile, "${target.name}.tmp")
+                connection.inputStream.use { input ->
+                    temp.outputStream().use { output -> input.copyTo(output) }
+                }
+                if (temp.length() <= 0L) {
+                    temp.delete()
+                    return@withContext null
+                }
+                if (target.exists()) target.delete()
+                temp.renameTo(target)
+                return@withContext target
+            } catch (_: Exception) {
                 return@withContext null
+            } finally {
+                connection.disconnect()
             }
-            if (target.exists()) target.delete()
-            temp.renameTo(target)
-            target
-        } catch (_: Exception) {
-            null
-        } finally {
-            connection.disconnect()
         }
+        null
     }
 
     private fun extractNotificationConversationId(intent: Intent?): Long? {

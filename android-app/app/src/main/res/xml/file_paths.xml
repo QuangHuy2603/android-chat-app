@@ -3,4 +3,6 @@
     <cache-path name="shared_media" path="media_cache/" />
     <files-path name="app_media" path="media/" />
     <cache-path name="avatar_capture" path="avatar_capture/" />
+    <cache-path name="media_capture" path="media_capture/" />
+    <cache-path name="qr_share" path="qr_share/" />
 </paths>
