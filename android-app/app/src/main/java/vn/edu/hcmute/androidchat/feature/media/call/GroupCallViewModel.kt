@@ -52,6 +52,20 @@ class GroupCallViewModel(
     private var transportDeadline: Job? = null
     private var recoveryJob: Job? = null
     private var negotiationSender: NegotiationSignalSender? = null
+    private val membership = GroupCallMembership()
+    private val peerRecovery = GroupPeerRecovery(
+        localId = { localId },
+        rebuild = { peer, epoch ->
+            removePeer(peer)
+            ensurePeer(peer, initiateOffer = epoch != null, offerEpoch = epoch)
+        },
+        requestOffer = { peer, epoch ->
+            val current = state.value
+            current.conversationId?.let { conv -> current.callId?.let { call ->
+                negotiationSender?.invoke(conv, call, CallSignalTypes.RENEGOTIATE, peer, null, epoch)
+            } }
+        }
+    )
     val eglBaseContext: EglBase.Context? get() = media?.eglContext ?: peers.values.firstOrNull()?.eglBaseContext
     val isAvailableForCall: Boolean get() = state.value.phase in setOf(GroupCallPhase.IDLE, GroupCallPhase.LEFT, GroupCallPhase.ERROR)
 
@@ -77,7 +91,7 @@ class GroupCallViewModel(
         focus?.setSpeakerphoneOn(state.value.speakerEnabled)
     }
 
-    fun onSessionSnapshot(context: Context?, snapshot: CallSessionSnapshot) {
+    fun onSessionSnapshot(context: Context?, snapshot: CallSessionSnapshot, restartPeers: Boolean = false) {
         if (snapshot.mode != "GROUP" || (!consented && snapshot.callId in dismissedCalls)) return
         val current = state.value
         if (!isAvailableForCall && current.callId != snapshot.callId) return
@@ -86,6 +100,7 @@ class GroupCallViewModel(
             if (current.callId == snapshot.callId) finishLocal(GroupCallPhase.LEFT)
             return
         }
+        if (!restartPeers && recoveryJob?.isActive == true) return
         if (consented && localId !in snapshot.activeParticipantIds) {
             if (current.phase != GroupCallPhase.JOINING) {
                 finishLocal(GroupCallPhase.ERROR)
@@ -114,8 +129,9 @@ class GroupCallViewModel(
         }
         invitationDeadline?.cancel()
         val allowed = snapshot.activeParticipantIds - localId
-        (peers.keys - allowed).toList().forEach(::removePeer)
-        allowed.forEach { peer -> ensurePeer(peer, initiateOffer = localId < peer) }
+        (peers.keys - allowed).toList().forEach { peerRecovery.forget(it); removePeer(it) }
+        if (restartPeers) peerRecovery.restart(allowed)
+        else allowed.forEach { peer -> ensurePeer(peer, initiateOffer = localId < peer) }
     }
 
     fun joinCall(context: Context?, conversationId: Long, callId: String, localUserId: Long,
@@ -157,11 +173,12 @@ class GroupCallViewModel(
                 localTrack.value = this@GroupCallViewModel.media?.videoTrack
                 focus = CallAudioFocus(context) { if (!state.value.microphoneMuted) toggleMicrophone() }.also { check(it.request()) { "Audio focus unavailable" }; it.setSpeakerphoneOn(true) }
                 consented = true
-                val joined = lifecycle.joinGroup(resolved.callId)
+                val joined = membership.join(lifecycle, resolved.callId) { requestGeneration == generation }
+                    ?: return@launch
                 if (requestGeneration == generation) onSessionSnapshot(context, joined)
-                else runCatching { lifecycle.leaveGroup(resolved.callId) }
+                else runCatching { membership.leave(lifecycle, resolved.callId) }
             }.onFailure { failure ->
-                session?.let { runCatching { lifecycle.leaveGroup(it.callId) } }
+                session?.let { runCatching { membership.leave(lifecycle, it.callId) } }
                 if (requestGeneration == generation) {
                     finishLocal(GroupCallPhase.ERROR)
                     state.update { it.copy(error = failure.message ?: "Call unavailable") }
@@ -190,6 +207,7 @@ class GroupCallViewModel(
     }
 
     fun onParticipantLeft(participantId: Long) {
+        peerRecovery.forget(participantId)
         state.update { it.copy(participantIds = it.participantIds - participantId) }
         removePeer(participantId)
     }
@@ -209,8 +227,13 @@ class GroupCallViewModel(
         if (fromUserId !in current.participantIds) return
         if (context != null) this.context = context.applicationContext
         when (signalType.uppercase()) {
+            CallSignalTypes.RENEGOTIATE -> {
+                if (negotiationId == null) return
+                peerRecovery.onRequest(fromUserId, negotiationId)
+            }
             CallSignalTypes.OFFER -> {
                 if (fromUserId > localId || negotiationId.isNullOrBlank() || sdpOrCandidate == null) return
+                if (!peerRecovery.acceptOffer(fromUserId, negotiationId)) return
                 if (negotiations[fromUserId] != null && negotiations[fromUserId] != negotiationId) removePeer(fromUserId)
                 if (!receivedOffers.add(fromUserId to negotiationId)) return
                 negotiations[fromUserId] = negotiationId
@@ -242,7 +265,7 @@ class GroupCallViewModel(
         }
     }
 
-    private fun ensurePeer(peerId: Long, initiateOffer: Boolean): WebRtcCallClient? {
+    private fun ensurePeer(peerId: Long, initiateOffer: Boolean, offerEpoch: String? = null): WebRtcCallClient? {
         if (!consented || peerId == localId) return null
         peers[peerId]?.let { return it }
         val app = context ?: return null
@@ -270,7 +293,7 @@ class GroupCallViewModel(
         peers[peerId] = client
         armPeerDeadline(peerId, 20_000)
         if (initiateOffer) {
-            negotiations[peerId] = UUID.randomUUID().toString()
+            negotiations[peerId] = offerEpoch ?: UUID.randomUUID().toString()
             client.createOffer(onSdp = { if (epoch == generation && peerEpochs[peerId] == peerEpoch) send(peerId, CallSignalTypes.OFFER, it) },
                 onError = { if (epoch == generation && peerEpochs[peerId] == peerEpoch) failPeer(peerId, it) })
         }
@@ -324,8 +347,9 @@ class GroupCallViewModel(
                 if (snapshot.isTerminal()) {
                     onSessionSnapshot(app, snapshot)
                 } else if (consented) {
-                    val joined = if (localId in snapshot.activeParticipantIds) snapshot else service.joinGroup(callId)
-                    if (generation == epoch && state.value.callId == callId) onSessionSnapshot(app, joined)
+                    val joined = if (localId in snapshot.activeParticipantIds) snapshot else
+                        membership.join(service, callId) { generation == epoch && state.value.callId == callId } ?: return@launch
+                    if (generation == epoch && state.value.callId == callId) onSessionSnapshot(app, joined, restartPeers = true)
                 } else {
                     joinCall(app, conversationId, callId, localId, current.media, current.participantIds)
                 }
@@ -369,7 +393,7 @@ class GroupCallViewModel(
 
     fun leaveCall() {
         val current = state.value
-        api?.let { service -> current.callId?.let { id -> scope.launch { runCatching { service.leaveGroup(id) } } } }
+        api?.let { service -> current.callId?.let { id -> scope.launch { runCatching { membership.leave(service, id) } } } }
             ?: current.callId?.let { id -> current.conversationId?.let { conv -> signalSender?.invoke(conv, id, CallSignalTypes.GROUP_LEAVE, null, null) } }
         finishLocal(GroupCallPhase.LEFT)
     }
@@ -397,6 +421,7 @@ class GroupCallViewModel(
         receivedOffers.clear()
         receivedAnswers.clear()
         pendingIce.clear()
+        peerRecovery.clear()
         media?.close(); media = null
         localTrack.value = null
         focus?.abandon(); focus = null
