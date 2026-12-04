@@ -1,0 +1,25 @@
+<resources>
+    <string name="stable_call_permission_required">Cần quyền micro và quyền camera cho cuộc gọi video để tham gia.</string>
+    <string name="stable_call_reconnect">Kết nối lại cuộc gọi</string>
+    <string name="stable_call_you">Bạn (#%1$d)</string>
+    <string name="stable_call_member">Thành viên #%1$d</string>
+    <string name="stable_call_mic_on">Bật mic</string>
+    <string name="stable_call_mic_off">Tắt mic</string>
+    <string name="stable_call_camera_on">Bật camera</string>
+    <string name="stable_call_camera_off">Tắt camera</string>
+    <string name="stable_call_leave">Rời cuộc gọi</string>
+    <string name="stable_call_ongoing">Đang gọi</string>
+    <string name="stable_call_background_audio">Âm thanh vẫn bật. Mở lại ứng dụng để tiếp tục video.</string>
+    <string name="stable_call_end">Kết thúc cuộc gọi</string>
+    <string name="stable_call_group">Cuộc gọi nhóm</string>
+    <string name="stable_call_join">Tham gia</string>
+    <string name="stable_call_decline">Từ chối</string>
+    <string name="stable_call_joining">Đang kết nối…</string>
+    <string name="stable_call_error">Chưa thể gọi. Vui lòng thử lại.</string>
+    <string name="stable_notification_messages">Tin nhắn trò chuyện</string>
+    <string name="stable_notification_calls">Cuộc gọi đến</string>
+    <string name="stable_notification_new_message">Tin nhắn mới</string>
+    <string name="stable_notification_incoming_audio">Cuộc gọi thoại đến</string>
+    <string name="stable_notification_incoming_video">Cuộc gọi video đến</string>
+    <string name="stable_call_people">%1$d người tham gia · %2$s</string>
+</resources>

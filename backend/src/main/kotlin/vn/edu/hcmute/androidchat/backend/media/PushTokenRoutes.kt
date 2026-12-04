@@ -47,6 +47,11 @@ class PushTokenRegistry(private val dataSource: DataSource? = null) {
         if (dataSource != null) {
             withContext(Dispatchers.IO) {
                 dataSource.connection.use { conn ->
+                    conn.autoCommit = false
+                    conn.prepareStatement("DELETE FROM device_push_tokens WHERE user_id<>? AND (device_id=? OR token=?)").use { cleanup ->
+                        cleanup.setLong(1, userId); cleanup.setString(2, request.deviceId); cleanup.setString(3, request.token)
+                        cleanup.executeUpdate()
+                    }
                     conn.prepareStatement(
                         """
                         INSERT INTO device_push_tokens (user_id, device_id, token, enabled, updated_at)
@@ -63,8 +68,12 @@ class PushTokenRegistry(private val dataSource: DataSource? = null) {
                         stmt.setBoolean(4, request.enabled)
                         stmt.executeUpdate()
                     }
+                    conn.commit()
                 }
             }
+        }
+        tokens.filterKeys { it != userId }.values.forEach { values ->
+            values.entries.removeIf { it.key == request.deviceId || it.value == request.token }
         }
         tokens.computeIfAbsent(userId) { ConcurrentHashMap() }[request.deviceId] =
             if (request.enabled) request.token else ""
@@ -150,7 +159,7 @@ class PushTokenRegistry(private val dataSource: DataSource? = null) {
         require(request.deviceId.length in 1..128 && request.deviceId.all { it.isLetterOrDigit() || it in "-_." }) {
             "Invalid deviceId"
         }
-        require(request.token.length in 1..4096) { "Invalid push token" }
+        require(request.token.length in 1..4096 && !request.token.startsWith("android-local-")) { "Invalid push token" }
     }
 }
 

@@ -107,6 +107,29 @@ class BatchMediaViewModelTest {
         assertTrue(cancelledCount.get() >= 2)
     }
 
+    @Test
+    fun sendWaitsForEveryUploadAndIsConsumedOnce() = runTest(dispatcher) {
+        var failSecond = true
+        val repo = object : MediaRepository {
+            override suspend fun select(uri: String) = SelectedMedia(uri, "photo.jpg", "image/jpeg", 4)
+            override suspend fun upload(media: SelectedMedia, onBytesSent: (Long) -> Unit): UploadedMedia {
+                if (media.uri.endsWith("two") && failSecond) throw MediaException(MediaError.UPLOAD_FAILED)
+                return UploadedMedia(if (media.uri.endsWith("two")) 2 else 1, media.mimeType, 4)
+            }
+        }
+        val vm = BatchMediaViewModel(repo)
+        vm.select(listOf("content://one", "content://two"))
+        advanceUntilIdle()
+        vm.requestSend(101)
+        advanceUntilIdle()
+        org.junit.Assert.assertNull(vm.takeReadyToSend())
+        failSecond = false
+        vm.retry(1, 101)
+        advanceUntilIdle()
+        assertEquals(2, vm.takeReadyToSend()?.size)
+        org.junit.Assert.assertNull(vm.takeReadyToSend())
+    }
+
     private class FakeRepository : MediaRepository {
         override suspend fun select(uri: String): SelectedMedia {
             if (uri.endsWith("bad")) throw MediaException(MediaError.URI_ACCESS)

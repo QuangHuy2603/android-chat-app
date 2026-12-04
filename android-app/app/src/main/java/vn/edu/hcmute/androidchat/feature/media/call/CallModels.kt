@@ -3,7 +3,7 @@ package vn.edu.hcmute.androidchat.feature.media.call
 enum class CallMedia { AUDIO, VIDEO }
 
 enum class CallPhase {
-    IDLE, OUTGOING_RINGING, INCOMING_RINGING, CONNECTING, CONNECTED, RECONNECTING, DECLINED, ENDED, ERROR
+    IDLE, OUTGOING_RINGING, INCOMING_RINGING, CONNECTING, CONNECTED, RECONNECTING, DECLINED, ENDED, ERROR, MISSED
 }
 
 data class CallUiState(
@@ -39,6 +39,8 @@ typealias CallSignalSender = (
     targetUserId: Long?,
     sdpOrCandidate: String?
 ) -> Unit
+
+typealias NegotiationSignalSender = (Long, String, String, Long?, String?, String?) -> Unit
 
 interface CallSignalingClient {
     suspend fun invite(calleeId: Long, media: CallMedia): String
