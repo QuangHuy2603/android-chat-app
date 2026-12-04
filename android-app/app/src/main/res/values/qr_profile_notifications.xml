@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qr_scan">Scan QR code</string>
+    <string name="qr_instruction">Point your camera at an AndroidChat profile QR code, or choose a QR image from your gallery.</string>
+    <string name="qr_choose_image">Choose QR image</string>
+    <string name="qr_permission">Camera access is needed to scan. You can still choose a QR image.</string>
+    <string name="qr_allow_camera">Allow camera</string>
+    <string name="qr_app_settings">Open app settings</string>
+    <string name="qr_camera_failed">Camera unavailable. Try reopening the scanner or choose a QR image.</string>
+    <string name="qr_no_code">No readable QR code found. Choose a clear image showing the whole code.</string>
+    <string name="qr_invalid">This QR code is not an AndroidChat profile link.</string>
+    <string name="qr_copy_link">Copy profile link</string>
+    <string name="qr_copied">Profile link copied</string>
+    <string name="qr_share">Share QR code</string>
+    <string name="qr_share_failed">Unable to share the QR code. Please try again.</string>
+    <string name="profile_audience_hint">Choose who can see this field before saving. Only me keeps it hidden from everyone else.</string>
+    <string name="notify_mute_messages">Mute messages</string>
+    <string name="notify_messages_muted">Messages muted</string>
+    <string name="notify_separate_hint">Muting messages does not mute calls. Turn off Incoming call alerts to stop call notifications and the incoming call screen. Hidden conversations also suppress call alerts. These settings apply on this device.</string>
+</resources>

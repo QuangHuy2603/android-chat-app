@@ -47,19 +47,29 @@ class RemoteAuthRepository(
     override suspend fun logout(): Boolean = sessionManager.logout()
 
     override suspend fun restoreSession(): AuthResult? {
-        val user = try {
-            currentUser()
-        } catch (exception: AuthHttpException) {
-            if (exception.statusCode != 401) throw exception
-            sessionManager.clearSession()
-            return null
+        val saved = sessionManager.cachedSession() ?: return null
+        return try {
+            val user = currentUser()
+            if (sessionManager.sessionId() != saved.session.id) throw CancellationException("Session changed")
+            AuthResult(user, saved.session.id)
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            if (exception is AuthHttpException && exception.statusCode == 401) {
+                sessionManager.clearSessionIfCurrent(saved.session.id)
+                return null
+            }
+            val cached = sessionManager.cachedSession() ?: return null
+            if (cached.session.id != saved.session.id) throw CancellationException("Session changed")
+            AuthResult(cached.user, cached.session.id, isOffline = true)
         }
-        val sessionId = sessionManager.sessionId() ?: return null
-        return AuthResult(user, sessionId)
     }
 
-    override suspend fun currentUser(): User = withAuthorizedRetry { token ->
-        api.currentUser(token)
+    override suspend fun currentUser(): User {
+        val ownerSessionId = sessionManager.sessionId() ?: throw AuthHttpException(401)
+        val user = withAuthorizedRetry { token -> api.currentUser(token) }
+        if (!sessionManager.updateCachedUser(ownerSessionId, user)) throw CancellationException("Session changed")
+        return user
     }
 
     override suspend fun updateProfile(displayName: String?, bio: String?): User =

@@ -25,6 +25,8 @@ import vn.edu.hcmute.androidchat.ui.theme.LightSearchBarBlue
 @Composable
 fun ProfileScreen(user: User?,avatarBaseUrl:String="",personalFields:Map<String,vn.edu.hcmute.androidchat.feature.settings.PersonalField> = emptyMap(),hideEmptyFields:Boolean=false) {
     val displayName=user?.displayName?.takeIf{it.isNotBlank()} ?: user?.username.orEmpty()
+    val hasSharedDetails = listOf("livingPlace", "hometown", "birthDate", "relationshipStatus", "gender", "workplace", "occupation")
+        .any { !personalFields[it]?.value.isNullOrBlank() }
     LazyColumn(Modifier.fillMaxSize().testTag("profile_v1_content"),contentPadding=PaddingValues(bottom=24.dp)) {
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=24.dp),horizontalAlignment=Alignment.CenterHorizontally,
@@ -35,6 +37,15 @@ fun ProfileScreen(user: User?,avatarBaseUrl:String="",personalFields:Map<String,
                 user?.bio?.takeIf{it.isNotBlank()}?.let { bio ->
                     Text(bio,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.testTag("profile_v1_bio"))
+                }
+            }
+        }
+        if (hideEmptyFields && user?.bio.isNullOrBlank() && !hasSharedDetails) {
+            item {
+                Surface(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("profile_empty_details"),
+                    shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Text(stringResource(R.string.profile_no_shared_details), modifier = Modifier.padding(20.dp),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

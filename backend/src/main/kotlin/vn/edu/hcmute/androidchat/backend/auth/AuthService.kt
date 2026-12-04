@@ -275,9 +275,8 @@ internal class AuthService(
     fun rejectFriendRequest(requestId: Long, recipientUserId: Long): FriendRequestView =
         transitionFriendRequest(requestId, recipientUserId, FriendRequestAction.REJECT)
 
-    fun cancelFriendRequest(requestId: Long, senderUserId: Long) {
+    fun cancelFriendRequest(requestId: Long, senderUserId: Long): FriendRequestView =
         transitionFriendRequest(requestId, senderUserId, FriendRequestAction.CANCEL)
-    }
 
     fun listFriends(userId: Long): FriendsResponse = FriendsResponse(
         items = repository.listFriends(userId).map { it.toPublicUser() }

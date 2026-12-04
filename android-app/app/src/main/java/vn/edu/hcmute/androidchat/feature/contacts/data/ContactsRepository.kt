@@ -229,7 +229,7 @@ class RemoteContactsRepository(
             val refreshed = tokenProvider.refreshAfterUnauthorized() ?: throw AuthHttpException(401)
             return executeExpectingSuccess(method, path, body, refreshed)
         }
-        if (response.statusCode !in 200..299) throw AuthHttpException(response.statusCode)
+        if (response.statusCode !in 200..299) throw AuthHttpException(response.statusCode, response.retryAfterSeconds)
         return response
     }
 
@@ -242,7 +242,7 @@ class RemoteContactsRepository(
         currentCoroutineContext().ensureActive()
         val retry = transport.execute(method, path, body, token)
         currentCoroutineContext().ensureActive()
-        if (retry.statusCode !in 200..299) throw AuthHttpException(retry.statusCode)
+        if (retry.statusCode !in 200..299) throw AuthHttpException(retry.statusCode, retry.retryAfterSeconds)
         return retry
     }
 

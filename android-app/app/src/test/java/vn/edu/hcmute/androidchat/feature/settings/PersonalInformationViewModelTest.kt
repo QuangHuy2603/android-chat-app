@@ -8,8 +8,9 @@ import vn.edu.hcmute.androidchat.feature.auth.session.AuthTokenProvider
 @OptIn(ExperimentalCoroutinesApi::class)
 class PersonalInformationViewModelTest {
     private class Transport:AuthHttpTransport {
-        var mutations=0; var failure=false; var lastPath=""; var lastBody="";val persisted=org.json.JSONObject(); var pending:CompletableDeferred<Unit>?=null
+        var mutations=0; var failure=false; var getFailure=false; var lastPath=""; var lastBody="";val persisted=org.json.JSONObject(); var pending:CompletableDeferred<Unit>?=null
         override suspend fun execute(method:String,path:String,body:String?,bearerToken:String?):AuthHttpResponse {
+            if(method=="GET" && getFailure) return AuthHttpResponse(503,"{}")
             if(method=="PATCH") {
                 mutations++;lastPath=path;lastBody=body!!; pending?.await(); if(failure) return AuthHttpResponse(500,"{}")
                 persisted.put(path.substringAfterLast('/'),org.json.JSONObject(body))
@@ -39,4 +40,12 @@ class PersonalInformationViewModelTest {
         assertEquals("QA draft",vm.state.value.draft["workplace"]!!.value);assertFalse(vm.state.value.savedSuccessfully)
         api.failure=false;vm.save();advanceUntilIdle();assertTrue(vm.state.value.savedSuccessfully)
     }
+    @Test fun retryReloadWithSavedFieldsPerformsGetWithoutPatch()=runTest {
+        val api=Transport();val vm=PersonalInformationViewModel(api,tokens,StandardTestDispatcher(testScheduler));advanceUntilIdle()
+        assertTrue(vm.state.value.saved.isNotEmpty())
+        api.getFailure=true;vm.load();advanceUntilIdle();assertTrue(vm.state.value.failed)
+        api.getFailure=false;vm.load();advanceUntilIdle()
+        assertFalse(vm.state.value.failed);assertFalse(vm.state.value.loading);assertEquals(0,api.mutations)
+    }
+
 }

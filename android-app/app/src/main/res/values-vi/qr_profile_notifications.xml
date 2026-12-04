@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qr_scan">Quét mã QR</string>
+    <string name="qr_instruction">Đưa camera đến mã QR hồ sơ AndroidChat hoặc chọn ảnh QR từ thư viện.</string>
+    <string name="qr_choose_image">Chọn ảnh QR</string>
+    <string name="qr_permission">Cần quyền camera để quét mã. Bạn vẫn có thể chọn ảnh QR từ thư viện.</string>
+    <string name="qr_allow_camera">Cho phép camera</string>
+    <string name="qr_app_settings">Mở cài đặt ứng dụng</string>
+    <string name="qr_camera_failed">Không mở được camera. Hãy mở lại màn quét hoặc chọn ảnh QR.</string>
+    <string name="qr_no_code">Chưa đọc được mã QR. Hãy chọn ảnh rõ nét, có đầy đủ mã.</string>
+    <string name="qr_invalid">Mã QR này không phải liên kết hồ sơ AndroidChat.</string>
+    <string name="qr_copy_link">Sao chép liên kết hồ sơ</string>
+    <string name="qr_copied">Đã sao chép liên kết hồ sơ</string>
+    <string name="qr_share">Chia sẻ mã QR</string>
+    <string name="qr_share_failed">Chưa chia sẻ được mã QR. Vui lòng thử lại.</string>
+    <string name="profile_audience_hint">Chọn đối tượng xem trước khi lưu. Chỉ mình tôi sẽ ẩn thông tin này với tất cả người khác.</string>
+    <string name="notify_mute_messages">Tắt thông báo tin nhắn</string>
+    <string name="notify_messages_muted">Đã tắt thông báo tin nhắn</string>
+    <string name="notify_separate_hint">Tắt thông báo tin nhắn không tắt cuộc gọi. Tắt Báo cuộc gọi đến để ngừng thông báo và màn hình gọi đến tự bật. Đoạn chat đang ẩn cũng không báo cuộc gọi. Các tùy chọn này áp dụng trên thiết bị này.</string>
+</resources>
