@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recovery_network_unavailable">Chưa kết nối được mạng. Bạn vẫn có thể xem chat đã lưu; hãy thử lại thao tác này khi có mạng.</string>
+</resources>
