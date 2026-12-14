@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="group_call_ongoing">Cuộc gọi đang diễn ra</string>
+    <string name="group_call_participant_count">%1$d người đang tham gia</string>
+</resources>

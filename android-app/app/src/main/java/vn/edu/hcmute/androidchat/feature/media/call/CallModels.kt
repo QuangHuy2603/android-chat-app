@@ -17,7 +17,8 @@ data class CallUiState(
     val conversationId: Long? = null,
     val speakerEnabled: Boolean = false,
     val elapsedSeconds: Long = 0L,
-    val peerName: String? = null
+    val peerName: String? = null,
+    val remoteCameraEnabled: Boolean = true
 )
 
 object CallSignalTypes {

@@ -9,7 +9,8 @@ internal class CallSignalPolicy(
     privacy: UserPrivacyService,
     private val registry: CallSessionRegistry = CallSessionRegistry(
         dataSource = database.dataSource,
-        isBlockedBetween = { actor, target -> !privacy.canCall(actor, target) },
+        areFriends = { first,second -> privacy.areFriends(first,second) },
+        isBlockedBetween = { actor, target -> !privacy.canGroupCall(actor, target) },
         isConversationMember = { conversationId, userId ->
             database.withConnection { connection ->
                 connection.prepareStatement("SELECT 1 FROM conversation_members WHERE conversation_id=? AND user_id=? AND status='ACTIVE'").use { query ->

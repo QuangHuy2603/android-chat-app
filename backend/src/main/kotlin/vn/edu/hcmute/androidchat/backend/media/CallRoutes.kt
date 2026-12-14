@@ -71,20 +71,6 @@ internal class CallForbiddenException(message: String) : RuntimeException(messag
 
 fun Route.registerCallRoutes(registry: CallSessionRegistry) {
     authenticate(AUTH_JWT_NAME) {
-        get("/calls/history") {
-            val userId = call.authenticatedUser() ?: return@get
-            call.handleCallAction {
-                val limit = call.request.queryParameters["limit"]?.let { it.toIntOrNull() ?: throw IllegalArgumentException() } ?: 30
-                val missed = call.request.queryParameters["missed"]?.let { it.toBooleanStrictOrNull() ?: throw IllegalArgumentException() } ?: false
-                call.respond(registry.history.page(userId, limit, call.request.queryParameters["cursor"], missed))
-            }
-        }
-        get("/calls/history/{callId}") {
-            val userId = call.authenticatedUser() ?: return@get
-            call.handleCallAction {
-                call.respond(registry.history.detail(userId, call.parameters["callId"].orEmpty()) ?: throw NoSuchElementException())
-            }
-        }
         post("/calls/invite") {
             val userId = call.authenticatedUser() ?: return@post
             call.handleCallAction {
@@ -132,6 +118,10 @@ fun Route.registerCallRoutes(registry: CallSessionRegistry) {
                 call.respond(HttpStatusCode.OK, registry.groupJoin(userId, callId, call.sessionId()))
             }
         }
+        post("/calls/group/{callId}/heartbeat") {
+            val userId = call.authenticatedUser() ?: return@post
+            call.handleCallAction { call.respond(registry.heartbeat(userId, call.parameters["callId"].orEmpty(), call.sessionId())) }
+        }
         post("/calls/group/{callId}/leave") {
             val userId = call.authenticatedUser() ?: return@post
             val callId = call.parameters["callId"].orEmpty()
@@ -177,6 +167,8 @@ private suspend fun ApplicationCall.handleCallAction(block: suspend () -> Unit) 
         block()
     } catch (_: NoSuchElementException) {
         respond(HttpStatusCode.NotFound, callError("NOT_FOUND"))
+    } catch (_: CallNotFriendsException) {
+        respond(HttpStatusCode.Forbidden, callError("NOT_FRIENDS"))
     } catch (_: CallForbiddenException) {
         respond(HttpStatusCode.Forbidden, callError("CALL_NOT_ALLOWED"))
     } catch (_: CallBusyException) {

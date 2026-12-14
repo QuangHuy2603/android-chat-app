@@ -14,6 +14,61 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 
 class StableCallSessionTest {
+    @Test fun roomEntryAndReconnectResolveActiveGroupCallFromRest() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            var live=true
+            val api=object : UnusedApi() {
+                override suspend fun active(conversationId:Long?) = if(live) listOf(group(3).copy(state="ACTIVE",activeParticipantIds=setOf(10,20))) else emptyList()
+            }
+            val room=vn.edu.hcmute.androidchat.feature.chat.viewmodel.ChatRoomViewModel(calls=api)
+            room.openConversation(55,"Group",isGroup=true)
+            runCurrent()
+            assertEquals("group-call",room.uiState.value.activeGroupCall!!.callId)
+            room.clearActiveConversation()
+            live=false
+            room.openConversation(55,"Group",isGroup=true)
+            runCurrent()
+            assertNull(room.uiState.value.activeGroupCall)
+        } finally { Dispatchers.resetMain() }
+    }
+
+    @Test fun automaticPeerRecoveryKeepsHealthyPeerAndBoundsRetries() = runTest {
+        val vm=GroupCallViewModel(dispatcher=StandardTestDispatcher(testScheduler))
+        vm.joinCall(null,55,"group-call",20,initialParticipants=setOf(10,30))
+        vm.configureLifecycle(UnusedApi(),20)
+        vm.onPeerConnected(30,100)
+        val targets=mutableListOf<Long?>()
+        vm.attachNegotiationSignaling { _, _, kind, target, _, _ ->
+            assertEquals(CallSignalTypes.RENEGOTIATE,kind)
+            targets += target
+        }
+        repeat(4) { vm.onPeerTimedOut(10); runCurrent() }
+        assertEquals(listOf(10L,10L,10L),targets)
+        assertEquals(setOf(30L),vm.uiState.value.connectedParticipantIds)
+        assertEquals(GroupCallPhase.JOINED,vm.uiState.value.phase)
+        vm.retryPeer(10); runCurrent()
+        assertEquals(4,targets.size)
+        vm.leaveCall(); runCurrent()
+    }
+
+    @Test fun latePeerConnectionClearsOnlyRecoveredParticipantAndKeepsCallJoined() = runTest {
+        val vm=GroupCallViewModel(dispatcher=StandardTestDispatcher(testScheduler))
+        vm.joinCall(null,55,"group-call",20,initialParticipants=setOf(10,30))
+        vm.configureLifecycle(UnusedApi(),20)
+        vm.onPeerTimedOut(10);vm.onPeerTimedOut(30)
+        assertEquals(setOf(10L,30L),vm.uiState.value.peerFailures.keys)
+        vm.onPeerConnected(10,100)
+        assertEquals(setOf(30L),vm.uiState.value.peerFailures.keys)
+        assertEquals(GroupCallPhase.JOINED,vm.uiState.value.phase)
+        vm.onPeerConnected(30,200)
+        assertTrue(vm.uiState.value.peerFailures.isEmpty())
+        assertEquals(setOf(10L,30L),vm.uiState.value.connectedParticipantIds)
+        vm.leaveCall();runCurrent()
+        vm.onPeerTimedOut(10)
+        assertTrue(vm.uiState.value.peerFailures.isEmpty())
+    }
+
     @Test fun higherIdRecoveryRequestsRemoteOfferWithoutLeavingMembership() = runTest {
         val api = object : UnusedApi() {
             override suspend fun get(callId: String) = group(3).copy(state = "ACTIVE", activeParticipantIds = setOf(10, 20))

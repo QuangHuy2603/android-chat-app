@@ -26,7 +26,7 @@ class CallChatEventTest {
         val conversation = chat.getOrCreateDirectConversation(1, 2, clock.instant().toString())
         var failAfterInsert = true
         var deliveries = 0
-        val registry = CallSessionRegistry(clock = clock, onTerminalCall = { call ->
+        val registry = CallSessionRegistry(areFriends = { _, _ -> true }, clock = clock, onTerminalCall = { call ->
             val payload = assertNotNull(callChatPayload(call))
             val result = chat.saveMessage(call.callerId, payload, call.endedAt!!)
             if (result.created != null) deliveries++
@@ -56,7 +56,7 @@ class CallChatEventTest {
     @Test fun unansweredExpiredAndFailedCallsNeverGainSuccessfulDuration() = runBlocking {
         val clock = TestClock()
         val cards = mutableListOf<CallSessionResponse>()
-        val registry = CallSessionRegistry(clock = clock, onTerminalCall = { cards += it })
+        val registry = CallSessionRegistry(areFriends = { _, _ -> true }, clock = clock, onTerminalCall = { cards += it })
         val missed = registry.invite(1, CallInviteRequest(2, "audio", 55))
         clock.advance(30)
         registry.expireInvitations()

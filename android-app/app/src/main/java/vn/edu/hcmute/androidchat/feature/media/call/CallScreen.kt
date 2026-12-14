@@ -1,5 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.media.call
 
+import vn.edu.hcmute.androidchat.core.ui.UserErrors
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.contentColorFor
 import androidx.compose.foundation.background
@@ -40,6 +41,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringResource
+import vn.edu.hcmute.androidchat.R
+import vn.edu.hcmute.androidchat.feature.auth.ui.UserAvatar
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -55,7 +60,11 @@ import java.util.Locale
 fun CallScreen(
     viewModel: CallViewModel,
     modifier: Modifier = Modifier,
-    onCallEnded: (() -> Unit)? = null
+    onCallEnded: (() -> Unit)? = null,
+    peerAvatarUrl: String? = null,
+    localAvatarUrl: String? = null,
+    localName: String = "",
+    avatarBaseUrl: String = ""
 ) {
     val permissionContext = LocalContext.current
     var acceptingCallId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
@@ -66,15 +75,22 @@ fun CallScreen(
         else denied = true
     }
     val state by viewModel.uiState.collectAsState()
+    CallToneEffect(state.callId, state.conversationId, viewModel.currentUserId,
+        incoming = state.phase == CallPhase.INCOMING_RINGING,
+        outgoing = state.phase == CallPhase.OUTGOING_RINGING)
     val localTrack by viewModel.localVideoTrack.collectAsState()
     val remoteTrack by viewModel.remoteVideoTrack.collectAsState()
     val context = LocalContext.current
     val eglContext = viewModel.eglBaseContext
-    val hasVideoBackground = state.media == CallMedia.VIDEO && remoteTrack != null && eglContext != null
+    var remoteVideoReady by remember(state.callId, remoteTrack, state.remoteCameraEnabled) {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
+    val renderRemoteVideo = state.media == CallMedia.VIDEO && state.remoteCameraEnabled && remoteTrack != null && eglContext != null
+    val hasVideoBackground = renderRemoteVideo && remoteVideoReady
 
     LaunchedEffect(state.phase) {
         if (state.phase == CallPhase.ERROR || state.phase == CallPhase.MISSED) {
-            state.error?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show() }
+            state.error?.let { android.widget.Toast.makeText(context, UserErrors.text(context, it), android.widget.Toast.LENGTH_SHORT).show() }
             onCallEnded?.invoke()
         } else if (state.phase == CallPhase.ENDED || state.phase == CallPhase.DECLINED) {
             onCallEnded?.invoke()
@@ -87,17 +103,21 @@ fun CallScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
     ) {
-        if (state.media == CallMedia.VIDEO && remoteTrack != null && eglContext != null) {
+        if (renderRemoteVideo && eglContext != null) {
             WebRtcVideoSurface(
                 videoTrack = remoteTrack,
                 eglContext = eglContext,
                 mirror = false,
                 zOrderMediaOverlay = false,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().alpha(if (remoteVideoReady) 1f else 0f),
+                onFirstFrame = { remoteVideoReady = true }
             )
-        } else {
+        }
+        if (!hasVideoBackground) {
             AudioOrPlaceholderOverlay(
                 state = state,
+                avatarUrl = peerAvatarUrl,
+                avatarBaseUrl = avatarBaseUrl,
                 modifier = Modifier.align(Alignment.Center)
             )
         }
@@ -129,7 +149,7 @@ fun CallScreen(
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text(
-                        text = state.error.orEmpty(),
+                        text = UserErrors.text(state.error),
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -157,6 +177,10 @@ fun CallScreen(
                     modifier = Modifier.fillMaxSize()
                 )
             }
+        }
+        if (state.media == CallMedia.VIDEO && !state.cameraEnabled) {
+            UserAvatar(localAvatarUrl, localName, avatarBaseUrl, 64.dp,
+                Modifier.align(Alignment.TopEnd).padding(top = 94.dp, end = 16.dp))
         }
 
         if(denied) Text(androidx.compose.ui.res.stringResource(vn.edu.hcmute.androidchat.R.string.ui11_call_permission_denied),modifier=Modifier.align(Alignment.Center),color=MaterialTheme.colorScheme.error)
@@ -251,11 +275,14 @@ internal fun WebRtcVideoSurface(
     eglContext: EglBase.Context,
     mirror: Boolean,
     zOrderMediaOverlay: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onFirstFrame: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val renderer = remember(eglContext, zOrderMediaOverlay) {
-        CallVideoTextureView(context, eglContext, if (zOrderMediaOverlay) "local-preview" else "remote-video").apply {
+    val firstFrameCallback by androidx.compose.runtime.rememberUpdatedState(onFirstFrame)
+    val renderer = remember(eglContext, videoTrack, zOrderMediaOverlay) {
+        CallVideoTextureView(context, eglContext, if (zOrderMediaOverlay) "local-preview" else "remote-video",
+            onFirstFrame = { firstFrameCallback() }).apply {
             setMirror(mirror)
         }
     }
@@ -287,6 +314,8 @@ internal fun WebRtcVideoSurface(
 @Composable
 private fun AudioOrPlaceholderOverlay(
     state: CallUiState,
+    avatarUrl: String? = null,
+    avatarBaseUrl: String = "",
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -294,20 +323,7 @@ private fun AudioOrPlaceholderOverlay(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(104.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Person,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(54.dp)
-            )
-        }
+        UserAvatar(avatarUrl, state.peerName.orEmpty(), avatarBaseUrl, 104.dp)
         Text(
             text = state.peerName?.takeIf { it.isNotBlank() }
                 ?: "Cuộc gọi",
@@ -316,7 +332,9 @@ private fun AudioOrPlaceholderOverlay(
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = if (state.media == CallMedia.VIDEO) "Cuộc gọi Video" else "Cuộc gọi Thoại",
+            text = if (state.media == CallMedia.VIDEO && !state.remoteCameraEnabled) stringResource(R.string.call_camera_off)
+                else if (state.media == CallMedia.VIDEO && state.phase == CallPhase.CONNECTED) stringResource(R.string.call_waiting_video)
+                else if (state.media == CallMedia.VIDEO) "Cuộc gọi Video" else "Cuộc gọi Thoại",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 14.sp
         )

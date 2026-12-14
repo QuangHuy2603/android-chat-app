@@ -37,12 +37,25 @@ class ChatNotificationManager(private val context: Context) {
         ).apply {
             description = context.getString(R.string.stable_notification_calls)
             enableVibration(true)
+            setSound(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE),
+                android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
         }
 
         manager.createNotificationChannel(NotificationChannel(CHANNEL_FRIEND_REQUESTS,
             context.getString(R.string.ui09_friend_requests), NotificationManager.IMPORTANCE_HIGH))
         manager.createNotificationChannel(messagesChannel)
         manager.createNotificationChannel(callsChannel)
+        // A new incoming-only channel is needed: Android does not update an existing channel sound.
+        val oldCalls = manager.getNotificationChannel(CHANNEL_CALLS)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL_INCOMING_CALLS,
+            context.getString(R.string.stable_notification_calls),
+            if (oldCalls?.importance == NotificationManager.IMPORTANCE_NONE) NotificationManager.IMPORTANCE_NONE else NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            enableVibration(true)
+            setSound(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE),
+                android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build())
+        })
     }
 
     fun hasNotificationPermission(): Boolean {
@@ -125,12 +138,14 @@ class ChatNotificationManager(private val context: Context) {
         )
 
         val callTypeLabel = context.getString(if (isVideo) R.string.stable_notification_incoming_video else R.string.stable_notification_incoming_audio)
-        val notification = NotificationCompat.Builder(context, CHANNEL_CALLS)
+        val notification = NotificationCompat.Builder(context, CHANNEL_INCOMING_CALLS)
             .setSmallIcon(android.R.drawable.sym_call_incoming)
             .setContentTitle(callDisplayName(owner, conversationId, callerName).ifBlank { callTypeLabel })
             .setContentText(callTypeLabel)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setSound(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE))
+            .setVibrate(longArrayOf(0, 500, 1500))
             .setAutoCancel(true)
             .setOngoing(true)
             .setTimeoutAfter(expiresAt?.let { runCatching { (Instant.parse(it).toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(1) }.getOrDefault(30_000) } ?: 30_000)
@@ -233,6 +248,7 @@ class ChatNotificationManager(private val context: Context) {
         const val EXTRA_FRIEND_REQUESTS_USER_ID = "extra_friend_requests_user_id"
         const val CHANNEL_MESSAGES = "chat_messages"
         const val CHANNEL_CALLS = "chat_calls"
+        const val CHANNEL_INCOMING_CALLS = "chat_incoming_calls_v2"
         const val EXTRA_CONVERSATION_ID = "extra_conversation_id"
         const val EXTRA_CALL_ID = "extra_call_id"
     }

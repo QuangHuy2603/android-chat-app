@@ -5,6 +5,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GroupPeerRecoveryTest {
+    @Test fun restartingOnePeerPreservesOtherPeerRecoveryEpoch() {
+        val requests = mutableMapOf<Long,String>()
+        val rebuilt = mutableListOf<Long>()
+        val recovery = GroupPeerRecovery({30}, { peer, _ -> rebuilt += peer }, { peer, epoch -> requests[peer]=epoch })
+        recovery.restart(setOf(10))
+        val first = requests.getValue(10)
+        recovery.restart(setOf(20))
+        assertEquals(listOf(10L,20L),rebuilt)
+        assertFalse(recovery.acceptOffer(10,UUID.randomUUID().toString()))
+        assertTrue(recovery.acceptOffer(10,first))
+        assertTrue(recovery.acceptOffer(20,requests.getValue(20)))
+    }
+
     @Test fun higherIdRequestsNewOfferWithMatchingEpochFromLowerId() {
         val rebuilt = mutableListOf<Pair<Long, String?>>()
         var request: Pair<Long, String>? = null

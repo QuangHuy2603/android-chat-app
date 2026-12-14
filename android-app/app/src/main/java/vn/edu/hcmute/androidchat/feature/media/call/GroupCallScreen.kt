@@ -1,5 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.media.call
 
+import vn.edu.hcmute.androidchat.core.ui.UserErrors
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.contentColorFor
 import androidx.compose.foundation.background
@@ -9,16 +10,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -90,6 +87,9 @@ fun GroupCallScreen(
     onBackClick: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
+    CallToneEffect(state.callId, state.conversationId, state.localUserId,
+        incoming = state.phase == GroupCallPhase.RINGING,
+        outgoing = state.phase == GroupCallPhase.JOINED && state.callerId == state.localUserId && state.participantIds.none { it != state.localUserId })
     val localTrack by viewModel.localVideoTrack.collectAsState()
     val remoteTracks by viewModel.remoteVideoTracks.collectAsState()
     LaunchedEffect(state.callId, state.phase) {
@@ -212,7 +212,8 @@ private fun GroupCallContent(
             }
         }
 
-        if (state.error != null) {
+        val peerFailure = state.peerFailures.entries.firstOrNull()
+        if (state.error != null || peerFailure != null) {
             Surface(
                 color = MaterialTheme.colorScheme.errorContainer,
                 shape = RoundedCornerShape(10.dp),
@@ -221,7 +222,11 @@ private fun GroupCallContent(
                     .padding(horizontal = 16.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = state.error,
+                    text = if (peerFailure != null) stringResource(
+                        if (peerFailure.value == GroupPeerFailure.TIMEOUT) R.string.error_peer_timeout else R.string.error_peer_disconnected,
+                        state.participantNames[peerFailure.key] ?: stringResource(R.string.error_peer_name)
+                    ) else if (state.error == stringResource(R.string.stable_call_permission_required)) state.error.orEmpty()
+                    else UserErrors.text(state.error),
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -232,29 +237,26 @@ private fun GroupCallContent(
             }
         }
 
-        // Participant Grid
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Column(
+            Modifier.weight(1f).fillMaxWidth().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(orderedParticipants, key = { it }) { participantId ->
-                val isLocal = participantId == state.localUserId
-                val track = if (isLocal) {
-                    if (state.cameraEnabled) localVideoTrack else null
-                } else {
-                    remoteVideoTracks[participantId]
+            val rows = orderedParticipants.chunked(if (orderedParticipants.size <= 2) 1 else 2)
+            rows.forEach { row ->
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { participantId ->
+                        androidx.compose.runtime.key(participantId) {
+                            val isLocal = participantId == state.localUserId
+                            ParticipantTile(
+                                label = if (isLocal) stringResource(R.string.group_you) else state.participantNames[participantId] ?: stringResource(R.string.group_member),
+                                videoTrack = if (isLocal) localVideoTrack.takeIf { state.cameraEnabled } else remoteVideoTracks[participantId],
+                                eglContext = eglContext,
+                                isLocal = isLocal,
+                                modifier = Modifier.weight(1f).fillMaxSize()
+                            )
+                        }
+                    }
                 }
-                ParticipantTile(
-                    label = if (isLocal) stringResource(R.string.group_you) else state.participantNames[participantId] ?: stringResource(R.string.group_member),
-                    videoTrack = track,
-                    eglContext = eglContext,
-                    isLocal = isLocal
-                )
             }
         }
 
@@ -313,12 +315,11 @@ private fun ParticipantTile(
     label: String,
     videoTrack: VideoTrack?,
     eglContext: EglBase.Context?,
-    isLocal: Boolean
+    isLocal: Boolean,
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(0.82f),
+        modifier = modifier,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {

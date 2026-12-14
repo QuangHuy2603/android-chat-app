@@ -23,9 +23,59 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class CallRoutesTest {
+    @Test fun retiredHistoryEndpointsAreAbsentAndCallLifecycleStillWorks() = testApplication {
+        application { module(config); routing { registerCallRoutes(CallSessionRegistry(areFriends = { _, _ -> true })) } }
+        assertEquals(HttpStatusCode.NotFound, client.get("/calls/history") { bearerAuth(token(7)) }.status)
+        assertEquals(HttpStatusCode.NotFound, client.get("/calls/history/retired") { bearerAuth(token(7)) }.status)
+        val created = client.post("/calls/invite") {
+            bearerAuth(token(7)); contentType(ContentType.Application.Json)
+            setBody("""{"calleeId":8,"media":"audio","conversationId":101}""")
+        }
+        assertEquals(HttpStatusCode.Created, created.status)
+        val id = created.bodyAsText().parseJsonObject()["callId"]!!.jsonPrimitive.content
+        assertEquals(HttpStatusCode.OK, client.post("/calls/end") {
+            bearerAuth(token(7)); contentType(ContentType.Application.Json); setBody("""{"callId":"$id"}""")
+        }.status)
+    }
+
+    @Test fun strangersReceiveNotFriendsAndFriendshipIsRecheckedOnAnswerAndSignaling() = testApplication {
+        var friends=false
+        val registry=CallSessionRegistry(areFriends={_,_->friends})
+        application { module(config); routing { registerCallRoutes(registry) } }
+        suspend fun invite()=client.post("/calls/invite") {
+            bearerAuth(token(7));contentType(ContentType.Application.Json)
+            setBody("""{"calleeId":8,"media":"audio","conversationId":101}""")
+        }
+        val denied=invite()
+        assertEquals(HttpStatusCode.Forbidden,denied.status)
+        assertEquals("NOT_FRIENDS",denied.bodyAsText().parseJsonObject()["error"]!!.jsonObject["code"]!!.jsonPrimitive.content)
+        friends=true
+        val created=invite()
+        assertEquals(HttpStatusCode.Created,created.status)
+        val callId=created.bodyAsText().parseJsonObject()["callId"]!!.jsonPrimitive.content
+        friends=false
+        assertEquals(HttpStatusCode.Forbidden,client.post("/calls/answer") {
+            bearerAuth(token(8));contentType(ContentType.Application.Json);setBody("""{"callId":"$callId"}""")
+        }.status)
+        friends=true
+        registry.answer(8,callId,true)
+        val signal=vn.edu.hcmute.androidchat.backend.chat.CallSignalPayload(101,callId,"OFFER",targetUserId=8)
+        assertTrue(registry.authorizeSignal(7,signal))
+        friends=false
+        assertTrue(!registry.authorizeSignal(7,signal))
+        assertEquals("ENDED",registry.end(7,callId).state)
+    }
+
+    @Test fun missingFriendshipPolicyDeniesDirectCallsButGroupMembershipStillWorks() = kotlinx.coroutines.runBlocking<Unit> {
+        val registry=CallSessionRegistry(isConversationMember={_,_->true})
+        kotlin.test.assertFailsWith<CallNotFriendsException> { registry.invite(1,CallInviteRequest(2,"audio",55)) }
+        val group=registry.groupInvite(1,GroupCallInviteRequest(55,listOf(2,3),"audio"))
+        assertEquals("ACTIVE",registry.groupJoin(2,group.callId).state)
+    }
+
     @Test fun directInviteAndAcceptanceUseSharedBlockPolicyWithoutBlockingCleanup() = kotlinx.coroutines.runBlocking {
         var blocked = true
-        val registry = CallSessionRegistry(isBlockedBetween = { _, _ -> blocked })
+        val registry = CallSessionRegistry(areFriends = { _, _ -> true }, isBlockedBetween = { _, _ -> blocked })
         val rejected = runCatching { registry.invite(1,CallInviteRequest(2,"audio",55)) }
         assertTrue(rejected.isFailure)
         blocked = false
@@ -46,7 +96,7 @@ class CallRoutesTest {
                 module(config)
                 routing {
                     registerCallRoutes(
-                        CallSessionRegistry(
+                        CallSessionRegistry(areFriends = { _, _ -> true },
                             onCallEvent = { targets, type, payload ->
                                 events.add(Triple(targets, type, payload))
                             }
@@ -101,7 +151,7 @@ class CallRoutesTest {
         try {
             application {
                 module(config)
-                routing { registerCallRoutes(CallSessionRegistry()) }
+                routing { registerCallRoutes(CallSessionRegistry(areFriends = { _, _ -> true })) }
             }
             val invite = client.post("/calls/invite") {
                 bearerAuth(token(7))
@@ -130,7 +180,7 @@ class CallRoutesTest {
             module(config)
             routing {
                 registerCallRoutes(
-                    CallSessionRegistry(
+                    CallSessionRegistry(areFriends = { _, _ -> true },
                         isConversationMember = { convId, uid -> uid in membersByConv[convId].orEmpty() },
                         onCallEvent = { targets, type, payload ->
                             events.add(Triple(targets, type, payload))
@@ -199,7 +249,7 @@ class CallRoutesTest {
         assertEquals(HttpStatusCode.NotFound, client.get("/calls/does-not-exist") { bearerAuth(token(1)) }.status)
 
         assertEquals(
-            listOf("call.group.invite", "call.group.joined", "call.group.left", "call.group.left"),
+            listOf("call.group.invite", "call.group.joined", "call.group.left", "call.ended", "call.group.left"),
             events.map { it.second }
         )
         assertEquals(setOf(2L, 3L), events[0].first)
