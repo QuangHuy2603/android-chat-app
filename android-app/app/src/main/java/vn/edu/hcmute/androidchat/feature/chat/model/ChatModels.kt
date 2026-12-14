@@ -43,7 +43,8 @@ data class ConversationUiModel(
     val isOnline: Boolean = false,
     val peerUserId: Long? = null,
     val peerLastSeenAt: String? = null,
-    val avatarUrl:String?=null
+    val avatarUrl:String?=null,
+    val lastMessageId:Long?=null
 )
 
 data class MessageUiModel(
@@ -65,7 +66,8 @@ data class MessageUiModel(
     val mediaRef: Long? = null,
     val metadataJson: String? = null,
     val myReactions: Set<String> = emptySet(),
-    val readBy: List<MessageReadReceipt> = emptyList()
+    val readBy: List<MessageReadReceipt> = emptyList(),
+    val sendFailureCode: String? = null
 )
 
 data class MessageReadReceipt(val userId: Long, val readAt: String, val displayName: String? = null, val avatarUrl: String? = null)
@@ -102,6 +104,7 @@ data class ChatRoomUiState(
     val isGroup: Boolean = false,
     val isLoading: Boolean = false,
     val isLoadingOlder: Boolean = false,
+    val initialHistoryLoaded: Boolean = false,
     val hasMoreHistory: Boolean = false,
     val nextHistoryCursor: String? = null,
     val messages: List<MessageUiModel> = emptyList(),
@@ -128,7 +131,9 @@ data class ChatRoomUiState(
     val peerLastSeenAt: String? = null,
     val connectionState: WsConnectionState = WsConnectionState.DISCONNECTED,
     val errorMessage: String? = null,
-    val memberNamesByUserId: Map<Long, String> = emptyMap()
+    val memberNamesByUserId: Map<Long, String> = emptyMap(),
+    val avatarUrl: String? = null,
+    val activeGroupCall: vn.edu.hcmute.androidchat.feature.media.call.CallSessionSnapshot? = null
 )
 
 object ChatMessageFormatter {

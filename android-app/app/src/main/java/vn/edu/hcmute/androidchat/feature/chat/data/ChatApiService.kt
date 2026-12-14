@@ -27,6 +27,7 @@ data class CursorPageResult<T>(
 data class ReactionMutationResult(val counts: Map<String, Int>, val added: Boolean)
 
 interface ChatApiService {
+    suspend fun clearHistory(baseUrl: String, accessToken: String, conversationId: Long): Result<Long> = Result.failure(UnsupportedOperationException("Clear unavailable"))
     suspend fun renameGroup(baseUrl: String, accessToken: String, conversationId: Long, name: String): Result<ConversationUiModel> = Result.failure(UnsupportedOperationException("Rename unavailable"))
     suspend fun getAppearance(baseUrl: String, accessToken: String, conversationId: Long): Result<vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance> =
         Result.failure(UnsupportedOperationException("Conversation appearance is unavailable"))
@@ -214,6 +215,7 @@ object ChatRestParser {
             type = type,
             title = rawName ?: "Chat #$id",
             lastMessagePreview = lastPreview,
+            lastMessageId = lastMessageObj?.optLong("id")?.takeIf { it > 0 },
             lastMessageTime = lastTime,
             unreadCount = obj.optInt("unreadCount", 0),
             isPinned = obj.optBoolean("isPinned", false),
@@ -372,6 +374,14 @@ class OkHttpChatApiService(
     private val tokens: vn.edu.hcmute.androidchat.feature.auth.session.AuthTokenProvider? = null
 ) : ChatApiService {
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+
+    override suspend fun clearHistory(baseUrl: String, accessToken: String, conversationId: Long): Result<Long> = withContext(Dispatchers.IO) {
+        runCatching {
+            val request = Request.Builder().url("${baseUrl.trimEnd('/')}/conversations/$conversationId/messages")
+                .header("Authorization", "Bearer $accessToken").delete().build()
+            JSONObject(executeRequest(request)).getLong("clearedBeforeMessageId")
+        }
+    }
 
     override suspend fun renameGroup(baseUrl: String, accessToken: String, conversationId: Long, name: String): Result<ConversationUiModel> = withContext(Dispatchers.IO) {
         runCatching {

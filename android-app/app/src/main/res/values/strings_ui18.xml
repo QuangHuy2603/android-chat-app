@@ -2,11 +2,5 @@
 <resources>
 <string name="ui18_add_members">Add members</string>
 <string name="ui18_members">Members (%1$d)</string>
-<string name="ui18_link">Group link</string>
-<string name="ui18_link_off">Off — invite links unavailable</string>
-<string name="ui18_board">Group bulletin</string>
-<string name="ui18_preview">Preview</string>
-<string name="ui18_preview_notice">Edit, mute and the rows marked Preview are not available yet.</string>
 <string name="ui18_group_unavailable">Group information is unavailable. Check your connection and current membership.</string>
-<string name="ui18_direct_preview_notice">Unavailable options remain previews. View profile is available.</string>
 </resources>

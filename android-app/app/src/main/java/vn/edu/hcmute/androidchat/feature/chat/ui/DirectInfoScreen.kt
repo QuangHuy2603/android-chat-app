@@ -16,9 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import vn.edu.hcmute.androidchat.R
 import vn.edu.hcmute.androidchat.feature.auth.ui.UserAvatar
@@ -42,7 +39,6 @@ fun DirectInfoScreen(
     var sheet by rememberSaveable(s.conversationId){mutableStateOf("")}
     var menu by remember {mutableStateOf(false)}
     var alias by remember {mutableStateOf("")}
-    var password by remember {mutableStateOf("")}
     var delete by remember {mutableStateOf(false)}
     var blockMessages by remember {mutableStateOf(false)}
     var blockCalls by remember {mutableStateOf(false)}
@@ -55,7 +51,7 @@ fun DirectInfoScreen(
         selected=selected.intersect(eligible)
     }
     val back={if(page=="info")onBack()else page="info"}
-    BackHandler {if(sheet.isNotEmpty()){sheet="";password=""}else back()}
+    BackHandler {if(sheet.isNotEmpty()){sheet=""}else back()}
     val dark=MaterialTheme.colorScheme.background.luminance()<.5f
     val ink=if(dark)MaterialTheme.colorScheme.onPrimaryContainer else androidx.compose.ui.graphics.Color.White
     Scaffold(modifier=Modifier.testTag("conversation_info_screen"),topBar={
@@ -91,8 +87,7 @@ fun DirectInfoScreen(
                     item {InfoAction(stringResource(R.string.ui19_add,display),"info_add_group"){selected=emptySet();query="";page="add"}}
                     item {HorizontalDivider()}
                     item {InfoAction(stringResource(R.string.ui19_notifications),"info_notifications"){page="notifications"}}
-                    item {InfoSwitch(stringResource(R.string.ui19_hide),s.settings.hidden,"info_hide",enabled=!s.busy){if(it){vm.clearPasswordError();password="";sheet="password"}else vm.updateSettings {v->v.copy(hidden=false)}}}
-                    item {Text(stringResource(R.string.ui19_hide_detail),Modifier.padding(horizontal=20.dp),style=MaterialTheme.typography.bodySmall)}
+                    item { ConversationVisibilityControl(vm) }
                     item {InfoAction(stringResource(R.string.ui19_block,display),"info_block"){blockMessages=s.blockMessages;blockCalls=s.blockCalls;sheet="block"}}
                     item {TextButton(onClick={delete=true},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).testTag("info_delete"),colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error)) {Icon(Icons.Default.Delete,null);Spacer(Modifier.width(12.dp));Text(stringResource(R.string.ui19_delete))}}
                 }
@@ -132,6 +127,9 @@ fun DirectInfoScreen(
     }
     if(sheet=="mute")ModalBottomSheet(onDismissRequest={sheet=""}) {
         Text(stringResource(R.string.notify_mute_messages),Modifier.padding(20.dp),style=MaterialTheme.typography.titleLarge)
+        if(s.settings.muteUntil>System.currentTimeMillis()) {
+            InfoAction(stringResource(R.string.notify_resume),"info_unmute") { vm.updateSettings {it.copy(muteUntil=0)};sheet="" }
+        }
         Text(stringResource(R.string.notify_separate_hint),Modifier.padding(horizontal=20.dp),style=MaterialTheme.typography.bodySmall)
         listOf(MuteDuration.HOUR to R.string.ui19_hour,MuteDuration.FOUR_HOURS to R.string.ui19_four,MuteDuration.MORNING to R.string.ui19_morning,MuteDuration.FOREVER to R.string.ui19_forever).forEach {(duration,label)->
             InfoAction(stringResource(label),"info_mute_${duration.name}"){vm.updateSettings {it.copy(muteUntil=duration.until())};sheet=""}
@@ -140,11 +138,6 @@ fun DirectInfoScreen(
     if(sheet=="wallpaper")ModalBottomSheet(onDismissRequest={sheet=""}) {WallpaperPickerScreen(wallpaper,{onWallpaper(it);sheet=""},onDismiss={sheet=""})}
     if(sheet=="alias")AlertDialog(onDismissRequest={sheet=""},title={Text(stringResource(R.string.ui19_alias))},text={OutlinedTextField(alias,{alias=it.take(80)},singleLine=true,label={Text(stringResource(R.string.ui19_alias_hint))},modifier=Modifier.testTag("info_alias_input"))},
         confirmButton={TextButton(onClick={vm.updateSettings {it.copy(alias=alias)};sheet=""},modifier=Modifier.testTag("info_alias_save")){Text(stringResource(R.string.ui19_save))}},dismissButton={TextButton(onClick={sheet=""}){Text(stringResource(R.string.ui19_cancel))}})
-    if(sheet=="password")AlertDialog(onDismissRequest={if(!s.busy){sheet="";password=""}},title={Text(stringResource(R.string.ui19_hide))},text={Column {
-        OutlinedTextField(password,{password=it;vm.clearPasswordError()},label={Text(stringResource(R.string.ui19_password))},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),modifier=Modifier.testTag("info_password"))
-        if(s.passwordError)Text(stringResource(R.string.ui19_wrong),color=MaterialTheme.colorScheme.error)
-        if(s.error)Text(stringResource(R.string.ui19_error),color=MaterialTheme.colorScheme.error)
-    }},confirmButton={TextButton(enabled=password.isNotEmpty() && !s.busy,onClick={val input=password;password="";vm.hide(input){sheet=""}},modifier=Modifier.testTag("info_hide_confirm")){Text(stringResource(R.string.ui19_apply))}},dismissButton={TextButton(enabled=!s.busy,onClick={sheet="";password=""}){Text(stringResource(R.string.ui19_cancel))}})
     if(sheet=="block")ModalBottomSheet(onDismissRequest={if(!s.busy)sheet=""}) {
         Text(stringResource(R.string.ui19_block,display),Modifier.padding(20.dp),style=MaterialTheme.typography.titleLarge)
         InfoSwitch(stringResource(R.string.ui19_block_messages),blockMessages,"info_block_messages",!s.busy){blockMessages=it}
@@ -152,9 +145,12 @@ fun DirectInfoScreen(
         if(s.error)Text(stringResource(R.string.ui19_error),Modifier.padding(16.dp),color=MaterialTheme.colorScheme.error)
         Button(onClick={vm.blocks(blockMessages,blockCalls){sheet="";onBlocksChanged()}},enabled=!s.busy,modifier=Modifier.padding(16.dp).testTag("info_block_apply")){Text(stringResource(R.string.ui19_apply))}
     }
-    if(delete)AlertDialog(onDismissRequest={delete=false},title={Text(stringResource(R.string.ui19_delete_question,display))},text={Text(stringResource(R.string.ui19_delete_detail))},
-        confirmButton={TextButton(onClick={vm.updateSettings {it.copy(deleted=true)};delete=false;onDeleted()},modifier=Modifier.testTag("info_delete_confirm"),colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error)){Text(stringResource(R.string.ui19_delete))}},
-        dismissButton={TextButton(onClick={delete=false},modifier=Modifier.testTag("info_delete_cancel")){Text(stringResource(R.string.ui19_cancel))}})
+    if(delete)AlertDialog(onDismissRequest={if(!s.busy)delete=false},title={Text(stringResource(R.string.ui19_delete_question,display))},text={Column {
+        Text(stringResource(R.string.ui19_delete_detail))
+        if(s.error)Text(stringResource(R.string.ui19_error),color=MaterialTheme.colorScheme.error)
+    }},
+        confirmButton={TextButton(onClick={vm.deleteHistory {delete=false;onDeleted()}},enabled=!s.busy,modifier=Modifier.testTag("info_delete_confirm"),colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error)){Text(stringResource(R.string.ui19_delete))}},
+        dismissButton={TextButton(onClick={delete=false},enabled=!s.busy,modifier=Modifier.testTag("info_delete_cancel")){Text(stringResource(R.string.ui19_cancel))}})
 }
 
 internal fun mediaLinks(text:String)=Regex("https?://[^\\s<>]+",RegexOption.IGNORE_CASE).findAll(text).map {it.value.trimEnd('.',',',')',']')}.distinct().toList()

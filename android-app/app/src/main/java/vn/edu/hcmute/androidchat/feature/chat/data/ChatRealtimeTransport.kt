@@ -7,6 +7,8 @@ import vn.edu.hcmute.androidchat.feature.chat.model.MessageType
 import vn.edu.hcmute.androidchat.feature.chat.model.WsConnectionState
 
 sealed interface ChatServerEvent {
+    data class ProfileUpdated(val userId: Long, val displayName: String, val avatarUrl: String?) : ChatServerEvent
+    data class HistoryCleared(val conversationId: Long, val clearedBeforeMessageId: Long) : ChatServerEvent
     data class AppearanceChanged(val appearance: vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance) : ChatServerEvent
 
     data class FriendRequestChanged(

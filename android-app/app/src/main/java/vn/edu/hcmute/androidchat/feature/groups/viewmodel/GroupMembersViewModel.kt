@@ -1,5 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.groups.viewmodel
 
+import vn.edu.hcmute.androidchat.core.ui.UserErrors
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,7 +100,7 @@ class GroupMembersViewModel(
                     if(generation==loadGeneration)_uiState.update {it.copy(isLoading=false,members=list,errorMessage=null)}
                 }
                 .onFailure { err ->
-                    if(generation==loadGeneration)_uiState.update {it.copy(isLoading=false,members=emptyList(),errorMessage=err.message?:"Failed to load members")}
+                    if(generation==loadGeneration)_uiState.update {it.copy(isLoading=false,members=emptyList(),errorMessage=UserErrors.report("GroupMembersViewModel", "Failed to load members", err))}
                 }
         }
     }
@@ -112,7 +113,7 @@ class GroupMembersViewModel(
                     _uiState.update { it.copy(isLoading = false, members = list, errorMessage = null) }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Failed to add members") }
+                    _uiState.update { it.copy(isLoading = false, errorMessage = UserErrors.report("GroupMembersViewModel", "Failed to add members", err)) }
                 }
         }
     }
@@ -136,7 +137,7 @@ class GroupMembersViewModel(
                     }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Failed to update role") }
+                    _uiState.update { it.copy(isLoading = false, errorMessage = UserErrors.report("GroupMembersViewModel", "Failed to update role", err)) }
                 }
         }
     }
@@ -159,7 +160,7 @@ class GroupMembersViewModel(
                     }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Failed to remove member") }
+                    _uiState.update { it.copy(isLoading = false, errorMessage = UserErrors.report("GroupMembersViewModel", "Failed to remove member", err)) }
                 }
         }
     }
@@ -186,7 +187,7 @@ class GroupMembersViewModel(
                     onLeft()
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Failed to leave group") }
+                    _uiState.update { it.copy(isLoading = false, errorMessage = UserErrors.report("GroupMembersViewModel", "Failed to leave group", err)) }
                 }
         }
     }

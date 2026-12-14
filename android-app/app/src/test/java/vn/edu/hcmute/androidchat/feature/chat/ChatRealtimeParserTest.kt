@@ -12,6 +12,16 @@ import vn.edu.hcmute.androidchat.feature.chat.model.MessageDeliveryStatus
 import vn.edu.hcmute.androidchat.feature.chat.model.MessageType
 
 class ChatRealtimeParserTest {
+    @Test fun messageErrorRequestIdIdentifiesRoomAndMessageButNotOtherActions() {
+        val frame = JSONObject(ChatRealtimeParser.encodeMessageSend("local-message", 62, "text"))
+        assertEquals(62L to "local-message", vn.edu.hcmute.androidchat.feature.chat.data.MessageSendRequestId.decode(frame.getString("requestId")))
+        assertNull(vn.edu.hcmute.androidchat.feature.chat.data.MessageSendRequestId.decode("random-typing-id"))
+        assertNull(vn.edu.hcmute.androidchat.feature.chat.data.MessageSendRequestId.decode("message:-1:id"))
+    }
+    @Test fun historyClearEventKeepsUserScopedBoundary() {
+        val event=ChatRealtimeParser.decodeEvent("""{"type":"conversation.history_cleared","payload":{"conversationId":62,"clearedBeforeMessageId":123}}""")
+        assertEquals(ChatServerEvent.HistoryCleared(62,123),event)
+    }
     @Test
     fun encodeMessageSendProducesContractEnvelope() {
         val raw = ChatRealtimeParser.encodeMessageSend(

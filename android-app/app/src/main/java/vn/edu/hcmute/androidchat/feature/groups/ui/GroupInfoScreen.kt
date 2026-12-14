@@ -27,10 +27,12 @@ import vn.edu.hcmute.androidchat.feature.groups.viewmodel.GroupMembersUiState
 import vn.edu.hcmute.androidchat.ui.theme.LightSearchBarBlue
 import vn.edu.hcmute.androidchat.feature.chat.data.DirectConversationSettings
 import vn.edu.hcmute.androidchat.feature.chat.ui.ConversationNotificationSheet
+import vn.edu.hcmute.androidchat.feature.chat.ui.ConversationVisibilityControl
+import vn.edu.hcmute.androidchat.feature.chat.viewmodel.DirectInfoViewModel
 
 /** Group overview with role-gated rename and member management. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun GroupInfoScreen(title:String,state:GroupMembersUiState,messages:List<MessageUiModel>,onBack:()->Unit,onMembers:()->Unit,onSearch:()->Unit,onAdd:()->Unit,onRetry:()->Unit,avatarUrl:String?=null,avatarBaseUrl:String="",onRename:(String)->Unit={},notificationSettings:DirectConversationSettings=DirectConversationSettings(),onNotificationChange:((DirectConversationSettings)->Unit)?=null) {
+@Composable fun GroupInfoScreen(title:String,state:GroupMembersUiState,messages:List<MessageUiModel>,onBack:()->Unit,onMembers:()->Unit,onSearch:()->Unit,onAdd:()->Unit,onRetry:()->Unit,avatarUrl:String?=null,avatarBaseUrl:String="",onRename:(String)->Unit={},notificationSettings:DirectConversationSettings=DirectConversationSettings(),onNotificationChange:((DirectConversationSettings)->Unit)?=null,visibilityViewModel:DirectInfoViewModel?=null,onHidden:()->Unit={}) {
     var notificationsOpen by rememberSaveable(state.conversationId) { mutableStateOf(false) }
     var renameOpen by rememberSaveable { mutableStateOf(false) }
     var draftName by rememberSaveable(title) { mutableStateOf(title) }
@@ -39,6 +41,7 @@ import vn.edu.hcmute.androidchat.feature.chat.ui.ConversationNotificationSheet
         if(state.renameRevision != observedRenameRevision) renameOpen = false
         observedRenameRevision = state.renameRevision
     }
+    val visibilityState = visibilityViewModel?.state?.collectAsState()?.value
     val dark=MaterialTheme.colorScheme.background.luminance()<.5f
     val ink=if(dark)MaterialTheme.colorScheme.onPrimaryContainer else Color.White
     val authorized=!state.isLoading && state.errorMessage==null && state.currentUserRole!=null && !state.hasLeftGroup
@@ -69,19 +72,14 @@ import vn.edu.hcmute.androidchat.feature.chat.ui.ConversationNotificationSheet
                     GroupQuickAction(Icons.Default.PersonAdd,R.string.ui18_add_members,"group_info_add",Modifier.weight(1f),if(state.canManageMembers)onAdd else null)
                     GroupQuickAction(Icons.Default.NotificationsOff,if(notificationSettings.muteUntil>System.currentTimeMillis())R.string.notify_messages_muted else R.string.notify_mute_messages,"group_info_mute",Modifier.weight(1f),if(onNotificationChange!=null)({notificationsOpen=true})else null)
                 }
-                Text(stringResource(R.string.ui18_preview_notice),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(horizontal=20.dp,vertical=12.dp))
                 HorizontalDivider()
             }
             item {ConversationInfoMediaSection(messages,"group_info_media",showHeaderIcon=true)}
             item {HorizontalDivider()}
             item {GroupInfoRow(Icons.Default.People,stringResource(R.string.ui18_members,state.members.size),"group_info_members",onMembers)}
-            item {GroupInfoRow(Icons.Default.Link,stringResource(R.string.ui18_link),"group_info_link",null,stringResource(R.string.ui18_link_off))}
-            item {GroupInfoRow(Icons.Default.Dashboard,stringResource(R.string.ui18_board),"group_info_board",null)}
             item {HorizontalDivider(Modifier.padding(vertical=8.dp))}
+            if (visibilityViewModel != null && visibilityState?.conversationId == state.conversationId) item { ConversationVisibilityControl(visibilityViewModel, "group_info", onHidden) }
             item {GroupInfoRow(Icons.Default.Notifications,stringResource(R.string.ui12_notifications),"group_info_notifications",if(onNotificationChange!=null)({notificationsOpen=true})else null)}
-            item {GroupInfoRow(Icons.Default.Folder,stringResource(R.string.ui12_classify),"group_info_classify",null)}
-            item {GroupInfoRow(Icons.Default.Translate,stringResource(R.string.ui12_translate),"group_info_translate",null)}
-            item {GroupInfoRow(Icons.Default.VisibilityOff,stringResource(R.string.ui12_hide),"group_info_hide",null)}
         }
     }
     if(notificationsOpen && authorized && onNotificationChange!=null) ConversationNotificationSheet(notificationSettings,onNotificationChange,{notificationsOpen=false})
@@ -109,7 +107,7 @@ import vn.edu.hcmute.androidchat.feature.chat.ui.ConversationNotificationSheet
     val unavailable=stringResource(R.string.ui12_unavailable)
     ListItem(headlineContent={Text(label)},leadingContent={Icon(icon,null,tint=MaterialTheme.colorScheme.primary)},
         supportingContent=if(support==null)null else ({Text(support)}),
-        trailingContent={if(onClick!=null)Icon(Icons.Default.ChevronRight,null)else Text(stringResource(R.string.ui18_preview),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)},
+        trailingContent={if(onClick!=null)Icon(Icons.Default.ChevronRight,null)},
         modifier=Modifier.heightIn(min=64.dp).testTag(tag).then(if(onClick==null)Modifier.semantics(mergeDescendants=true){disabled();stateDescription=unavailable}else Modifier.clickable(role=Role.Button,onClick=onClick)))
     HorizontalDivider(Modifier.padding(start=60.dp,end=20.dp))
 }

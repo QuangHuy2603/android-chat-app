@@ -30,6 +30,19 @@ fun Route.registerChatRoutes(
     lookupSenderName: suspend (Long) -> String? = { null }
 ) {
     authenticate(AUTH_JWT_NAME) {
+        delete("/conversations/{id}/messages") {
+            val userId = call.principal<JWTPrincipal>()?.authenticatedUserId()
+                ?: return@delete call.respondError(HttpStatusCode.Unauthorized, "UNAUTHORIZED", "Invalid authenticated principal")
+            val id = call.parameters["id"]?.toLongOrNull()?.takeIf { it > 0 }
+                ?: return@delete call.respondError(HttpStatusCode.BadRequest, "VALIDATION_ERROR", "Invalid conversation ID")
+            when (val result = repository.clearHistory(userId, id)) {
+                is GroupOpResult.Err -> call.respondError(HttpStatusCode.fromValue(result.statusCode), result.code, result.message)
+                is GroupOpResult.Ok -> {
+                    sessions?.broadcastToUsers(setOf(userId), "conversation.history_cleared", null, result.value)
+                    call.respond(result.value)
+                }
+            }
+        }
         get("/conversations/{id}/appearance") {
             val userId = call.principal<JWTPrincipal>()?.authenticatedUserId()
                 ?: return@get call.respondError(HttpStatusCode.Unauthorized, "UNAUTHORIZED", "Invalid authenticated principal")

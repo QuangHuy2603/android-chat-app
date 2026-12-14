@@ -11,6 +11,10 @@ import vn.edu.hcmute.androidchat.feature.chat.model.MessageDeliveryStatus
 import vn.edu.hcmute.androidchat.feature.chat.model.MessageType
 
 class ChatRestParserTest {
+    @Test fun lastMessageIdSurvivesParsingForCacheClearBoundary() {
+        val page=ChatRestParser.parseConversationsPage("""{"items":[{"id":62,"type":"DIRECT","lastMessage":{"id":124,"type":"TEXT","content":"new","createdAt":"2026-12-10T00:00:00Z"}}]}""")
+        assertEquals(124L,page.items.single().lastMessageId)
+    }
     @Test fun groupAvatarMetadataIsPreservedWithoutBorrowingPeerAvatar() {
         val page=ChatRestParser.parseConversationsPage("""{"items":[{"id":7,"type":"GROUP","name":"QA group","avatarUrl":"/qa/group.png"},{"id":8,"type":"GROUP","name":"No avatar"}]}""")
         assertEquals("/qa/group.png",page.items[0].avatarUrl)

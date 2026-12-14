@@ -1,5 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.groups.ui
 
+import vn.edu.hcmute.androidchat.core.ui.UserErrors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -202,7 +203,7 @@ fun GroupMembersScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = uiState.errorMessage,
+                            text = UserErrors.text(uiState.errorMessage),
                             color = ChatStitchTokens.AlertRed,
                             fontSize = 13.sp,
                             modifier = Modifier.weight(1f)

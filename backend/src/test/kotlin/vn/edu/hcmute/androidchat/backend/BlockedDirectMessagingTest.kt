@@ -154,7 +154,7 @@ class BlockedDirectMessagingTest {
             .sign(Algorithm.HMAC256(config.jwtSecret))
 
     private fun messageFrame(clientMessageId: String, conversationId: Long): String =
-        """{"type":"message.send","requestId":"block-test","timestamp":"${Instant.now()}","payload":{"clientMessageId":"${UUID.nameUUIDFromBytes(clientMessageId.toByteArray())}","conversationId":$conversationId,"type":"TEXT","content":"test"}}"""
+        """{"type":"message.send","requestId":"$clientMessageId","timestamp":"${Instant.now()}","payload":{"clientMessageId":"${UUID.randomUUID()}","conversationId":$conversationId,"type":"TEXT","content":"test"}}"""
 
     private suspend fun DefaultClientWebSocketSession.awaitEvent(type: String): kotlinx.serialization.json.JsonObject {
         repeat(12) {

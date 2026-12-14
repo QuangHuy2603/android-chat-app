@@ -24,6 +24,10 @@ fun ConversationNotificationSheet(
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Text(stringResource(R.string.ui12_notifications), Modifier.padding(20.dp), style = MaterialTheme.typography.titleLarge)
+            if(settings.muteUntil>System.currentTimeMillis()) {
+                ListItem(headlineContent = { Text(stringResource(R.string.notify_resume)) }, modifier = Modifier
+                    .clickable { onChange(settings.copy(muteUntil=0)); onDismiss() }.testTag("conversation_unmute"))
+            }
             ListItem(headlineContent = { Text(stringResource(R.string.ui19_new_messages)) }, trailingContent = {
                 Switch(checked = settings.muteUntil <= System.currentTimeMillis(),
                     onCheckedChange = { onChange(settings.copy(muteUntil = if (it) 0 else Long.MAX_VALUE)) }, modifier = Modifier.testTag("group_message_alerts"))

@@ -23,7 +23,8 @@ data class DirectInfoState(
 /** UI19 orchestration uses existing authenticated repositories; no synthetic conversation data. */
 class DirectInfoViewModel(
     private val baseUrl:String,private val tokens:AuthTokenProvider,private val transport:AuthHttpTransport,
-    private val api:ChatApiService,private val preferences:DirectConversationStore
+    private val api:ChatApiService,private val preferences:DirectConversationStore,
+    private val cache:ChatLocalCache?=null,private val onHistoryCleared:(Long,Long)->Unit={_,_->}
 ):ViewModel() {
     private val mutable=MutableStateFlow(DirectInfoState())
     val state=mutable.asStateFlow()
@@ -41,6 +42,15 @@ class DirectInfoViewModel(
         job?.cancel();generation++;owner=ownerId;peer=peerId;cursor=null
         mutable.value=DirectInfoState(conversationId,preferences.get(owner,conversationId))
         refresh()
+    }
+    fun openVisibility(ownerId: Long, conversationId: Long) {
+        require(ownerId > 0 && conversationId > 0)
+        job?.cancel()
+        generation++
+        owner = ownerId
+        peer = 0
+        cursor = null
+        mutable.value = DirectInfoState(conversationId, preferences.get(ownerId, conversationId))
     }
     fun refresh()=run {
         val t=token();val groups=mutableListOf<DirectGroup>();var next:String?=null
@@ -60,13 +70,32 @@ class DirectInfoViewModel(
         val bm=blocked("messages");val bc=blocked("calls")
         mutable.update {it.copy(groups=groups,blockMessages=bm,blockCalls=bc)}
     }
+    fun deleteHistory(onDone:()->Unit) {
+        val id=mutable.value.conversationId
+        val expected=generation
+        run {
+            withContext(NonCancellable) {
+                val cutoff=api.clearHistory(baseUrl,token(),id).getOrThrow()
+                onHistoryCleared(id,cutoff)
+                cache?.clearConversation(id,cutoff)
+            }
+            if(expected==generation) {
+                mutable.update {it.copy(messages=emptyList(),hasMoreMedia=false)}
+                updateSettings {it.copy(deleted=false)}
+                onDone()
+            }
+        }
+    }
     fun updateSettings(change:(DirectConversationSettings)->DirectConversationSettings) {
         val s=change(mutable.value.settings);preferences.set(owner,mutable.value.conversationId,s)
         mutable.update {it.copy(settings=s)}
     }
     fun hide(password:String,onDone:()->Unit)=run {
+        val expected = generation
         // Server verifies the JWT owner, not an email or peer ID supplied by the client.
         val verified=request("POST","/auth/verify-password",JSONObject().put("password",password)).optBoolean("verified",false)
+        currentCoroutineContext().ensureActive()
+        if (expected != generation) return@run
         if(verified){updateSettings {it.copy(hidden=true)};onDone()}else mutable.update {it.copy(passwordError=true)}
     }
     fun clearPasswordError(){mutable.update {it.copy(passwordError=false,error=false)}}

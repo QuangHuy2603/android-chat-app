@@ -13,6 +13,24 @@ import vn.edu.hcmute.androidchat.feature.groups.model.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DirectInfoViewModelTest {
+ @Test fun historyIsClearedOnlyAfterServerConfirmationAndFailuresKeepScreenOpen()=runTest {
+  var fail=true
+  var closed=0
+  val boundaries=mutableListOf<Pair<Long,Long>>()
+  val clearApi=object:ChatApiService by api {
+   override suspend fun clearHistory(baseUrl:String,accessToken:String,conversationId:Long):Result<Long> =
+    if(fail)Result.failure(java.io.IOException("offline"))else Result.success(123)
+  }
+  val vm=DirectInfoViewModel("qa",tokens,transport,clearApi,store,onHistoryCleared={id,cutoff->boundaries+=id to cutoff})
+  vm.open(1,2,10)
+  vm.deleteHistory {closed++}
+  assertEquals(0,closed);assertTrue(boundaries.isEmpty());assertTrue(vm.state.value.error)
+  fail=false
+  vm.deleteHistory {closed++}
+  assertEquals(1,closed);assertEquals(listOf(10L to 123L),boundaries)
+  assertFalse(store.get(1,10).deleted)
+ }
+
  private val tokens=object:AuthTokenProvider {override suspend fun accessToken()="unit";override suspend fun refreshAfterUnauthorized()="unit"}
  private class Store:DirectConversationStore {
   val values=mutableMapOf<Pair<Long,Long>,DirectConversationSettings>()

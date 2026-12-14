@@ -30,7 +30,7 @@
     <string name="ui19_block_calls">Block calls</string>
     <string name="ui19_delete">Delete conversation</string>
     <string name="ui19_delete_question">Delete conversation with %1$s?</string>
-    <string name="ui19_delete_detail">Remove from the list on this device. History is retained; reopen from Contacts to restore.</string>
+    <string name="ui19_delete_detail">Delete all existing messages for your account and remove this conversation from your list. The other person keeps their history. This cannot be undone.</string>
     <string name="ui19_password">Current account password</string>
     <string name="ui19_wrong">Incorrect password. Try again.</string>
     <string name="ui19_error">Could not complete. Check connection/access and retry.</string>

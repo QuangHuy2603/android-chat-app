@@ -2,11 +2,5 @@
 <resources>
 <string name="ui18_add_members">Thêm thành viên</string>
 <string name="ui18_members">Thành viên (%1$d)</string>
-<string name="ui18_link">Link nhóm</string>
-<string name="ui18_link_off">Đang tắt — chưa hỗ trợ link mời</string>
-<string name="ui18_board">Bảng tin nhóm</string>
-<string name="ui18_preview">Xem trước</string>
-<string name="ui18_preview_notice">Chỉnh sửa, tắt thông báo và các mục ghi Xem trước chưa khả dụng.</string>
 <string name="ui18_group_unavailable">Không thể xem thông tin nhóm. Kiểm tra kết nối và quyền thành viên hiện tại.</string>
-<string name="ui18_direct_preview_notice">Các mục chưa hỗ trợ vẫn là xem trước. Có thể mở trang cá nhân.</string>
 </resources>

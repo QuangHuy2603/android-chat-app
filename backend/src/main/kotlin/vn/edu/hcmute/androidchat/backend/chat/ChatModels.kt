@@ -5,6 +5,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 
 @Serializable
+data class HistoryClearedPayload(val conversationId: Long, val clearedBeforeMessageId: Long)
+
+@Serializable
 data class CreateDirectConversationRequest(
     val targetUserId: Long
 )

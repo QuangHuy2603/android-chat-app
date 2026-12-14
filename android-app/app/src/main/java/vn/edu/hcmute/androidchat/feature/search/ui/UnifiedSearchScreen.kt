@@ -53,7 +53,8 @@ fun UnifiedSearchScreen(
     chatOpenError: String? = null,
     messageResults: List<MessageUiModel> = emptyList(),
     onSubmitSearch: () -> Unit = {},
-    onMessageClick: (MessageUiModel) -> Unit = {}
+    onMessageClick: (MessageUiModel) -> Unit = {},
+    onProfileClick: ((User) -> Unit)? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val contentScroll = rememberLazyListState()
@@ -90,7 +91,7 @@ fun UnifiedSearchScreen(
     val select: (User) -> Unit = { user ->
         viewModel.visitSearchedUser(user) { fresh ->
             if (viewModel.uiState.value.friends.any { it.id == fresh.id }) onFriendClick(fresh)
-            else { focusManager.clearFocus(); keyboard?.hide(); selectedUser = fresh }
+            else { focusManager.clearFocus(); keyboard?.hide(); if(onProfileClick!=null) onProfileClick(fresh) else selectedUser = fresh }
         }
     }
     Scaffold(

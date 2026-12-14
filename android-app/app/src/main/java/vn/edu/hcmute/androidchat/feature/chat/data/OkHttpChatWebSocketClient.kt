@@ -169,6 +169,7 @@ class OkHttpChatWebSocketClient(
                 }
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                    runCatching { android.util.Log.w("ChatWebSocket", "connect: ${t.javaClass.simpleName}; HTTP=${response?.code}") }
                     synchronized(this@OkHttpChatWebSocketClient) {
                         if (activeSocket !== webSocket) return
                         activeSocket = null
@@ -222,7 +223,8 @@ class OkHttpChatWebSocketClient(
                     reconnectTokenResolver.resolve(forceRefresh)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
+                } catch (failure: Exception) {
+                    runCatching { android.util.Log.w("ChatWebSocket", "refresh/reconnect: ${failure.javaClass.simpleName}") }
                     if (canReconnect(epoch)) _events.tryEmit(ChatServerEvent.Error(
                         requestId = null, code = "WS_AUTH_RETRYING", message = "Token refresh unavailable; reconnect will retry"))
                     tokenFailed = true

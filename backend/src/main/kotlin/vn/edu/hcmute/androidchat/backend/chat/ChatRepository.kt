@@ -38,6 +38,7 @@ sealed interface GroupOpResult<out T> {
  * Persistence contract for Conversation and Message storage (module CHAT).
  */
 interface ChatRepository {
+    suspend fun clearHistory(userId: Long, conversationId: Long): GroupOpResult<HistoryClearedPayload> = GroupOpResult.Err(501, "NOT_IMPLEMENTED", "Unsupported repository")
     suspend fun renameGroup(requesterId: Long, conversationId: Long, name: String, nowIso: String): GroupOpResult<ConversationSummaryDto> = GroupOpResult.Err(501, "NOT_IMPLEMENTED", "Unsupported repository")
     suspend fun saveSystemMessage(senderId: Long, payload: MessageSendPayload, nowIso: String): SaveMessageResult = saveMessage(senderId, payload, nowIso)
     suspend fun getAppearance(userId: Long, conversationId: Long): ConversationAppearanceDto? = null
@@ -117,6 +118,7 @@ interface ChatRepository {
     suspend fun listMessages(userId: Long, conversationId: Long, cursor: Long? = null, limit: Int = 30): CursorPage<MessageDto>?
     suspend fun directPeerUserId(conversationId: Long, userId: Long): Long?
     suspend fun saveMessage(senderId: Long, payload: MessageSendPayload, nowIso: String): SaveMessageResult
+    suspend fun profilePeerIds(userId: Long): Set<Long> = listConversations(userId, Int.MAX_VALUE).flatMap { activeMemberIds(it.id) }.toSet()
     suspend fun activeMemberIds(conversationId: Long): Set<Long>
     suspend fun peerUserIdsFor(userId: Long): Set<Long>
     suspend fun updateLastSeen(userId: Long, lastSeenAt: String)
@@ -152,10 +154,35 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
         }
     }
 
+    override suspend fun clearHistory(userId: Long, conversationId: Long): GroupOpResult<HistoryClearedPayload> = withContext(Dispatchers.IO) {
+        dataSource.connection.use { conn ->
+            ensureSchema(conn)
+            conn.autoCommit = false
+            try {
+                // Serialize clear operations and message inserts on this conversation.
+                conn.prepareStatement("SELECT id FROM conversations WHERE id=? FOR UPDATE").use { q ->
+                    q.setLong(1, conversationId); q.executeQuery().close()
+                }
+                if (!isActiveMember(conn, conversationId, userId)) return@withContext GroupOpResult.Err(403, "FORBIDDEN", "Not an active member")
+                val cutoff = conn.prepareStatement("SELECT COALESCE(MAX(id),0) FROM messages WHERE conversation_id=?").use { q ->
+                    q.setLong(1, conversationId); q.executeQuery().use { it.next(); it.getLong(1) }
+                }
+                conn.prepareStatement("INSERT INTO message_hidden(message_id,user_id,hidden_at) SELECT id,?,NOW() FROM messages WHERE conversation_id=? AND id<=? ON CONFLICT DO NOTHING").use { q ->
+                    q.setLong(1, userId); q.setLong(2, conversationId); q.setLong(3, cutoff); q.executeUpdate()
+                }
+                conn.prepareStatement("UPDATE conversation_members SET cleared_before_message_id=GREATEST(COALESCE(cleared_before_message_id,0),?) WHERE conversation_id=? AND user_id=?").use { q ->
+                    q.setLong(1, cutoff); q.setLong(2, conversationId); q.setLong(3, userId); q.executeUpdate()
+                }
+                conn.commit()
+                GroupOpResult.Ok(HistoryClearedPayload(conversationId, cutoff))
+            } finally { conn.rollback() }
+        }
+    }
+
     override suspend fun listConversations(userId: Long, limit: Int): List<ConversationSummaryDto> =
         withContext(Dispatchers.IO) {
             dataSource.connection.use { conn ->
-                fetchConversationSummaries(conn, userId = userId, limit = limit)
+                fetchConversationSummaries(conn, userId = userId, limit = limit, hideCleared = true)
             }
         }
 
@@ -254,6 +281,7 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                         SELECT $MESSAGE_SELECT_COLUMNS
                         FROM messages m
                         WHERE m.conversation_id = ?
+                          AND m.id > COALESCE((SELECT cleared_before_message_id FROM conversation_members boundary WHERE boundary.conversation_id=m.conversation_id AND boundary.user_id=$userId),0)
                           AND m.id < ?
                           AND NOT EXISTS (
                               SELECT 1 FROM message_hidden mh
@@ -267,6 +295,7 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                         SELECT $MESSAGE_SELECT_COLUMNS
                         FROM messages m
                         WHERE m.conversation_id = ?
+                          AND m.id > COALESCE((SELECT cleared_before_message_id FROM conversation_members boundary WHERE boundary.conversation_id=m.conversation_id AND boundary.user_id=$userId),0)
                           AND NOT EXISTS (
                               SELECT 1 FROM message_hidden mh
                               WHERE mh.message_id = m.id AND mh.user_id = ?
@@ -470,6 +499,13 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                     )
                 }
             }
+        }
+    }
+
+    override suspend fun profilePeerIds(userId: Long): Set<Long> = withContext(Dispatchers.IO) {
+        dataSource.connection.use { c ->
+            c.prepareStatement("SELECT DISTINCT peer.user_id FROM conversation_members own JOIN conversation_members peer ON peer.conversation_id=own.conversation_id WHERE own.user_id=? AND own.status='ACTIVE' AND peer.status='ACTIVE'")
+                .use { q -> q.setLong(1, userId); q.executeQuery().use { rows -> buildSet { while (rows.next()) add(rows.getLong(1)) } } }
         }
     }
 
@@ -1247,6 +1283,7 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                 FROM messages m
                 JOIN conversation_members cm ON cm.conversation_id = m.conversation_id
                 WHERE cm.user_id = ? AND cm.status = 'ACTIVE'
+                  AND m.id > COALESCE(cm.cleared_before_message_id,0)
                   AND m.deleted_at IS NULL
                   AND NOT EXISTS (
                       SELECT 1 FROM message_hidden mh
@@ -1338,10 +1375,13 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                 SELECT conversation_id, message_id, pinned_by, pinned_at
                 FROM pinned_messages
                 WHERE conversation_id = ?
+                  AND message_id > COALESCE((SELECT cleared_before_message_id FROM conversation_members boundary WHERE boundary.conversation_id=pinned_messages.conversation_id AND boundary.user_id=$userId),0)
+                  AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id=pinned_messages.message_id AND h.user_id=?)
                 ORDER BY pinned_at DESC
             """.trimIndent()
             conn.prepareStatement(sql).use { stmt ->
                 stmt.setLong(1, conversationId)
+                stmt.setLong(2, userId)
                 stmt.executeQuery().use { rs ->
                     val list = mutableListOf<PinnedMessageDto>()
                     while (rs.next()) {
@@ -1428,7 +1468,8 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
         conn: java.sql.Connection,
         userId: Long,
         limit: Int,
-        conversationIdFilter: Long? = null
+        conversationIdFilter: Long? = null,
+        hideCleared: Boolean = false
     ): List<ConversationSummaryDto> {
         ensureSchema(conn)
         val sql = """
@@ -1442,7 +1483,11 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                        ORDER BY peer.user_id
                        LIMIT 1
                    ) ELSE c.name END AS name,
-                   c.avatar_url, cm.is_pinned, c.updated_at,
+                   CASE WHEN c.type = 'DIRECT' THEN (
+                       SELECT u.avatar_url FROM conversation_members peer JOIN users u ON u.id=peer.user_id AND u.status='ACTIVE'
+                       WHERE peer.conversation_id=c.id AND peer.status='ACTIVE' AND peer.user_id<>cm.user_id
+                       ORDER BY peer.user_id LIMIT 1
+                   ) ELSE c.avatar_url END AS avatar_url, cm.is_pinned, c.updated_at,
                    CASE WHEN c.type = 'DIRECT' THEN (
                        SELECT cm2.user_id
                        FROM conversation_members cm2
@@ -1455,7 +1500,7 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                        SELECT COUNT(*)::int
                        FROM messages m
                        WHERE m.conversation_id = c.id
-                         AND m.id > COALESCE(cm.last_read_message_id, 0)
+                         AND m.id > GREATEST(COALESCE(cm.last_read_message_id, 0),COALESCE(cm.cleared_before_message_id,0))
                          AND m.sender_id <> ?
                          AND m.deleted_at IS NULL
                          AND NOT EXISTS (
@@ -1466,6 +1511,7 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
             FROM conversations c
             JOIN conversation_members cm ON cm.conversation_id = c.id
             WHERE cm.user_id = ? AND cm.status = 'ACTIVE'
+              ${if (hideCleared) "AND (cm.cleared_before_message_id IS NULL OR EXISTS (SELECT 1 FROM messages visible WHERE visible.conversation_id=c.id AND visible.id>cm.cleared_before_message_id AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id=visible.id AND h.user_id=cm.user_id)))" else ""}
               AND (? IS NULL OR c.id = ?)
             ORDER BY cm.is_pinned DESC, c.updated_at DESC
             LIMIT ?
@@ -1527,6 +1573,7 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
                    $MESSAGE_SELECT_COLUMNS
             FROM messages m
             WHERE m.conversation_id IN ($placeholders)
+              AND m.id > COALESCE((SELECT cleared_before_message_id FROM conversation_members boundary WHERE boundary.conversation_id=m.conversation_id AND boundary.user_id=$userId),0)
               AND NOT EXISTS (
                   SELECT 1 FROM message_hidden mh
                   WHERE mh.message_id = m.id AND mh.user_id = ?
@@ -1614,6 +1661,7 @@ class PostgresChatRepository(private val dataSource: DataSource) : ChatRepositor
         synchronized(this) {
             if (schemaEnsured) return
             try {
+                conn.createStatement().use { it.execute("ALTER TABLE conversation_members ADD COLUMN IF NOT EXISTS cleared_before_message_id BIGINT") }
                 conn.createStatement().use { stmt ->
                     stmt.execute("ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ")
                     stmt.execute(
@@ -1802,6 +1850,7 @@ class InMemoryChatRepository : ChatRepository {
     private val lastSeenByUser = ConcurrentHashMap<Long, String>()
     private val userProfiles = ConcurrentHashMap<Long, Pair<String, String?>>()
     private val reactionsByMessage = ConcurrentHashMap<Long, ConcurrentHashMap<String, MutableSet<Long>>>()
+    private val clearedByConvUser = ConcurrentHashMap<String, Long>()
     private val hiddenMessageIdsByUser = ConcurrentHashMap<Long, MutableSet<Long>>()
     private val pinnedConversationsByUser = ConcurrentHashMap<Long, MutableSet<Long>>()
     private val pinnedMessagesByConversation = ConcurrentHashMap<Long, ConcurrentHashMap<Long, PinnedMessageDto>>()
@@ -1861,10 +1910,20 @@ class InMemoryChatRepository : ChatRepository {
         return GroupOpResult.Ok(updated)
     }
 
+    override suspend fun clearHistory(userId: Long, conversationId: Long): GroupOpResult<HistoryClearedPayload> {
+        if (userId !in membersByConversation[conversationId].orEmpty()) return GroupOpResult.Err(403, "FORBIDDEN", "Not an active member")
+        val cutoff = messagesByConversation[conversationId].orEmpty().maxOfOrNull { it.id } ?: 0L
+        hiddenMessageIdsByUser.computeIfAbsent(userId) { ConcurrentHashMap.newKeySet() }
+            .addAll(messagesByConversation[conversationId].orEmpty().filter { it.id <= cutoff }.map { it.id })
+        clearedByConvUser["$conversationId:$userId"] = cutoff
+        return GroupOpResult.Ok(HistoryClearedPayload(conversationId, cutoff))
+    }
+
     override suspend fun listConversations(userId: Long, limit: Int): List<ConversationSummaryDto> {
         val pinnedIds = pinnedConversationsByUser[userId].orEmpty()
         return conversations.values
             .filter { conv -> membersByConversation[conv.id]?.contains(userId) == true }
+            .filter { conv -> clearedByConvUser["${conv.id}:$userId"]?.let { cutoff -> messagesByConversation[conv.id].orEmpty().any { it.id > cutoff && it.id !in hiddenMessageIdsByUser[userId].orEmpty() } } ?: true }
             .map { conv -> buildConversationSummary(conv, userId, isPinned = conv.id in pinnedIds) }
             .sortedWith(compareByDescending<ConversationSummaryDto> { it.isPinned }.thenByDescending { it.updatedAt })
             .take(limit.coerceIn(1, 100))
@@ -1941,7 +2000,7 @@ class InMemoryChatRepository : ChatRepository {
         val allDesc = messagesByConversation[conversationId]
             .orEmpty()
             .asReversed()
-            .filter { msg -> msg.id !in hidden && (cursor == null || msg.id < cursor) }
+            .filter { msg -> msg.id !in hidden && msg.id > (clearedByConvUser["$conversationId:$userId"] ?: -1) && (cursor == null || msg.id < cursor) }
         val hasMore = allDesc.size > clampedLimit
         val pageDesc = if (hasMore) allDesc.take(clampedLimit) else allDesc
         val nextCursor = if (hasMore) pageDesc.lastOrNull()?.id?.toString() else null
@@ -2057,6 +2116,8 @@ class InMemoryChatRepository : ChatRepository {
             created = created
         )
     }
+
+    override suspend fun profilePeerIds(userId: Long): Set<Long> = membersByConversation.values.filter { userId in it }.flatMap { it }.toSet()
 
     override suspend fun activeMemberIds(conversationId: Long): Set<Long> =
         membersByConversation[conversationId]?.toSet() ?: emptySet()
@@ -2481,6 +2542,7 @@ class InMemoryChatRepository : ChatRepository {
             .filter { msg ->
                 msg.deletedAt == null &&
                     msg.id !in hidden &&
+                    msg.id > (clearedByConvUser["${msg.conversationId}:$userId"] ?: -1) &&
                     (cursor == null || msg.id < cursor) &&
                     (msg.content?.contains(trimmed, ignoreCase = true) == true)
             }
@@ -2518,6 +2580,7 @@ class InMemoryChatRepository : ChatRepository {
             return GroupOpResult.Err(403, "FORBIDDEN", "Not an active member")
         }
         val items = pinnedMessagesByConversation[conversationId]?.values
+            ?.filter { it.messageId !in hiddenMessageIdsByUser[userId].orEmpty() }
             ?.sortedByDescending { it.pinnedAt }
             ?: emptyList()
         return GroupOpResult.Ok(items)
@@ -2582,7 +2645,7 @@ class InMemoryChatRepository : ChatRepository {
         isPinned: Boolean
     ): ConversationSummaryDto {
         val hidden = hiddenMessageIdsByUser[userId].orEmpty()
-        val visibleMessages = messagesByConversation[conv.id].orEmpty().filter { it.id !in hidden }
+        val visibleMessages = messagesByConversation[conv.id].orEmpty().filter { it.id !in hidden && it.id > (clearedByConvUser["${conv.id}:$userId"] ?: -1) }
         val enrichedLastMsg = visibleMessages.lastOrNull()?.let { enrichMessage(it) }
         val lastReadId = lastReadMessageIdByConvUser["${conv.id}:$userId"] ?: 0L
         val unreadCount = visibleMessages.count {
