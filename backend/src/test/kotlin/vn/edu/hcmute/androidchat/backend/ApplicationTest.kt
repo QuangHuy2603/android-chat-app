@@ -528,7 +528,7 @@ class ApplicationTest {
         val repo = InMemoryChatRepository().apply {
             seedConversation(conversationId = 101L, memberIds = setOf(42L, 99L))
         }
-        val calls = vn.edu.hcmute.androidchat.backend.media.CallSessionRegistry(
+        val calls = vn.edu.hcmute.androidchat.backend.media.CallSessionRegistry(areFriends = { _, _ -> true },
             isConversationMember = { conv, user -> user in repo.activeMemberIds(conv) }
         )
         val call = calls.invite(42, vn.edu.hcmute.androidchat.backend.media.CallInviteRequest(99, "audio", 101))

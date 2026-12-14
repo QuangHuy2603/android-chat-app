@@ -1,0 +1,6 @@
+<resources>
+    <string name="message_send_denied">Cannot send messages to this user right now.</string>
+    <string name="call_camera_off">Camera is off</string>
+    <string name="call_waiting_video">Waiting for video…</string>
+    <string name="phone_demo_hint">Demo: enter any six digits to continue. No SMS is sent.</string>
+</resources>

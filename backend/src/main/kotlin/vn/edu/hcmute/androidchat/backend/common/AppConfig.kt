@@ -14,9 +14,15 @@ data class AppConfig(
     val jwtIssuer: String,
     val jwtAudience: String,
     val jwtRealm: String = "android-chat",
-    val phoneVerificationDevEnabled: Boolean = false
+    val phoneVerificationDevEnabled: Boolean = false,
+    val phoneVerificationDemoEnabled: Boolean = false,
+    val resendApiKey: String? = null,
+    val resendFrom: String? = null
 ) {
     init {
+        require(!phoneVerificationDemoEnabled || env == "dev" || env == "test") {
+            "PHONE_VERIFICATION_DEMO_ENABLED is only allowed when APP_ENV is dev or test"
+        }
         require(!phoneVerificationDevEnabled || env == "dev" || env == "test") {
             "PHONE_VERIFICATION_DEV_ENABLED is only allowed when APP_ENV is dev or test"
         }
@@ -55,7 +61,11 @@ data class AppConfig(
                     ?: "android-chat-backend",
                 jwtAudience = envProvider("JWT_AUDIENCE")?.trim()?.takeIf { it.isNotEmpty() }
                     ?: "android-chat-clients",
-                phoneVerificationDevEnabled = devPhoneVerification
+                phoneVerificationDevEnabled = devPhoneVerification,
+                phoneVerificationDemoEnabled = envProvider("PHONE_VERIFICATION_DEMO_ENABLED")
+                    ?.trim()?.equals("true", ignoreCase = true) == true,
+                resendApiKey = envProvider("RESEND_API_KEY")?.trim()?.takeIf { it.isNotEmpty() },
+                resendFrom = envProvider("RESEND_FROM")?.trim()?.takeIf { it.isNotEmpty() }
             )
         }
     }

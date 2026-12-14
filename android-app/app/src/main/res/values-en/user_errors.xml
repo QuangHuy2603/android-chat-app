@@ -1,0 +1,18 @@
+<resources>
+    <string name="error_network">Cannot reach the server. Check your connection and try again.</string>
+    <string name="error_session_retrying">Cannot reach the server to refresh your session yet. Retrying…</string>
+    <string name="error_session">Your session has expired. Please sign in again.</string>
+    <string name="error_forbidden">You do not have permission to do this.</string>
+    <string name="error_reconnecting">Connection interrupted. Reconnecting…</string>
+    <string name="error_message_unavailable">This message is no longer available.</string>
+    <string name="error_search">Cannot search right now. Please try again.</string>
+    <string name="error_load">Cannot load data right now. Please try again.</string>
+    <string name="error_call">Cannot make the call right now. Please try again.</string>
+    <string name="error_action">Cannot complete this action. Please try again.</string>
+    <string name="error_group_validation">Enter a group name and select at least 2 members.</string>
+    <string name="error_no_answer">The recipient did not answer.</string>
+    <string name="error_unreachable">Unable to reach the recipient.</string>
+    <string name="error_peer_timeout">Connection to %1$s timed out.</string>
+    <string name="error_peer_disconnected">Connection to %1$s was interrupted.</string>
+    <string name="error_peer_name">the participant</string>
+</resources>
