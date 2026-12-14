@@ -17,6 +17,14 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        fun configString(name: String): String {
+            val value = providers.gradleProperty(name).orElse(providers.environmentVariable(name)).orElse("").get()
+            return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
+        }
+        buildConfigField("String", "WEBRTC_TURN_URLS", configString("WEBRTC_TURN_URLS"))
+        buildConfigField("String", "WEBRTC_TURN_USERNAME", configString("WEBRTC_TURN_USERNAME"))
+        buildConfigField("String", "WEBRTC_TURN_CREDENTIAL", configString("WEBRTC_TURN_CREDENTIAL"))
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["authApiBaseUrl"] = providers.gradleProperty("AUTH_API_BASE_URL")
             .orElse("http://10.0.2.2:8080")

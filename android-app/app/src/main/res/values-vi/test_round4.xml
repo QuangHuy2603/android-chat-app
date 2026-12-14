@@ -1,0 +1,6 @@
+<resources>
+    <string name="message_send_denied">Hiện không thể gửi tin nhắn cho người dùng này.</string>
+    <string name="call_camera_off">Đã tắt camera</string>
+    <string name="call_waiting_video">Đang chờ video…</string>
+    <string name="phone_demo_hint">Bản demo: nhập 6 chữ số bất kỳ để tiếp tục. Không gửi SMS.</string>
+</resources>

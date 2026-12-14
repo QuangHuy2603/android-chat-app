@@ -173,13 +173,14 @@ internal fun Application.module(
         !usesPrivacyStorage || withContext(Dispatchers.IO) {authService.privacy.canMessage(sender,target)}
     }
     val canCall: suspend(Long,Long)->Boolean = { caller,target ->
-        !usesPrivacyStorage || withContext(Dispatchers.IO) {authService.privacy.canCall(caller,target)}
+        !usesPrivacyStorage || withContext(Dispatchers.IO) {authService.privacy.canGroupCall(caller,target)}
     }
     val sharesReadReceipts: suspend(Long)->Boolean = { owner ->
         !usesPrivacyStorage || withContext(Dispatchers.IO) {authService.privacy.settings(owner).readReceipts}
     }
     val callRegistry = callSessionRegistryOverride ?: CallSessionRegistry(
         dataSource = dbManager.dataSource,
+        areFriends = { first, second -> usesPrivacyStorage && withContext(Dispatchers.IO) { authService.privacy.areFriends(first,second) } },
         isBlockedBetween = { caller, target -> !canCall(caller, target) },
         isConversationMember = { convId, uid -> uid in chatRepository.activeMemberIds(convId) },
         callerName = { userId -> withContext(Dispatchers.IO) {
@@ -264,9 +265,21 @@ internal fun Application.module(
         registerChatWebSocketRoutes(chatRepository, chatSessions, {a,b -> usesPrivacyStorage && withContext(Dispatchers.IO) {authService.privacy.blocked(a,b,vn.edu.hcmute.androidchat.backend.auth.BlockChannel.MESSAGES)}}, canMessage, canCall, sharesReadReceipts, authorizeSignal, onDisconnected = { userId ->
             launch { callRegistry.disconnected(userId) { !chatSessions.isUserOnline(userId) } }
         }, presencePeers = { userId ->
-            withContext(Dispatchers.IO) { authService.listFriends(userId).items.map { it.id }.toSet() }
+            if (usesPrivacyStorage) withContext(Dispatchers.IO) {
+                authService.listFriends(userId).items.map { it.id }.toSet()
+            } else emptySet()
         })
         registerGroupRoutes()
-        registerAuthAndUserRoutes(authService, phoneVerificationService, chatSessions)
+        registerAuthAndUserRoutes(authService, phoneVerificationService, chatSessions, onProfileUpdated = { user ->
+            val recipients = chatRepository.profilePeerIds(user.id) + withContext(Dispatchers.IO) {
+                authService.listFriends(user.id).items.map { it.id }
+            } + user.id
+            chatSessions.broadcastToUsers(recipients, "user.profile_updated", null,
+                kotlinx.serialization.json.buildJsonObject {
+                    put("userId", kotlinx.serialization.json.JsonPrimitive(user.id))
+                    put("displayName", kotlinx.serialization.json.JsonPrimitive(user.displayName))
+                    put("avatarUrl", user.avatarUrl?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+                })
+        })
     }
 }

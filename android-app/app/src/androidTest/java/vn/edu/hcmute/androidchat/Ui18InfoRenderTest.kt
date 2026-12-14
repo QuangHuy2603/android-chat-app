@@ -50,7 +50,8 @@ class Ui18InfoRenderTest {
   compose.onNodeWithTag("group_info_add").performScrollTo().performClick();assertEquals(1,calls[3])
   compose.onNodeWithTag("group_info_mute").assertIsNotEnabled()
   compose.onNodeWithTag("group_info_members").performScrollTo().assertTextContains("Thành viên (3)").performClick();assertEquals(1,calls[1])
-  for(tag in listOf("link","board","notifications","classify","translate","hide")){compose.onNodeWithTag("group_info_content").performScrollToNode(hasTestTag("group_info_$tag"));compose.onNodeWithTag("group_info_$tag").assertIsDisplayed().assertIsNotEnabled()}
+  compose.onNodeWithTag("group_info_notifications").performScrollTo().assertIsNotEnabled()
+  for(tag in listOf("link","board","classify","translate")) compose.onNodeWithTag("group_info_$tag").assertDoesNotExist()
  }
  @Test fun deniedMembershipDoesNotRevealCachedGroupNameOrMedia() {
   compose.setContent {AndroidChatTheme {GroupInfoScreen("PRIVATE GROUP MUST NOT SHOW",GroupMembersUiState(conversationId=50,currentUserId=99,members=listOf(GroupMemberUiModel(1,"Old owner",GroupRole.OWNER)),errorMessage="403"),emptyList(),{},{},{},{},{})}}
