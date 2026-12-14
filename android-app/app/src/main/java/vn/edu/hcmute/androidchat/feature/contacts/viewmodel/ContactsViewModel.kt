@@ -55,6 +55,7 @@ data class ContactsUiState(
     val verificationCode: String = "",
     val phoneVerificationCodeRequested: Boolean = false,
     val developmentPhoneVerificationCode: String? = null,
+    val phoneVerificationDemoMode: Boolean = false,
     val hasLoadedConnections: Boolean = false,
     val isLoadingConnections: Boolean = false,
     val connectionsLoadErrorMessage: String? = null,
@@ -312,7 +313,7 @@ class ContactsViewModel(
         }
     }
 
-    fun sendFriendRequest(targetUserId: Long) {
+    fun sendFriendRequest(targetUserId: Long, discoveryToken: String? = null) {
         if (targetUserId <= 0L) {
             _uiState.update { it.copy(errorMessage = "invalid_friend_request_target") }
             return
@@ -324,7 +325,7 @@ class ContactsViewModel(
             _uiState.update { it.copy(isSendingFriendRequest = true, errorMessage = null) }
             try {
                 val found=(_uiState.value.users+_uiState.value.phoneContactMatches+listOfNotNull(_uiState.value.phoneResult)).firstOrNull {it.id==targetUserId}
-                val request = repository.sendDiscoveredFriendRequest(targetUserId,found?.discoveryToken)
+                val request = repository.sendDiscoveredFriendRequest(targetUserId,discoveryToken ?: found?.discoveryToken)
                 _uiState.update { current ->
                     current.copy(
                         outgoingRequests = current.outgoingRequests.upsert(request),
@@ -336,7 +337,7 @@ class ContactsViewModel(
                 throw exception
             } catch (exception: Exception) {
                 _uiState.update {
-                    it.copy(isSendingFriendRequest = false, errorMessage = exception.toUiError())
+                    it.copy(isSendingFriendRequest = false, errorMessage = if(exception is AuthHttpException && exception.statusCode==400) "friend_request_invalid_source" else exception.toUiError())
                 }
             }
         }
@@ -475,7 +476,7 @@ class ContactsViewModel(
     }
 
     fun onVerificationPhoneChanged(value: String) = _uiState.update {
-        it.copy(verificationPhone = value, developmentPhoneVerificationCode = null, errorMessage = null)
+        it.copy(verificationPhone = value, developmentPhoneVerificationCode = null, phoneVerificationDemoMode = false, phoneVerificationCodeRequested = false, errorMessage = null)
     }
 
     fun onVerificationCodeChanged(value: String) = _uiState.update {
@@ -492,13 +493,14 @@ class ContactsViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isRequestingPhoneVerification = true, errorMessage = null) }
             try {
-                val code = repository.requestPhoneVerification(phone)
+                val challenge = repository.requestPhoneVerificationChallenge(phone)
                 _uiState.update {
                     it.copy(
                         verificationPhone = phone,
                         verificationCode = "",
                         phoneVerificationCodeRequested = true,
-                        developmentPhoneVerificationCode = code,
+                        developmentPhoneVerificationCode = challenge.developmentCode,
+                        phoneVerificationDemoMode = challenge.demoMode,
                         isRequestingPhoneVerification = false
                     )
                 }
@@ -744,4 +746,16 @@ class ContactsViewModel(
 
     private fun List<User>.upsert(user: User): List<User> =
         filterNot { it.id == user.id } + user
+}
+
+
+enum class ContactRelationship { UNKNOWN, STRANGER, INCOMING, OUTGOING, FRIEND, BLOCKED }
+
+fun ContactsUiState.relationshipTo(userId: Long): ContactRelationship = when {
+    blockedUsers.any { it.id == userId } -> ContactRelationship.BLOCKED
+    !hasLoadedConnections || isLoadingConnections || connectionsLoadErrorMessage != null -> ContactRelationship.UNKNOWN
+    friends.any { it.id == userId } -> ContactRelationship.FRIEND
+    incomingRequests.any { it.sender.id == userId } -> ContactRelationship.INCOMING
+    outgoingRequests.any { it.recipient.id == userId } -> ContactRelationship.OUTGOING
+    else -> ContactRelationship.STRANGER
 }

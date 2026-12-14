@@ -17,6 +17,47 @@ import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 class AuthViewModelTest {
+    @Test fun passwordChangeValidatesConfirmationAndRequiresSignInAgain() {
+        val repo=FakeAuthRepository()
+        val vm=authenticatedViewModel(repo)
+        vm.onCurrentPasswordChanged("old-password-123")
+        vm.onNewPasswordChanged("new-password-123")
+        vm.onConfirmPasswordChanged("does-not-match")
+        vm.changePassword()
+        assertEquals("password_mismatch",vm.uiState.value.validationError)
+        assertEquals(0,repo.passwordChanges)
+        vm.onConfirmPasswordChanged("new-password-123")
+        vm.changePassword()
+        assertEquals(1,repo.passwordChanges)
+        assertNull(vm.uiState.value.authenticatedUser)
+        assertEquals("",vm.uiState.value.currentPassword)
+        assertEquals("password_changed_success",vm.uiState.value.securityNotice)
+    }
+    @Test fun recoveryDoesNotAuthenticateAndClearsSecretsAfterReset() {
+        val repo=FakeAuthRepository()
+        val vm=AuthViewModel(repo,Dispatchers.Unconfined)
+        vm.beginRecovery();vm.onEmailChanged("test@example.com");vm.requestRecovery()
+        assertEquals("recovery-test",vm.uiState.value.recoveryId)
+        vm.onRecoveryCodeChanged("123456")
+        vm.onNewPasswordChanged("new-password-123");vm.onConfirmPasswordChanged("new-password-123")
+        vm.resetPassword()
+        assertEquals(1,repo.passwordResets)
+        assertFalse(vm.uiState.value.recoveringPassword)
+        assertNull(vm.uiState.value.authenticatedUser)
+        assertEquals("",vm.uiState.value.recoveryCode)
+    }
+    @Test fun accountTransitionCleansUpBeforeSelectingAndClearsPreviousProfile() {
+        val repo=FakeAuthRepository()
+        var cleaned=false
+        val vm=AuthViewModel(repo,Dispatchers.Unconfined,beforeAccountChange={cleaned=true})
+        vm.onEmailChanged("test@example.com");vm.onPasswordChanged("strong-password-123");vm.submit()
+        vm.uploadAvatar(byteArrayOf(1),"image/jpeg")
+        vm.selectAccount(2)
+        assertTrue(cleaned)
+        assertEquals(2L,vm.uiState.value.authenticatedUser!!.user.id)
+        assertNull(vm.uiState.value.pendingAvatar)
+        assertEquals("Second",vm.uiState.value.profileDisplayName)
+    }
     @Test fun offlineAccountStaysAuthenticatedUntilBackgroundValidationSucceeds() = kotlinx.coroutines.test.runTest {
         val repository = FakeAuthRepository()
         val offline = repository.loginResult.copy(isOffline = true)
@@ -386,6 +427,12 @@ class AuthViewModelTest {
 }
 
 private class FakeAuthRepository : AuthRepository {
+    var passwordChanges=0
+    var passwordResets=0
+    override suspend fun changePassword(currentPassword: String,newPassword: String) { passwordChanges++ }
+    override suspend fun forgotPassword(email: String)="recovery-test"
+    override suspend fun resetPassword(recoveryId: String,code: String,newPassword: String) { passwordResets++ }
+    override suspend fun selectAccount(userId: Long)=loginResult.copy(user=loginResult.user.copy(id=userId,displayName="Second"),sessionId="second-session")
     var loginCalls = 0
     var registerCalls = 0
     var registerFailure: Throwable? = null

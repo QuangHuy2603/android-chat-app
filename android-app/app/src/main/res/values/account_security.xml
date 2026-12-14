@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_switch_title">Tài khoản trên thiết bị</string>
+    <string name="account_saved_title">Tài khoản đã lưu</string>
+    <string name="account_saved_hint">Chuyển nhanh giữa các tài khoản đã đăng nhập. Tin nhắn và thông báo sử dụng tài khoản đang chọn.</string>
+    <string name="account_current">Đang dùng</string>
+    <string name="account_add">Thêm tài khoản</string>
+    <string name="account_expired">Phiên tài khoản này đã hết hạn. Vui lòng đăng nhập lại.</string>
+    <string name="password_change">Đổi mật khẩu</string>
+    <string name="password_forgot">Quên mật khẩu?</string>
+    <string name="password_current">Mật khẩu hiện tại</string>
+    <string name="password_new">Mật khẩu mới</string>
+    <string name="password_confirm">Nhập lại mật khẩu mới</string>
+    <string name="password_rule">Mật khẩu dài 10–72 byte UTF-8. Sau khi đổi, các phiên cũ sẽ đăng xuất và bạn cần đăng nhập lại.</string>
+    <string name="password_code">Mã khôi phục 6 chữ số</string>
+    <string name="password_send_code">Gửi mã qua email</string>
+    <string name="password_resend_code">Gửi lại mã</string>
+    <string name="password_reset">Đặt lại mật khẩu</string>
+    <string name="password_recovery_hint">Nhập email đã đăng ký. Kiểm tra cả hộp thư rác; mã có hiệu lực trong 10 phút.</string>
+    <string name="password_recovery_sent">Nếu email đã được đăng ký, mã khôi phục sẽ được gửi tới hộp thư đó.</string>
+    <string name="password_mismatch">Hai mật khẩu mới chưa trùng nhau.</string>
+    <string name="password_wrong_current">Mật khẩu hiện tại chưa đúng.</string>
+    <string name="password_invalid_code">Mã khôi phục không đúng, đã hết hạn hoặc đã dùng. Vui lòng yêu cầu mã mới nếu cần.</string>
+    <string name="password_rate_limited">Bạn đã thử quá nhiều lần. Vui lòng chờ rồi thử lại.</string>
+    <string name="password_delivery_unavailable">Hiện chưa thể gửi email khôi phục. Vui lòng thử lại sau.</string>
+    <string name="password_reset_success">Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.</string>
+    <string name="password_changed_success">Đã đổi mật khẩu và đăng xuất các phiên cũ. Hãy đăng nhập lại.</string>
+</resources>

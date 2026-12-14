@@ -71,6 +71,18 @@ data class RefreshRequest(val refreshToken: String)
 data class LogoutRequest(val refreshToken: String)
 
 @Serializable
+data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)
+
+@Serializable
+data class ForgotPasswordRequest(val email: String)
+
+@Serializable
+data class PasswordRecoveryResponse(val recoveryId: String, val expiresInSeconds: Int = 600)
+
+@Serializable
+data class ResetPasswordRequest(val recoveryId: String, val code: String, val newPassword: String)
+
+@Serializable
 data class UpdateProfileRequest(
     val displayName: String? = null,
     val bio: String? = null,
@@ -87,7 +99,7 @@ data class PhoneVerificationRequest(val phone: String)
 data class PhoneVerificationCodeRequest(val phone: String, val code: String)
 
 @Serializable
-data class PhoneVerificationRequestResponse(val verificationSent: Boolean, val developmentCode: String? = null)
+data class PhoneVerificationRequestResponse(val verificationSent: Boolean, val developmentCode: String? = null, val demoMode: Boolean = false)
 
 @Serializable
 data class PhoneDiscoverySettings(

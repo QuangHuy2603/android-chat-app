@@ -59,6 +59,64 @@ class AuthRoutesTest {
         jwtAudience = "android-chat-clients"
     )
 
+    @Test fun friendshipCallRuleOverridesLegacyEveryoneWhileStrangerMessagesRemainAllowed() {
+        val repository=InMemoryAuthRepository()
+        val service=vn.edu.hcmute.androidchat.backend.auth.AuthService(repository,testConfig)
+        val a=service.register(vn.edu.hcmute.androidchat.backend.auth.RegisterRequest("call-a@example.invalid","qa-call-password","A","call_a"))
+        val b=service.register(vn.edu.hcmute.androidchat.backend.auth.RegisterRequest("call-b@example.invalid","qa-call-password","B","call_b"))
+        val legacy=object:vn.edu.hcmute.androidchat.backend.auth.AuthRepository by repository {
+            override fun findUserById(userId:Long)=repository.findUserById(userId)?.copy(privacySettings="""{"calls":"EVERYONE"}""")
+        }
+        val privacy=vn.edu.hcmute.androidchat.backend.auth.UserPrivacyService(legacy,testConfig,java.time.Clock.systemUTC())
+        assertEquals(vn.edu.hcmute.androidchat.backend.auth.CallAudience.FRIENDS,privacy.settings(b.user.id).calls)
+        assertTrue(privacy.canMessage(a.user.id,b.user.id))
+        assertFalse(privacy.canCall(a.user.id,b.user.id))
+        assertTrue(privacy.canGroupCall(a.user.id,b.user.id))
+        val request=repository.createFriendRequest(a.user.id,b.user.id,Instant.now())
+        repository.transitionFriendRequest(request.id,b.user.id,FriendRequestAction.ACCEPT,Instant.now())
+        assertTrue(privacy.canCall(a.user.id,b.user.id))
+        repository.blockUser(b.user.id,a.user.id,Instant.now())
+        assertFalse(privacy.canCall(a.user.id,b.user.id))
+        assertFalse(privacy.canGroupCall(a.user.id,b.user.id))
+    }
+
+    @Test fun profileUpdateBroadcastsOnlyPublicIdentityToConversationPeer() = testApplication {
+        val chats = vn.edu.hcmute.androidchat.backend.chat.InMemoryChatRepository()
+        application { module(testConfig, InMemoryAuthRepository(), chats) }
+        suspend fun register(name: String): AuthTokenResponse {
+            val response = client.post("/auth/register") {
+                contentType(ContentType.Application.Json)
+                setBody("""{"email":"$name@example.invalid","username":"$name","password":"qa-profile-test-password","displayName":"$name"}""")
+            }
+            assertEquals(HttpStatusCode.Created,response.status)
+            return AppJson.decodeFromString(response.bodyAsText())
+        }
+        val owner = register("profile_owner")
+        val peer = register("profile_peer")
+        chats.seedConversation(501,setOf(owner.user.id,peer.user.id))
+        val socketClient=createClient { install(WebSockets) }
+        socketClient.webSocket("/ws/chat",request={bearerAuth(peer.accessToken)}) {
+            val response=client.patch("/users/me") {
+                bearerAuth(owner.accessToken); contentType(ContentType.Application.Json)
+                setBody("""{"displayName":"Updated name","avatarUrl":""}""")
+            }
+            assertEquals(HttpStatusCode.OK,response.status)
+            val event = withTimeout(5_000) {
+                var found:kotlinx.serialization.json.JsonObject?=null
+                while(found==null) {
+                    val frame=incoming.receive() as? Frame.Text ?: continue
+                    val envelope=AppJson.parseToJsonElement(frame.readText()).jsonObject
+                    if(envelope["type"]?.jsonPrimitive?.content=="user.profile_updated") found=envelope
+                }
+                requireNotNull(found)
+            }
+            val payload=event.getValue("payload").jsonObject
+            assertEquals(setOf("userId","displayName","avatarUrl"),payload.keys)
+            assertEquals(owner.user.id.toString(),payload.getValue("userId").jsonPrimitive.content)
+            assertEquals("Updated name",payload.getValue("displayName").jsonPrimitive.content)
+        }
+    }
+
     @Test
     fun friendRequestEventsFollowSuccessfulMutationsAndKeepDelete204() = testApplication {
         application { module(testConfig, InMemoryAuthRepository()) }
@@ -691,6 +749,28 @@ class AuthRoutesTest {
 }
 
 internal class InMemoryAuthRepository : AuthRepository {
+    private data class Recovery(val id: UUID, val userId: Long, val hash: String, val expiry: Instant, var attempts: Int = 0)
+    private val recoveries = mutableMapOf<UUID, Recovery>()
+    @Synchronized
+    override fun replacePassword(userId: Long, expectedHash: String, newHash: String, now: Instant): Boolean {
+        val user = users[userId]?.takeIf { it.passwordHash==expectedHash } ?: return false
+        users[userId] = user.copy(passwordHash=newHash,updatedAt=now)
+        sessions.replaceAll { _, session -> if(session.userId==userId) session.copy(revokedAt=now) else session }
+        recoveries.entries.removeIf { it.value.userId==userId }
+        return true
+    }
+    @Synchronized
+    override fun savePasswordRecovery(id: UUID,userId: Long,codeHash: String,expiresAt: Instant,now: Instant) {
+        recoveries.entries.removeIf { it.value.userId==userId || it.value.expiry<=now }
+        recoveries[id]=Recovery(id,userId,codeHash,expiresAt)
+    }
+    @Synchronized
+    override fun resetPassword(id: UUID,codeHash: String,newHash: String,now: Instant): Long? {
+        val r = recoveries[id] ?: return null
+        if(r.attempts++>=5 || r.expiry<=now || r.hash!=codeHash) return null
+        val user=users[r.userId] ?: return null
+        return r.userId.takeIf { replacePassword(r.userId,user.passwordHash,newHash,now) }
+    }
     private val users = linkedMapOf<Long, AuthUser>()
     private val sessions = linkedMapOf<UUID, AuthSession>()
     private val friendRequests = linkedMapOf<Long, FriendRequestRecord>()
@@ -758,6 +838,10 @@ internal class InMemoryAuthRepository : AuthRepository {
             it.id != requesterUserId && it.normalizedPhone == phone && it.phoneVerifiedAt != null && it.phoneDiscoverable &&
                 !isBlockedBetween(requesterUserId, it.id)
         }
+
+    @Synchronized
+    override fun isPhoneUsedByAnother(userId: Long, phone: String): Boolean =
+        users.values.any { it.id != userId && it.normalizedPhone == phone }
 
     @Synchronized
     override fun updateVerifiedPhone(userId: Long, phone: String, now: Instant): AuthUser? {

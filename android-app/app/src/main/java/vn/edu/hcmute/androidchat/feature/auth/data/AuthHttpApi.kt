@@ -121,6 +121,20 @@ interface AuthSessionApi {
 
 /** REST DTO adapter. It never logs request bodies, credentials, response tokens, or headers. */
 class AuthHttpApi internal constructor(private val transport: AuthHttpTransport) : AuthSessionApi {
+    suspend fun changePassword(token: String, currentPassword: String, newPassword: String) {
+        passwordRequest("/auth/change-password", JSONObject().put("currentPassword",currentPassword).put("newPassword",newPassword),token)
+    }
+    suspend fun forgotPassword(email: String): String = passwordRequest("/auth/forgot-password",JSONObject().put("email",email.trim()))
+        .getString("recoveryId")
+    suspend fun resetPassword(recoveryId: String, code: String, newPassword: String) {
+        passwordRequest("/auth/reset-password",JSONObject().put("recoveryId",recoveryId).put("code",code).put("newPassword",newPassword))
+    }
+    private suspend fun passwordRequest(path: String, body: JSONObject, token: String? = null): JSONObject {
+        val response = transport.execute("POST",path,body.toString(),token)
+        if(response.statusCode !in 200..299) throw AuthHttpException(response.statusCode, errorCode =
+            runCatching { JSONObject(response.body).getJSONObject("error").getString("code") }.getOrNull())
+        return JSONObject(response.body)
+    }
     suspend fun register(
         email: String,
         password: String,
@@ -253,7 +267,7 @@ class AuthHttpApi internal constructor(private val transport: AuthHttpTransport)
     private fun encodeQuery(value: String) = URLEncoder.encode(value, Charsets.UTF_8.name())
 }
 
-class AuthHttpException(val statusCode: Int, val retryAfterSeconds: Long? = null) : IOException(
+class AuthHttpException(val statusCode: Int, val retryAfterSeconds: Long? = null, val errorCode: String? = null) : IOException(
     when (statusCode) {
         400 -> "Some account information is invalid"
         401 -> "Email or password is incorrect, or the session has expired"

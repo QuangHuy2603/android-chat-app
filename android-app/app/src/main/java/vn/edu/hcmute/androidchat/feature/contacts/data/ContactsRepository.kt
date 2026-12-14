@@ -16,12 +16,16 @@ import vn.edu.hcmute.androidchat.feature.contacts.model.PhoneNumberNormalizer
 import vn.edu.hcmute.androidchat.feature.contacts.model.UserSearchPage
 import java.net.URLEncoder
 
+data class PhoneVerificationChallenge(val developmentCode: String? = null, val demoMode: Boolean = false)
+
 interface ContactsRepository {
     suspend fun searchUsers(query: String, cursor: String? = null, limit: Int = 30): UserSearchPage
     suspend fun findUserByPhone(phone: String): User
     suspend fun getPhoneDiscoverySettings(): PhoneDiscoverySettings
     suspend fun setPhoneDiscoverable(discoverable: Boolean): PhoneDiscoverySettings
     suspend fun requestPhoneVerification(phone: String): String?
+    suspend fun requestPhoneVerificationChallenge(phone: String): PhoneVerificationChallenge =
+        PhoneVerificationChallenge(requestPhoneVerification(phone))
     suspend fun verifyPhone(phone: String, code: String): PhoneDiscoverySettings
     suspend fun sendFriendRequest(targetUserId: Long): FriendRequest
     suspend fun sendDiscoveredFriendRequest(targetUserId:Long,proof:String?):FriendRequest = sendFriendRequest(targetUserId)
@@ -89,7 +93,10 @@ class RemoteContactsRepository(
             ).body
         ).toPhoneDiscoverySettings()
 
-    override suspend fun requestPhoneVerification(phone: String): String? {
+    override suspend fun requestPhoneVerification(phone: String): String? =
+        requestPhoneVerificationChallenge(phone).developmentCode
+
+    override suspend fun requestPhoneVerificationChallenge(phone: String): PhoneVerificationChallenge {
         val normalized = PhoneNumberNormalizer.toE164(phone)
             ?: throw IllegalArgumentException("Phone number must be a valid E.164 number")
         val response = JSONObject(
@@ -100,7 +107,10 @@ class RemoteContactsRepository(
                 retryAfterUnauthorized = true
             ).body
         )
-        return if (response.isNull("developmentCode")) null else response.optString("developmentCode").takeIf(String::isNotBlank)
+        return PhoneVerificationChallenge(
+            developmentCode = if (response.isNull("developmentCode")) null else response.optString("developmentCode").takeIf(String::isNotBlank),
+            demoMode = response.optBoolean("demoMode", false)
+        )
     }
 
     override suspend fun verifyPhone(phone: String, code: String): PhoneDiscoverySettings {

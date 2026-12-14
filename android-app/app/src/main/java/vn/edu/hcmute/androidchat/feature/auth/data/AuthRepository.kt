@@ -7,6 +7,12 @@ import vn.edu.hcmute.androidchat.feature.auth.session.AuthSessionManager
 import vn.edu.hcmute.androidchat.feature.auth.session.AuthTokenProvider
 
 interface AuthRepository {
+    suspend fun savedAccounts(): List<User> = emptyList()
+    suspend fun selectAccount(userId: Long): AuthResult? = null
+    suspend fun suspendAccount() { }
+    suspend fun changePassword(currentPassword: String, newPassword: String) { throw UnsupportedOperationException() }
+    suspend fun forgotPassword(email: String): String = throw UnsupportedOperationException()
+    suspend fun resetPassword(recoveryId: String, code: String, newPassword: String) { throw UnsupportedOperationException() }
     /** Creates an account without installing a local authenticated session. */
     suspend fun register(email: String, password: String, displayName: String, username: String): AuthResult
     suspend fun login(email: String, password: String): AuthResult
@@ -23,6 +29,19 @@ class RemoteAuthRepository(
     private val api: AuthHttpApi,
     private val sessionManager: AuthSessionManager
 ) : AuthRepository {
+    override suspend fun savedAccounts() = sessionManager.savedAccounts()
+    override suspend fun suspendAccount() = sessionManager.suspendAccount()
+    override suspend fun selectAccount(userId: Long): AuthResult? {
+        if (!sessionManager.selectAccount(userId)) return null
+        return restoreSession()
+    }
+    override suspend fun changePassword(currentPassword: String, newPassword: String) {
+        val owner = sessionManager.sessionId() ?: throw AuthHttpException(401)
+        withAuthorizedRetry { token -> api.changePassword(token, currentPassword, newPassword) }
+        sessionManager.clearSessionIfCurrent(owner)
+    }
+    override suspend fun forgotPassword(email: String) = api.forgotPassword(email)
+    override suspend fun resetPassword(recoveryId: String, code: String, newPassword: String) = api.resetPassword(recoveryId,code,newPassword)
     override suspend fun register(email: String, password: String, displayName: String, username: String): AuthResult {
         val credentials = api.register(email, password, displayName, username)
         // The existing API returns a session for compatibility. Registration is not login:

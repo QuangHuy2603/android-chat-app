@@ -25,9 +25,37 @@ import vn.edu.hcmute.androidchat.feature.contacts.model.FriendRequestDirection
 import vn.edu.hcmute.androidchat.feature.contacts.model.FriendRequestStatus
 import vn.edu.hcmute.androidchat.feature.contacts.model.PhoneDiscoverySettings
 import vn.edu.hcmute.androidchat.feature.contacts.model.UserSearchPage
+import vn.edu.hcmute.androidchat.feature.contacts.viewmodel.ContactsUiState
+import vn.edu.hcmute.androidchat.feature.contacts.viewmodel.ContactRelationship
+import vn.edu.hcmute.androidchat.feature.contacts.viewmodel.relationshipTo
 import vn.edu.hcmute.androidchat.feature.contacts.viewmodel.ContactsViewModel
 
 class ContactsViewModelTest {
+    @Test fun profileQrProofIsUsedEvenWithoutSearchResultsAndDoesNotLeakToNextTarget() {
+        val repo=FakeContactsRepository()
+        val vm=ContactsViewModel(repo,Dispatchers.Unconfined)
+        vm.sendFriendRequest(2,"qr-proof-for-two")
+        assertEquals("qr-proof-for-two",repo.lastDiscoveryProof)
+        vm.sendFriendRequest(3)
+        assertNull(repo.lastDiscoveryProof)
+        assertEquals(listOf(2L,3L),repo.sentTargetIds)
+    }
+
+    @Test fun profileRelationshipUsesCurrentRequestsBlocksAndConfirmedFriendship() {
+        val me=user(1,"me","Me")
+        val peer=user(2,"peer","Peer")
+        val loaded=ContactsUiState(hasLoadedConnections=true)
+        assertEquals(ContactRelationship.UNKNOWN,ContactsUiState().relationshipTo(2))
+        assertEquals(ContactRelationship.STRANGER,loaded.relationshipTo(2))
+        assertEquals(ContactRelationship.INCOMING,loaded.copy(incomingRequests=listOf(request("in",peer,me))).relationshipTo(2))
+        assertEquals(ContactRelationship.OUTGOING,loaded.copy(outgoingRequests=listOf(request("out",me,peer))).relationshipTo(2))
+        val friend=loaded.copy(friends=listOf(peer))
+        assertEquals(ContactRelationship.FRIEND,friend.relationshipTo(2))
+        assertEquals(ContactRelationship.UNKNOWN,friend.copy(isLoadingConnections=true).relationshipTo(2))
+        assertEquals(ContactRelationship.UNKNOWN,friend.copy(connectionsLoadErrorMessage="network_unavailable").relationshipTo(2))
+        assertEquals(ContactRelationship.BLOCKED,friend.copy(blockedUsers=listOf(peer)).relationshipTo(2))
+    }
+
     @Test fun realtimeRefreshSupersedesAnInFlightConnectionsSnapshot() {
         val old = CompletableDeferred<List<User>>()
         val repo = FakeContactsRepository().apply { friendsDeferred = old }

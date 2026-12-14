@@ -23,7 +23,7 @@ import vn.edu.hcmute.androidchat.ui.theme.LightSearchBarBlue
 
 /** Authenticated owner's saved profile only. No edit/picker/repository side effects. */
 @Composable
-fun ProfileScreen(user: User?,avatarBaseUrl:String="",personalFields:Map<String,vn.edu.hcmute.androidchat.feature.settings.PersonalField> = emptyMap(),hideEmptyFields:Boolean=false) {
+fun ProfileScreen(user: User?,avatarBaseUrl:String="",personalFields:Map<String,vn.edu.hcmute.androidchat.feature.settings.PersonalField> = emptyMap(),hideEmptyFields:Boolean=false,actions:(@Composable ()->Unit)?=null) {
     val displayName=user?.displayName?.takeIf{it.isNotBlank()} ?: user?.username.orEmpty()
     val hasSharedDetails = listOf("livingPlace", "hometown", "birthDate", "relationshipStatus", "gender", "workplace", "occupation")
         .any { !personalFields[it]?.value.isNullOrBlank() }
@@ -40,6 +40,7 @@ fun ProfileScreen(user: User?,avatarBaseUrl:String="",personalFields:Map<String,
                 }
             }
         }
+        if(actions!=null) item { actions() }
         if (hideEmptyFields && user?.bio.isNullOrBlank() && !hasSharedDetails) {
             item {
                 Surface(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("profile_empty_details"),

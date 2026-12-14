@@ -17,7 +17,7 @@ import java.util.Date
 @Serializable data class CommunicationPrivacy(
  val readReceipts:Boolean=true,
  val messages:MessageAudience=MessageAudience.EVERYONE,
- val calls:CallAudience=CallAudience.EVERYONE,
+ val calls:CallAudience=CallAudience.FRIENDS,
  val qrRequests:Boolean=true,
  val commonGroupRequests:Boolean=true,
  val contactCardRequests:Boolean=true
@@ -35,7 +35,7 @@ internal val privacyJson=Json { ignoreUnknownKeys=true; encodeDefaults=true }
 internal class UserPrivacyService(private val repo:AuthRepository,private val config:AppConfig,private val clock:Clock) {
  fun settings(id:Long):CommunicationPrivacy {
   val user=repo.findUserById(id)?:throw UserNotFoundException()
-  return privacyJson.decodeFromString(user.privacySettings)
+  return privacyJson.decodeFromString<CommunicationPrivacy>(user.privacySettings).copy(calls=CallAudience.FRIENDS)
  }
  fun patch(id:Long,patch:PrivacyPatch):CommunicationPrivacy {
   val fields=privacyJson.encodeToJsonElement(patch).jsonObject.filterValues {it !is JsonNull}
@@ -48,14 +48,9 @@ internal class UserPrivacyService(private val repo:AuthRepository,private val co
   if(repo.findUserById(target)==null || blocked(sender,target,BlockChannel.MESSAGES))return false
   return settings(target).messages==MessageAudience.EVERYONE || repo.areFriends(sender,target)
  }
- fun canCall(caller:Long,target:Long):Boolean {
-  if(repo.findUserById(target)==null || blocked(caller,target,BlockChannel.CALLS))return false
-  return when(settings(target).calls) {
-   CallAudience.EVERYONE -> true
-   CallAudience.FRIENDS -> repo.areFriends(caller,target)
-   CallAudience.CONTACTS -> repo.areFriends(caller,target) || repo.hasPriorDirectContact(target,caller)
-  }
- }
+ fun areFriends(first:Long,second:Long)=repo.areFriends(first,second)
+ fun canGroupCall(caller:Long,target:Long):Boolean = repo.findUserById(target)!=null && !blocked(caller,target,BlockChannel.CALLS)
+ fun canCall(caller:Long,target:Long):Boolean = repo.areFriends(caller,target) && canGroupCall(caller,target)
  fun changeBlock(owner:Long,target:Long,channel:BlockChannel,blocked:Boolean) {
   if(owner<=0 || target<=0 || owner==target)throw AuthValidationException("Invalid block target")
   if(repo.findUserById(target)==null)throw UserNotFoundException()

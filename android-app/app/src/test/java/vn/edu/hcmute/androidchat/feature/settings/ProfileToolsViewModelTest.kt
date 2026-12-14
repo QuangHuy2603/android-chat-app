@@ -22,6 +22,20 @@ class ProfileToolsViewModelTest {
   }
  }
  private val tokens=object:AuthTokenProvider {override suspend fun accessToken()="unit-token";override suspend fun refreshAfterUnauthorized():String?=null}
+ @Test fun qrResolutionRetainsServerDiscoveryProofWithTheResolvedUser()=runTest {
+  Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+  try {
+   val transport=object:AuthHttpTransport {
+    override suspend fun execute(method:String,path:String,body:String?,bearerToken:String?)=AuthHttpResponse(200,
+     """{"user":{"id":20,"username":"peer","displayName":"Peer"},"source":"QR","discoveryToken":"signed-proof"}""")
+   }
+   val vm=ProfileToolsViewModel(transport,tokens)
+   var result:vn.edu.hcmute.androidchat.feature.auth.model.User?=null
+   vm.resolveUser("androidchat://profile/20") {result=it}
+   advanceUntilIdle()
+   assertEquals(20L,result!!.id);assertEquals("signed-proof",result!!.discoveryToken)
+  }finally{Dispatchers.resetMain()}
+ }
  @Test fun patchSendsOneTypedPreferenceAndFailureRetainsAcknowledgedState()=runTest {
   Dispatchers.setMain(StandardTestDispatcher(testScheduler))
   try {

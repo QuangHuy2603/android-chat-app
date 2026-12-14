@@ -70,6 +70,18 @@ class AuthSessionManager internal constructor(
 
     suspend fun sessionId(): String? = refreshMutex.withLock { readStore()?.session?.id }
 
+    suspend fun savedAccounts(): List<vn.edu.hcmute.androidchat.feature.auth.model.User> = refreshMutex.withLock {
+        withContext(Dispatchers.IO) { store.accounts() }.filter {
+            !it.session.isRevoked && it.session.refreshTokenExpiresAtEpochMillis > currentTimeMillis()
+        }.map { it.user }
+    }
+
+    suspend fun selectAccount(userId: Long): Boolean = refreshMutex.withLock {
+        withContext(Dispatchers.IO) { store.activate(userId) }
+    }
+
+    suspend fun suspendAccount() = refreshMutex.withLock { withContext(Dispatchers.IO) { store.deactivate() } }
+
     suspend fun logout(): Boolean = refreshMutex.withLock {
         var credentials = readStore() ?: return@withLock true
         if (credentials.session.refreshTokenExpiresAtEpochMillis <= currentTimeMillis()) {
