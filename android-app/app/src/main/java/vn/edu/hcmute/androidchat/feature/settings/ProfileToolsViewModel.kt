@@ -38,7 +38,14 @@ class ProfileToolsViewModel(private val transport:AuthHttpTransport,private val 
     }
     fun unblock(id:Long,channel:String)=run {request("DELETE","/users/$id/block/$channel");
         mutable.update {if(channel=="messages")it.copy(blockedMessages=it.blockedMessages.filter {u->u.id!=id})else it.copy(blockedCalls=it.blockedCalls.filter {u->u.id!=id})};onBlocksChanged()}
-    fun resolve(payload:String,onResolved:(Long)->Unit)=run {val result=request("POST","/users/resolve-profile",JSONObject().put("payload",payload));onResolved(result.getJSONObject("user").getLong("id"))}
+    fun resolve(payload:String,onResolved:(Long)->Unit) = resolveUser(payload) { onResolved(it.id) }
+    fun resolveUser(payload:String,onResolved:(User)->Unit)=run {
+        val result=request("POST","/users/resolve-profile",JSONObject().put("payload",payload))
+        val u=result.getJSONObject("user")
+        fun optional(json:JSONObject,key:String)=json.optString(key).takeIf {it.isNotBlank() && it!="null"}
+        onResolved(User(u.getLong("id"),null,u.getString("username"),u.getString("displayName"),
+            avatarUrl=optional(u,"avatarUrl"),bio=optional(u,"bio"),discoveryToken=optional(result,"discoveryToken")))
+    }
     private fun run(action:suspend()->Unit) {
         if(mutable.value.loading)return
         mutable.update {it.copy(loading=true,failed=false)}

@@ -9,6 +9,9 @@ import java.time.Instant
 import java.util.UUID
 
 internal interface AuthRepository {
+    fun replacePassword(userId: Long, expectedHash: String, newHash: String, now: Instant): Boolean = error("Password persistence unavailable")
+    fun savePasswordRecovery(id: UUID, userId: Long, codeHash: String, expiresAt: Instant, now: Instant): Unit = error("Recovery persistence unavailable")
+    fun resetPassword(id: UUID, codeHash: String, newHash: String, now: Instant): Long? = error("Recovery persistence unavailable")
     fun mergePrivacy(userId:Long,patch:String):Unit = error("Privacy persistence unavailable")
     fun isChannelBlockedBetween(a:Long,b:Long,channel:BlockChannel):Boolean = isBlockedBetween(a,b)
     fun setChannelBlock(owner:Long,target:Long,channel:BlockChannel,blocked:Boolean):Unit = error("Typed blocks unavailable")
@@ -26,6 +29,7 @@ internal interface AuthRepository {
     fun searchUsers(query: String, afterId: Long?, excludeUserId: Long, limit: Int): List<AuthUser>
     fun findDiscoverableUserByPhone(phone: String, requesterUserId: Long): AuthUser?
     fun updateVerifiedPhone(userId: Long, phone: String, now: Instant): AuthUser?
+    fun isPhoneUsedByAnother(userId: Long, phone: String): Boolean
     fun updatePhoneDiscovery(userId: Long, discoverable: Boolean, now: Instant): AuthUser?
     fun isBlockedBetween(firstUserId: Long, secondUserId: Long): Boolean
     fun blockUser(blockerUserId: Long, blockedUserId: Long, now: Instant)
@@ -49,6 +53,52 @@ internal interface AuthRepository {
 }
 
 internal class PostgresAuthRepository(private val database: DatabaseManager) : AuthRepository {
+    override fun replacePassword(userId: Long, expectedHash: String, newHash: String, now: Instant): Boolean =
+        database.withConnection { c -> c.inTransaction {
+            val changed = c.prepareStatement("UPDATE users SET password_hash=?,updated_at=? WHERE id=? AND password_hash=? AND status='ACTIVE'").use { q ->
+                q.setString(1,newHash); q.setInstant(2,now); q.setLong(3,userId); q.setString(4,expectedHash); q.executeUpdate()==1
+            }
+            if (changed) revokePasswordSessions(c, userId, now)
+            changed
+        } }
+
+    override fun savePasswordRecovery(id: UUID, userId: Long, codeHash: String, expiresAt: Instant, now: Instant) {
+        database.withConnection { c -> c.inTransaction {
+            c.prepareStatement("SELECT id FROM users WHERE id=? FOR UPDATE").use { q -> q.setLong(1,userId); q.executeQuery().use { check(it.next()) } }
+            c.prepareStatement("DELETE FROM password_recoveries WHERE expires_at<=?").use { q -> q.setInstant(1,now); q.executeUpdate() }
+            c.prepareStatement("INSERT INTO password_recoveries(id,user_id,code_hash,expires_at) VALUES (?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET id=EXCLUDED.id,code_hash=EXCLUDED.code_hash,expires_at=EXCLUDED.expires_at,attempts=0").use { q ->
+                q.setObject(1,id); q.setLong(2,userId); q.setString(3,codeHash); q.setInstant(4,expiresAt); q.executeUpdate()
+            }
+        } }
+    }
+
+    override fun resetPassword(id: UUID, codeHash: String, newHash: String, now: Instant): Long? = database.withConnection { c -> c.inTransaction {
+        val userId = c.prepareStatement("SELECT user_id FROM password_recoveries WHERE id=?").use { q ->
+            q.setObject(1,id); q.executeQuery().use { if(it.next()) it.getLong(1) else null }
+        } ?: return@inTransaction null
+        // Match change-password lock order: user first, recovery second.
+        c.prepareStatement("SELECT id FROM users WHERE id=? AND status='ACTIVE' FOR UPDATE").use { q ->
+            q.setLong(1,userId); q.executeQuery().use { if(!it.next()) return@inTransaction null }
+        }
+        val valid = c.prepareStatement("SELECT code_hash,attempts,expires_at FROM password_recoveries WHERE id=? FOR UPDATE").use { q ->
+            q.setObject(1,id); q.executeQuery().use { r ->
+                r.next() && r.getInt("attempts")<5 && r.getTimestamp("expires_at").toInstant()>now &&
+                    java.security.MessageDigest.isEqual(r.getString("code_hash").toByteArray(),codeHash.toByteArray())
+            }
+        }
+        if(!valid) {
+            c.prepareStatement("UPDATE password_recoveries SET attempts=LEAST(attempts+1,5) WHERE id=?").use { q -> q.setObject(1,id);q.executeUpdate() }
+            return@inTransaction null
+        }
+        c.prepareStatement("UPDATE users SET password_hash=?,updated_at=? WHERE id=?").use { q -> q.setString(1,newHash);q.setInstant(2,now);q.setLong(3,userId);q.executeUpdate() }
+        revokePasswordSessions(c,userId,now)
+        userId
+    } }
+
+    private fun revokePasswordSessions(c: java.sql.Connection, userId: Long, now: Instant) {
+        c.prepareStatement("UPDATE sessions SET revoked_at=?,refresh_token_hash=NULL,revoked_reason='PASSWORD_CHANGED' WHERE user_id=? AND revoked_at IS NULL").use { q -> q.setInstant(1,now);q.setLong(2,userId);q.executeUpdate() }
+        c.prepareStatement("DELETE FROM password_recoveries WHERE user_id=?").use { q -> q.setLong(1,userId);q.executeUpdate() }
+    }
     override fun mergePrivacy(userId:Long,patch:String) {
         database.withConnection {c -> c.prepareStatement("UPDATE users SET privacy_settings=privacy_settings || ?::jsonb, updated_at=NOW() WHERE id=? AND status='ACTIVE'").use {q ->
             q.setString(1,patch);q.setLong(2,userId);if(q.executeUpdate()!=1)throw UserNotFoundException()
@@ -261,6 +311,13 @@ internal class PostgresAuthRepository(private val database: DatabaseManager) : A
                 statement.executeQuery().use { result -> if (result.next()) result.toAuthUser() else null }
             }
         }
+
+    override fun isPhoneUsedByAnother(userId: Long, phone: String): Boolean = database.withConnection { connection ->
+        connection.prepareStatement("SELECT 1 FROM users WHERE normalized_phone=? AND id<>?").use { query ->
+            query.setString(1, phone); query.setLong(2, userId)
+            query.executeQuery().use { it.next() }
+        }
+    }
 
     override fun updateVerifiedPhone(userId: Long, phone: String, now: Instant) = database.withConnection { connection ->
         connection.prepareStatement(

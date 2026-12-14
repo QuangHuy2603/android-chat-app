@@ -64,8 +64,8 @@ fun AuthEntryScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
 
-    BackHandler(enabled = state.mode == AuthFormMode.REGISTER) {
-        viewModel.setMode(AuthFormMode.LOGIN)
+    BackHandler(enabled = state.recoveringPassword || state.mode == AuthFormMode.REGISTER) {
+        if(state.recoveringPassword) viewModel.cancelRecovery() else viewModel.setMode(AuthFormMode.LOGIN)
     }
 
     Scaffold(modifier = modifier.fillMaxSize()) { insets ->
@@ -76,6 +76,8 @@ fun AuthEntryScreen(
             ) {
                 CircularProgressIndicator()
             }
+        } else if(state.recoveringPassword) {
+            PasswordScreen(viewModel,true,viewModel::cancelRecovery,Modifier.padding(insets))
         } else {
             key(state.mode) {
                 AuthForm(
@@ -86,6 +88,8 @@ fun AuthEntryScreen(
                     onDisplayNameChanged = viewModel::onDisplayNameChanged,
                     onModeChanged = viewModel::setMode,
                     onSubmit = viewModel::submit,
+                    onForgot = viewModel::beginRecovery,
+                    onSelectAccount = viewModel::selectAccount,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(insets)
@@ -106,6 +110,8 @@ private fun AuthForm(
     onDisplayNameChanged: (String) -> Unit,
     onModeChanged: (AuthFormMode) -> Unit,
     onSubmit: () -> Unit,
+    onForgot: () -> Unit,
+    onSelectAccount: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
@@ -145,6 +151,9 @@ private fun AuthForm(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            if(!isRegister) SavedAccounts(state,onSelectAccount)
+            state.securityNotice?.let { Text(stringResource(securityText(it)), color=MaterialTheme.colorScheme.primary) }
 
             if (isRegister) {
                 OutlinedTextField(
@@ -245,6 +254,7 @@ private fun AuthForm(
             }
 
             Spacer(Modifier.height(8.dp))
+            if(!isRegister) TextButton(onClick=onForgot,enabled=!state.isLoading) { Text(stringResource(R.string.password_forgot)) }
             TextButton(
                 onClick = { changeMode(if (isRegister) AuthFormMode.LOGIN else AuthFormMode.REGISTER) },
                 enabled = !state.isLoading,
@@ -257,6 +267,7 @@ private fun AuthForm(
 }
 
 private fun String.toResource(): Int = when (this) {
+    "saved_account_expired" -> R.string.account_expired
     "invalid_email" -> R.string.auth_error_invalid_email
     "password_too_short" -> R.string.auth_error_password_too_short
     "password_too_long" -> R.string.auth_error_password_too_long

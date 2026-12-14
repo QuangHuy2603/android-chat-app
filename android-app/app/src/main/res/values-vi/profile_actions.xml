@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notify_resume">Bật lại thông báo</string>
+    <string name="calls_friends_only">Kết bạn để có thể gọi điện</string>
+    <string name="profile_relationship_unknown">Đang chờ xác nhận trạng thái kết bạn</string>
+    <string name="profile_request_unavailable">Không thể gửi lời mời từ liên kết này. Hãy kiểm tra quyền riêng tư hoặc quét lại mã QR.</string>
+</resources>

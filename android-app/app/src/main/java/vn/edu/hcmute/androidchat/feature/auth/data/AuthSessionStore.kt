@@ -18,6 +18,9 @@ interface AuthSessionStore {
     fun read(): AuthCredentials?
     fun write(credentials: AuthCredentials)
     fun clear()
+    fun accounts(): List<AuthCredentials> = listOfNotNull(read())
+    fun activate(userId: Long): Boolean = read()?.user?.id == userId
+    fun deactivate() = clear()
 }
 
 /** Encrypts all persisted credentials with an AES-GCM key that remains in Android Keystore. */
@@ -27,6 +30,17 @@ class KeystoreAuthSessionStore(context: Context) : AuthSessionStore {
     @Synchronized
     override fun read(): AuthCredentials? {
         val encoded = preferences.getString(ENCRYPTED_SESSION, null) ?: return null
+        val credentials = decode(encoded) ?: run {
+            preferences.edit().remove(ENCRYPTED_SESSION).commit()
+            return null
+        }
+        if (!preferences.contains(accountKey(credentials.user.id))) {
+            check(preferences.edit().putString(accountKey(credentials.user.id), encoded).commit())
+        }
+        return credentials
+    }
+
+    private fun decode(encoded: String): AuthCredentials? {
         return try {
             val packed = Base64.decode(encoded, Base64.NO_WRAP)
             require(packed.size > GCM_NONCE_BYTES) { "Encrypted session is incomplete" }
@@ -38,7 +52,6 @@ class KeystoreAuthSessionStore(context: Context) : AuthSessionStore {
             JSONObject(String(cipher.doFinal(ciphertext), Charsets.UTF_8)).toCredentials()
         } catch (_: Exception) {
             // A backup restore can copy the encrypted preference without its device-bound key.
-            clear()
             null
         }
     }
@@ -53,16 +66,43 @@ class KeystoreAuthSessionStore(context: Context) : AuthSessionStore {
         check(
             preferences.edit()
                 .putString(ENCRYPTED_SESSION, Base64.encodeToString(packed, Base64.NO_WRAP))
+                .putString(accountKey(credentials.user.id), Base64.encodeToString(packed, Base64.NO_WRAP))
                 .commit()
         ) { "Unable to persist encrypted session" }
     }
 
     @Synchronized
     override fun clear() {
-        check(preferences.edit().remove(ENCRYPTED_SESSION).commit()) {
+        val id = preferences.getString(ENCRYPTED_SESSION, null)?.let(::decode)?.user?.id
+        val edit = preferences.edit().remove(ENCRYPTED_SESSION)
+        id?.let { edit.remove(accountKey(it)) }
+        check(edit.commit()) {
             "Unable to clear encrypted session"
         }
     }
+
+    @Synchronized
+    override fun accounts(): List<AuthCredentials> {
+        read() // Migrate the existing single-account installation without losing its session.
+        return preferences.all.filterKeys { it.startsWith("account_") }.values
+            .mapNotNull { (it as? String)?.let(::decode) }.distinctBy { it.user.id }
+    }
+
+    @Synchronized
+    override fun activate(userId: Long): Boolean {
+        val encoded = preferences.getString(accountKey(userId), null) ?: return false
+        if (decode(encoded)?.user?.id != userId) return false
+        check(preferences.edit().putString(ENCRYPTED_SESSION, encoded).commit())
+        return true
+    }
+
+    @Synchronized
+    override fun deactivate() {
+        read()
+        check(preferences.edit().remove(ENCRYPTED_SESSION).commit())
+    }
+
+    private fun accountKey(id: Long) = "account_$id"
 
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }

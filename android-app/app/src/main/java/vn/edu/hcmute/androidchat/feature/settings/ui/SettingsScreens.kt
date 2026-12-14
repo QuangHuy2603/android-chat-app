@@ -62,6 +62,8 @@ fun SettingsScreen(
     onPersonalInformationClick: () -> Unit = {},
     onQrClick:()->Unit = {},
     onNameClick:()->Unit = {},
+    onPasswordClick: () -> Unit = {},
+    onAccountsClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
@@ -127,6 +129,10 @@ fun SettingsScreen(
                     onClick = onAppearanceLanguageClick,
                     tag = "settings_entry_appearance_language"
                 )
+                HorizontalDivider(Modifier.padding(horizontal = 20.dp))
+                SettingsMenuRow(title=R.string.password_change,onClick=onPasswordClick,tag="settings_change_password")
+                HorizontalDivider(Modifier.padding(horizontal = 20.dp))
+                SettingsMenuRow(title=R.string.account_switch_title,onClick=onAccountsClick,tag="settings_accounts")
 
                 uiState.errorMessage?.let { error ->
                     Text(

@@ -16,6 +16,35 @@ import vn.edu.hcmute.androidchat.feature.auth.model.User
 import java.time.Instant
 
 class AuthSessionManagerTest {
+    @Test fun switchingThreeAccountsKeepsIndependentTokensAndLogoutRemovesOnlySelectedAccount() = runTest {
+        val now = Instant.parse("2026-12-13T00:00:00Z").toEpochMilli()
+        val saved = mutableMapOf<Long,AuthCredentials>()
+        var selected: Long? = null
+        val store = object : AuthSessionStore {
+            override fun read() = saved[selected]
+            override fun write(credentials: AuthCredentials) { saved[credentials.user.id]=credentials; selected=credentials.user.id }
+            override fun clear() { saved.remove(selected);selected=null }
+            override fun accounts() = saved.values.toList()
+            override fun activate(userId: Long): Boolean { if(userId !in saved) return false;selected=userId;return true }
+            override fun deactivate() { selected=null }
+        }
+        val manager=AuthSessionManager(store,FakeAuthSessionApi(now)) { now }
+        for(id in 1L..3L) {
+            val c=credentials(now,accessExpiry=now+600_000L)
+            manager.save(c.copy(user=c.user.copy(id=id),accessToken="access-$id",session=c.session.copy(id="session-$id")))
+        }
+        assertEquals(3,manager.savedAccounts().size)
+        assertTrue(manager.selectAccount(1))
+        assertEquals("access-1",manager.accessToken())
+        manager.suspendAccount()
+        assertNull(manager.accessToken())
+        assertEquals(3,manager.savedAccounts().size)
+        assertTrue(manager.selectAccount(2))
+        assertTrue(manager.logout())
+        assertEquals(setOf(1L,3L),manager.savedAccounts().map { it.id }.toSet())
+        assertTrue(manager.selectAccount(3))
+        assertEquals("access-3",manager.accessToken())
+    }
     @Test
     fun expiredAccessTokenRotatesAndPersistsRefreshCredentials() = runTest {
         val now = Instant.parse("2026-11-13T12:00:00Z").toEpochMilli()

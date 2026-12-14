@@ -7,7 +7,30 @@ import org.junit.Assert.*
 import vn.edu.hcmute.androidchat.feature.auth.model.User
 @OptIn(ExperimentalCoroutinesApi::class)
 class OtherUserProfileViewModelTest {
+ @Test fun temporaryCallKeepsProfileAndRetryContextButClosingProfileClearsIt()=runTest {
+  val vm=OtherUserProfileViewModel(OtherProfileRepository {profile(it)},StandardTestDispatcher(testScheduler))
+  vm.open(2,1,"qr-proof",friendRequestAllowed=false);advanceUntilIdle()
+  vm.onScreenDeparture(forCall=true)
+  assertEquals(2L,vm.state.value.peerId)
+  assertEquals(2L,vm.state.value.profile!!.user.id)
+  assertEquals("qr-proof",vm.state.value.discoveryToken)
+  assertFalse(vm.state.value.friendRequestAllowed)
+  vm.open(vm.state.value.peerId!!,1,vm.state.value.discoveryToken,vm.state.value.friendRequestAllowed)
+  advanceUntilIdle();assertFalse(vm.state.value.failed)
+  vm.onScreenDeparture(forCall=false)
+  assertNull(vm.state.value.peerId);assertNull(vm.state.value.profile);assertNull(vm.state.value.discoveryToken)
+ }
  private fun profile(id:Long)=OtherProfile(User(id,null,"qa$id","QA $id"),emptyMap())
+ @Test fun discoveryProofSurvivesFetchButIsClearedWhenSwitchingProfiles()=runTest {
+  val vm=OtherUserProfileViewModel(OtherProfileRepository {profile(it)},StandardTestDispatcher(testScheduler))
+  vm.open(2,1,"signed-qr-proof",friendRequestAllowed=false)
+  advanceUntilIdle()
+  assertEquals("signed-qr-proof",vm.state.value.discoveryToken)
+  assertFalse(vm.state.value.friendRequestAllowed)
+  vm.open(3,1);advanceUntilIdle()
+  assertNull(vm.state.value.discoveryToken);assertTrue(vm.state.value.friendRequestAllowed)
+  vm.clear();assertNull(vm.state.value.discoveryToken)
+ }
  @Test fun ownerInvalidAndFailureNeverFallbackToAnotherProfile()=runTest {
   var calls=0
   val vm=OtherUserProfileViewModel(OtherProfileRepository { calls++;profile(it) },StandardTestDispatcher(testScheduler))

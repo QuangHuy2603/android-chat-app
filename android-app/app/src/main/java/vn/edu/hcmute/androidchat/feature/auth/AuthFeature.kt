@@ -18,7 +18,7 @@ import vn.edu.hcmute.androidchat.feature.contacts.data.RemoteContactsRepository
 import vn.edu.hcmute.androidchat.feature.contacts.viewmodel.ContactsViewModel
 
 /** AUTH dependencies are constructed here so the host supplies its environment's backend URL. */
-class AuthFeature(context: Context, backendBaseUrl: String) {
+class AuthFeature(context: Context, backendBaseUrl: String, private val beforeAccountChange: suspend () -> Unit = {}) {
     private val transport = UrlConnectionAuthTransport(
         baseUrl = backendBaseUrl,
         allowLoopbackHttp = BuildConfig.DEBUG
@@ -36,7 +36,7 @@ class AuthFeature(context: Context, backendBaseUrl: String) {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             require(modelClass.isAssignableFrom(AuthViewModel::class.java))
-            return AuthViewModel(repository) as T
+            return AuthViewModel(repository, beforeAccountChange = beforeAccountChange) as T
         }
     }
     private val recentHistory = PreferencesRecentContactHistory(context.applicationContext)

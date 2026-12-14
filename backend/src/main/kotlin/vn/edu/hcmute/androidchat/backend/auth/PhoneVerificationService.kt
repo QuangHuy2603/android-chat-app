@@ -23,6 +23,7 @@ internal class PhoneVerificationService(
         ensureEnabled()
         val phone = authService.normalizePhone(rawPhone)
         authService.currentUser(userId)
+        authService.checkPhoneAvailable(userId, phone)
         val now = clock.instant()
         challenges.entries.removeIf { it.value.expiresAt <= now }
         requestTimes.entries.removeIf { (_, times) ->
@@ -37,8 +38,9 @@ internal class PhoneVerificationService(
         val code = random.nextInt(1_000_000).toString().padStart(6, '0')
         challenges[userId] = Challenge(phone, code, now.plus(CHALLENGE_LIFETIME))
         return PhoneVerificationRequestResponse(
-            verificationSent = true,
-            developmentCode = code.takeIf { config.phoneVerificationDevEnabled }
+            verificationSent = !config.phoneVerificationDemoEnabled,
+            developmentCode = code.takeIf { config.phoneVerificationDevEnabled && !config.phoneVerificationDemoEnabled },
+            demoMode = config.phoneVerificationDemoEnabled
         )
     }
 
@@ -53,17 +55,19 @@ internal class PhoneVerificationService(
             throw InvalidPhoneVerificationCodeException()
         }
         challenge.attempts += 1
-        if (code.length != 6 || code.any { !it.isDigit() } || code != challenge.code) {
+        if (code.length != 6 || code.any { it !in '0'..'9' } ||
+            (!config.phoneVerificationDemoEnabled && code != challenge.code)) {
             if (challenge.attempts >= MAX_ATTEMPTS) challenges.remove(userId)
             throw InvalidPhoneVerificationCodeException()
         }
+        authService.checkPhoneAvailable(userId, phone)
         val result = authService.updateVerifiedPhone(userId, phone)
         challenges.remove(userId)
         return result
     }
 
     private fun ensureEnabled() {
-        if (!config.phoneVerificationDevEnabled) throw PhoneVerificationUnavailableException()
+        if (!config.phoneVerificationDevEnabled && !config.phoneVerificationDemoEnabled) throw PhoneVerificationUnavailableException()
     }
 
     private companion object {

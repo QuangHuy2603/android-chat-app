@@ -28,6 +28,14 @@ class PendingAvatar(val bytes: ByteArray, val contentType: String)
 enum class AuthFormMode { LOGIN, REGISTER }
 
 data class AuthUiState(
+    val savedAccounts: List<User> = emptyList(),
+    val recoveringPassword: Boolean = false,
+    val recoveryId: String? = null,
+    val recoveryCode: String = "",
+    val currentPassword: String = "",
+    val newPassword: String = "",
+    val confirmPassword: String = "",
+    val securityNotice: String? = null,
     val mode: AuthFormMode = AuthFormMode.LOGIN,
     val email: String = "",
     val password: String = "",
@@ -48,7 +56,8 @@ data class AuthUiState(
 
 class AuthViewModel(
     private val repository: AuthRepository,
-    dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate
+    dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val beforeAccountChange: suspend () -> Unit = {}
 ) : ViewModel() {
     private val viewModelScope = CoroutineScope(SupervisorJob() + dispatcher)
     private val _uiState = MutableStateFlow(AuthUiState())
@@ -57,6 +66,114 @@ class AuthViewModel(
     private var sessionSyncJob: Job? = null
     private var profileJob: Job? = null
     private var profileGeneration = 0L
+
+    fun onCurrentPasswordChanged(value: String) = _uiState.update { it.copy(currentPassword=value,errorMessage=null) }
+    fun onNewPasswordChanged(value: String) = _uiState.update { it.copy(newPassword=value,errorMessage=null,validationError=null) }
+    fun onConfirmPasswordChanged(value: String) = _uiState.update { it.copy(confirmPassword=value,errorMessage=null,validationError=null) }
+    fun onRecoveryCodeChanged(value: String) = _uiState.update { it.copy(recoveryCode=value.filter { c -> c in '0'..'9' }.take(6),errorMessage=null) }
+    fun beginRecovery() {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(recoveringPassword=true,recoveryId=null,recoveryCode="",password="",newPassword="",confirmPassword="",errorMessage=null,validationError=null,securityNotice=null) }
+    }
+    fun cancelRecovery() {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(recoveringPassword=false,recoveryId=null,recoveryCode="",newPassword="",confirmPassword="",errorMessage=null,validationError=null,securityNotice=null) }
+    }
+    fun discardPasswordDraft() {
+        if (!_uiState.value.isLoading) _uiState.update { it.copy(currentPassword="",newPassword="",confirmPassword="",errorMessage=null,validationError=null,securityNotice=null) }
+    }
+    private fun validNewPassword(): Boolean {
+        val state = _uiState.value
+        val error = AuthValidation.passwordError(state.newPassword) ?: "password_mismatch".takeIf { state.newPassword != state.confirmPassword }
+        if(error!=null) _uiState.update { it.copy(validationError=error) }
+        return error==null
+    }
+    fun requestRecovery() {
+        val state = _uiState.value
+        if(state.isLoading) return
+        AuthValidation.emailError(state.email)?.let { error -> _uiState.update { it.copy(validationError=error) };return }
+        _uiState.update { it.copy(isLoading=true,errorMessage=null,validationError=null) }
+        viewModelScope.launch {
+            try {
+                val id = repository.forgotPassword(state.email)
+                _uiState.update { it.copy(isLoading=false,recoveryId=id,recoveryCode="",securityNotice="recovery_sent") }
+            } catch(e: CancellationException) { throw e }
+            catch(e: Exception) { _uiState.update { it.copy(isLoading=false,errorMessage=e.toSecurityError()) } }
+        }
+    }
+    fun resetPassword() {
+        val state = _uiState.value
+        val id = state.recoveryId ?: return
+        if(state.isLoading || !validNewPassword()) return
+        if(state.recoveryCode.length!=6) { _uiState.update { it.copy(errorMessage="invalid_recovery_code") };return }
+        _uiState.update { it.copy(isLoading=true,errorMessage=null,validationError=null) }
+        viewModelScope.launch {
+            try {
+                repository.resetPassword(id,state.recoveryCode,state.newPassword)
+                _uiState.update { it.copy(isLoading=false,recoveringPassword=false,recoveryId=null,recoveryCode="",newPassword="",confirmPassword="",password="",securityNotice="password_reset_success") }
+                refreshAccounts()
+            } catch(e: CancellationException) { throw e }
+            catch(e: Exception) { _uiState.update { it.copy(isLoading=false,errorMessage=e.toSecurityError()) } }
+        }
+    }
+    fun changePassword() {
+        val state = _uiState.value
+        if(state.isLoading || state.authenticatedUser==null || !validNewPassword()) return
+        if(state.currentPassword.isBlank()) { _uiState.update { it.copy(errorMessage="wrong_current_password") };return }
+        sessionSyncJob?.cancel()
+        discardProfileDraft()
+        _uiState.update { it.copy(isLoading=true,errorMessage=null,validationError=null) }
+        viewModelScope.launch {
+            try {
+                repository.changePassword(state.currentPassword,state.newPassword)
+                _uiState.value = AuthUiState(isRestoringSession=false,email=state.authenticatedUser.user.email.orEmpty(),securityNotice="password_changed_success",savedAccounts=repository.savedAccounts())
+            } catch(e: CancellationException) { throw e }
+            catch(e: Exception) { _uiState.update { it.copy(isLoading=false,errorMessage=e.toSecurityError()) } }
+        }
+    }
+    fun addAccount() {
+        if(_uiState.value.isLoading) return
+        sessionSyncJob?.cancel(); discardProfileDraft()
+        _uiState.update { it.copy(isLoading=true) }
+        viewModelScope.launch {
+            try {
+                beforeAccountChange()
+                repository.suspendAccount()
+                _uiState.value = AuthUiState(isRestoringSession=false,savedAccounts=repository.savedAccounts())
+            } catch(e: CancellationException) { throw e }
+            catch(e: Exception) { _uiState.update { it.copy(isLoading=false,errorMessage=e.toUiError()) } }
+        }
+    }
+    fun selectAccount(userId: Long) {
+        if(_uiState.value.isLoading || _uiState.value.authenticatedUser?.user?.id==userId) return
+        sessionSyncJob?.cancel(); discardProfileDraft()
+        _uiState.update { it.copy(isLoading=true) }
+        viewModelScope.launch {
+            try {
+                beforeAccountChange()
+                val result = repository.selectAccount(userId)
+                _uiState.value = AuthUiState(isRestoringSession=false,authenticatedUser=result,
+                    savedAccounts=repository.savedAccounts(),profileDisplayName=result?.user?.displayName.orEmpty(),profileBio=result?.user?.bio.orEmpty(),
+                    errorMessage=if(result==null) "saved_account_expired" else null)
+                if(result?.isOffline==true) retryOfflineSession(result.sessionId)
+            } catch(e: CancellationException) { throw e }
+            catch(e: Exception) {
+                val restored = runCatching { repository.restoreSession() }.getOrNull()
+                _uiState.value = AuthUiState(isRestoringSession=false,authenticatedUser=restored,savedAccounts=repository.savedAccounts(),errorMessage=e.toUiError())
+            }
+        }
+    }
+    private suspend fun refreshAccounts() {
+        val accounts = repository.savedAccounts()
+        _uiState.update { it.copy(savedAccounts=accounts) }
+    }
+    private fun Exception.toSecurityError(): String = when {
+        this is AuthHttpException && errorCode=="WRONG_CURRENT_PASSWORD" -> "wrong_current_password"
+        this is AuthHttpException && errorCode=="INVALID_RECOVERY_CODE" -> "invalid_recovery_code"
+        this is AuthHttpException && statusCode==429 -> "security_rate_limited"
+        this is AuthHttpException && statusCode==503 -> "recovery_unavailable"
+        else -> toUiError()
+    }
 
     fun discardProfileDraft() {
         profileGeneration++
@@ -151,6 +268,7 @@ class AuthViewModel(
                         errorMessage = null
                     )
                 }
+                refreshAccounts()
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
@@ -267,6 +385,7 @@ class AuthViewModel(
                         errorMessage = null
                     )
                 }
+                refreshAccounts()
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
@@ -280,9 +399,11 @@ class AuthViewModel(
         viewModelScope.launch {
             try {
                 val restored = repository.restoreSession()
+                val accounts = repository.savedAccounts()
                 _uiState.update {
                     it.copy(
                         isRestoringSession = false,
+                        savedAccounts = accounts,
                         authenticatedUser = restored,
                         profileDisplayName = restored?.user?.displayName.orEmpty(),
                         profileBio = restored?.user?.bio.orEmpty()

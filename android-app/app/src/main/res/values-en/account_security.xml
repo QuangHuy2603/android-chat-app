@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_switch_title">Accounts on this device</string>
+    <string name="account_saved_title">Saved accounts</string>
+    <string name="account_saved_hint">Switch between signed-in accounts. Messages and notifications use the selected account.</string>
+    <string name="account_current">Active</string>
+    <string name="account_add">Add account</string>
+    <string name="account_expired">This account session has expired. Please sign in again.</string>
+    <string name="password_change">Change password</string>
+    <string name="password_forgot">Forgot password?</string>
+    <string name="password_current">Current password</string>
+    <string name="password_new">New password</string>
+    <string name="password_confirm">Confirm new password</string>
+    <string name="password_rule">Use 10–72 UTF-8 bytes. Changing your password signs out existing sessions; sign in again afterwards.</string>
+    <string name="password_code">6-digit recovery code</string>
+    <string name="password_send_code">Send code by email</string>
+    <string name="password_resend_code">Resend code</string>
+    <string name="password_reset">Reset password</string>
+    <string name="password_recovery_hint">Enter your registered email. Check spam too; the code expires in 10 minutes.</string>
+    <string name="password_recovery_sent">If this email is registered, a recovery code will be sent to its inbox.</string>
+    <string name="password_mismatch">The new passwords do not match.</string>
+    <string name="password_wrong_current">The current password is incorrect.</string>
+    <string name="password_invalid_code">The recovery code is incorrect, expired or already used. Request a new code if needed.</string>
+    <string name="password_rate_limited">Too many attempts. Please wait and try again.</string>
+    <string name="password_delivery_unavailable">Recovery email is temporarily unavailable. Please try again later.</string>
+    <string name="password_reset_success">Password reset. Sign in with your new password.</string>
+    <string name="password_changed_success">Password changed and existing sessions signed out. Please sign in again.</string>
+</resources>

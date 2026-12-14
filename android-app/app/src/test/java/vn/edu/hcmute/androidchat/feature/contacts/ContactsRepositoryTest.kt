@@ -159,6 +159,14 @@ class ContactsRepositoryTest {
         assertEquals(listOf("access-1", "access-1"), transport.requests.map { it.bearerToken })
     }
 
+    @Test fun demoChallengeDoesNotPretendAnSmsWasSent() = runBlocking {
+        val repository = RemoteContactsRepository(FakeTransport(AuthHttpResponse(200,
+            """{"verificationSent":false,"demoMode":true}""")), FakeTokenProvider())
+        val challenge = repository.requestPhoneVerificationChallenge("0912 345 678")
+        assertTrue(challenge.demoMode)
+        assertEquals(null, challenge.developmentCode)
+    }
+
     @Test
     fun friendListReadsItems() = runBlocking {
         val userJson = publicUserJson(id = 9L, username = "friend", displayName = "Friend")

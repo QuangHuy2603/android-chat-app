@@ -47,14 +47,27 @@ private data class LogoutResponse(val revoked: Boolean)
 @Serializable
 private data class MessageResponse(val message: String)
 
-internal fun Application.registerAuthAndUserRoutes(authService: AuthService, phoneVerificationService: PhoneVerificationService, sessions: ChatSessionRegistry = ChatSessionRegistry()) {
+internal fun Application.registerAuthAndUserRoutes(authService: AuthService, phoneVerificationService: PhoneVerificationService, sessions: ChatSessionRegistry = ChatSessionRegistry(), onProfileUpdated: suspend (PublicUser) -> Unit = {}) {
     routing {
-        registerAuthRoutes(authService)
-        registerUserRoutes(authService, phoneVerificationService, sessions)
+        registerAuthRoutes(authService, sessions)
+        registerUserRoutes(authService, phoneVerificationService, sessions, onProfileUpdated)
     }
 }
 
-private fun Routing.registerAuthRoutes(authService: AuthService) {
+private fun Routing.registerAuthRoutes(authService: AuthService, sessions: ChatSessionRegistry) {
+    post("/auth/forgot-password") {
+        val request = call.receiveBodyOrRespondError<ForgotPasswordRequest>() ?: return@post
+        call.response.header(HttpHeaders.CacheControl,"no-store")
+        call.respondAuthResult(HttpStatusCode.OK) { authService.forgotPassword(request, call.request.local.remoteHost) }
+    }
+    post("/auth/reset-password") {
+        val request = call.receiveBodyOrRespondError<ResetPasswordRequest>() ?: return@post
+        call.respondAuthResult(HttpStatusCode.OK) {
+            val userId = authService.resetPassword(request, call.request.local.remoteHost)
+            sessions.disconnectUser(userId)
+            MessageResponse("Password reset; sign in again")
+        }
+    }
     post("/auth/register") {
         val request = call.receiveBodyOrRespondError<RegisterRequest>() ?: return@post
         call.respondAuthResult(HttpStatusCode.Created) { authService.register(request) }
@@ -71,6 +84,15 @@ private fun Routing.registerAuthRoutes(authService: AuthService) {
     }
 
     authenticate(AUTH_JWT_NAME) {
+        post("/auth/change-password") {
+            val identity = call.authenticatedIdentityOrRespond() ?: return@post
+            val request = call.receiveBodyOrRespondError<ChangePasswordRequest>() ?: return@post
+            call.respondAuthResult(HttpStatusCode.OK) {
+                authService.changePassword(identity.userId,request)
+                sessions.disconnectUser(identity.userId)
+                MessageResponse("Password changed; sign in again")
+            }
+        }
         post("/auth/verify-password") {
             val identity=call.authenticatedIdentityOrRespond() ?: return@post
             val request=call.receiveBodyOrRespondError<VerifyPasswordRequest>() ?: return@post
@@ -87,7 +109,12 @@ private fun Routing.registerAuthRoutes(authService: AuthService) {
     }
 }
 
-private fun Routing.registerUserRoutes(authService: AuthService, phoneVerificationService: PhoneVerificationService, sessions: ChatSessionRegistry = ChatSessionRegistry()) {
+private fun Routing.registerUserRoutes(authService: AuthService, phoneVerificationService: PhoneVerificationService, sessions: ChatSessionRegistry = ChatSessionRegistry(), onProfileUpdated: suspend (PublicUser) -> Unit = {}) {
+    suspend fun publishProfile(user: PublicUser) {
+        try { onProfileUpdated(user) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (failure: Exception) { org.slf4j.LoggerFactory.getLogger("ProfileEvents").warn("Profile event delivery failed: {}", failure.javaClass.simpleName) }
+    }
     get("/users/avatars/{fileName}") {
         val fileName = call.parameters["fileName"].orEmpty()
         if (!AVATAR_FILE_PATTERN.matches(fileName)) {
@@ -209,6 +236,7 @@ private fun Routing.registerUserRoutes(authService: AuthService, phoneVerificati
             call.respondAuthResult(HttpStatusCode.OK) {
                 authService.updateProfile(identity.userId, request)
                     .toPublicUser(includeEmail = true, includePhone = true)
+                    .also { publishProfile(it) }
             }
         }
 
@@ -232,6 +260,7 @@ private fun Routing.registerUserRoutes(authService: AuthService, phoneVerificati
                     Files.write(dir.resolve(fileName), bytes)
                     authService.updateProfile(identity.userId, UpdateProfileRequest(avatarUrl = "/users/avatars/$fileName"))
                         .toPublicUser(includeEmail = true, includePhone = true)
+                        .also { publishProfile(it) }
                 } catch (failure: Exception) {
                     Files.deleteIfExists(dir.resolve(fileName))
                     throw failure
@@ -422,6 +451,12 @@ private suspend inline fun <reified T : Any> ApplicationCall.respondAuthResult(
         respondError(HttpStatusCode.BadRequest, "INVALID_VERIFICATION_CODE", "Verification code is invalid or expired")
     } catch (_: PhoneVerificationUnavailableException) {
         respondError(HttpStatusCode.ServiceUnavailable, "PHONE_VERIFICATION_UNAVAILABLE", "Phone verification provider is not configured")
+    } catch (_: RecoveryDeliveryException) {
+        respondError(HttpStatusCode.ServiceUnavailable, "EMAIL_DELIVERY_UNAVAILABLE", "Recovery email is temporarily unavailable")
+    } catch (_: InvalidRecoveryCodeException) {
+        respondError(HttpStatusCode.BadRequest, "INVALID_RECOVERY_CODE", "Recovery code is invalid or expired")
+    } catch (_: WrongCurrentPasswordException) {
+        respondError(HttpStatusCode.BadRequest, "WRONG_CURRENT_PASSWORD", "Current password is incorrect")
     } catch (_: UserBlockedException) {
         respondError(HttpStatusCode.Forbidden, "BLOCKED", "Interaction is blocked between these users")
     } catch (exception: InvalidCredentialsException) {

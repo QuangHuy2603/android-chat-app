@@ -79,6 +79,7 @@ fun ContactsSearchScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     onFriendClick: (User) -> Unit = {},
+    onProfileClick: ((User) -> Unit)? = null,
     onVoiceCall: (User) -> Unit = {},
     onVideoCall: (User) -> Unit = {},
     initialSection: ContactsSection = ContactsSection.FRIENDS,
@@ -238,7 +239,8 @@ fun ContactsSearchScreen(
                                 )
                             )
                         }
-                        state.developmentPhoneVerificationCode?.let { code ->
+                        if (state.phoneVerificationDemoMode) Text(stringResource(R.string.phone_demo_hint), style = MaterialTheme.typography.bodySmall)
+                        else state.developmentPhoneVerificationCode?.let { code ->
                             Text(
                                 stringResource(R.string.contacts_development_phone_code, code),
                                 style = MaterialTheme.typography.bodySmall,
@@ -265,7 +267,7 @@ fun ContactsSearchScreen(
                     }
                 }
             }
-            item { PhoneContactsSyncSection(viewModel) }
+            item { PhoneContactsSyncSection(viewModel,onProfileClick,avatarBaseUrl) }
 
             }
             if (section == ContactsSection.REQUESTS) {
@@ -277,6 +279,7 @@ fun ContactsSearchScreen(
             items(state.incomingRequests, key = { "incoming-${it.id}" }) { request ->
                 FriendRequestRow(
                     user = request.sender,
+                    avatarBaseUrl = avatarBaseUrl, onProfileClick = onProfileClick,
                     createdAt = request.createdAt,
                     actionLabel = stringResource(R.string.contacts_accept_request),
                     secondaryActionLabel = stringResource(R.string.contacts_reject_request),
@@ -293,6 +296,7 @@ fun ContactsSearchScreen(
             items(state.outgoingRequests, key = { "outgoing-${it.id}" }) { request ->
                 FriendRequestRow(
                     user = request.recipient,
+                    avatarBaseUrl = avatarBaseUrl, onProfileClick = onProfileClick,
                     createdAt = request.createdAt,
                     actionLabel = stringResource(R.string.contacts_cancel_request),
                     actionsEnabled = !state.isFriendRequestLoading,
@@ -350,33 +354,22 @@ private fun UserRow(
     secondaryActionLabel: String? = null,
     secondaryActionEnabled: Boolean = false,
     onSecondaryAction: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onProfileClick: ((User) -> Unit)? = null,
+    avatarBaseUrl: String = ""
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Surface(
-            modifier = Modifier.size(42.dp),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer
-        ) {
-            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                Text(
-                    text = user.displayName.firstOrNull()?.uppercase() ?: "?",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
+        Row(Modifier.weight(1f).clickable(enabled=onProfileClick!=null) { onProfileClick?.invoke(user) },
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            UserAvatar(user.avatarUrl,user.displayName,avatarBaseUrl,42.dp)
+            Column(Modifier.weight(1f)) {
+                Text(user.displayName,fontWeight=FontWeight.SemiBold)
+                Text("@${user.username}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(user.displayName, fontWeight = FontWeight.SemiBold)
-            Text(
-                text = "@${user.username}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
         if (actionLabel != null || secondaryActionLabel != null) {
             Column(horizontalAlignment = Alignment.End) {
@@ -401,11 +394,13 @@ private fun ContactUserRow(
     actionEnabled: Boolean = false,
     onAction: () -> Unit = {},
     onBlock: (User) -> Unit,
-    onUnblock: (Long) -> Unit
+    onUnblock: (Long) -> Unit,
+    onProfileClick: ((User) -> Unit)? = null,
+    avatarBaseUrl: String = ""
 ) {
     val isBlocked = state.blockedUsers.any { it.id == user.id }
     UserRow(
-        user = user,
+        user = user, onProfileClick = onProfileClick, avatarBaseUrl = avatarBaseUrl,
         actionLabel = actionLabel?.takeUnless { isBlocked },
         actionEnabled = actionEnabled && !isBlocked && state.blockedUserInProgressId == null,
         onAction = onAction,
@@ -428,29 +423,25 @@ private fun FriendRequestRow(
     secondaryActionLabel: String? = null,
     actionsEnabled: Boolean,
     onAction: () -> Unit,
-    onSecondaryAction: () -> Unit = {}
+    onSecondaryAction: () -> Unit = {},
+    onProfileClick: ((User) -> Unit)? = null,
+    avatarBaseUrl: String = ""
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(user.displayName, fontWeight = FontWeight.SemiBold)
-            Text(
-                text = "@${user.username}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            FriendRequestTime(createdAt)
-
-        }
-        if (secondaryActionLabel != null) {
-            TextButton(onClick = onSecondaryAction, enabled = actionsEnabled) {
-                Text(secondaryActionLabel)
+    Column(Modifier.fillMaxWidth().padding(vertical=6.dp)) {
+        Row(Modifier.fillMaxWidth().clickable(enabled=onProfileClick!=null) { onProfileClick?.invoke(user) }
+            .padding(vertical=6.dp).testTag("friend_request_profile_${user.id}"),
+            horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
+            UserAvatar(user.avatarUrl,user.displayName,avatarBaseUrl,42.dp)
+            Column(Modifier.weight(1f)) {
+                Text(user.displayName,fontWeight=FontWeight.SemiBold)
+                Text("@${user.username}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                FriendRequestTime(createdAt)
             }
         }
-        TextButton(onClick = onAction, enabled = actionsEnabled) { Text(actionLabel) }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
+            if(secondaryActionLabel!=null) TextButton(onClick=onSecondaryAction,enabled=actionsEnabled) { Text(secondaryActionLabel) }
+            TextButton(onClick=onAction,enabled=actionsEnabled) { Text(actionLabel) }
+        }
     }
 }
 
@@ -484,6 +475,7 @@ internal fun String.toContactsStringResource(): Int = when (this) {
     "contacts_no_valid_phone_numbers" -> R.string.contacts_error_no_valid_phone_numbers
     "contacts_sync_failed" -> R.string.contacts_error_sync_failed
     "phone_not_verified" -> R.string.contacts_error_phone_not_verified
+    "friend_request_invalid_source" -> R.string.profile_request_unavailable
     "friend_request_forbidden" -> R.string.contacts_error_friend_request_forbidden
     "friend_request_conflict" -> R.string.contacts_error_friend_request_conflict
     "invalid_friend_request_target" -> R.string.contacts_error_invalid_friend_request_target
@@ -502,7 +494,7 @@ private fun String.toPhoneReadStringResource(): Int = when (this) {
 
 
 /** Existing consent/permission flow shared by the legacy contacts section and the UI17 privacy page. */
-@Composable internal fun PhoneContactsSyncSection(viewModel:ContactsViewModel) {
+@Composable internal fun PhoneContactsSyncSection(viewModel:ContactsViewModel,onProfileClick:((User)->Unit)?=null,avatarBaseUrl:String="") {
     val state by viewModel.uiState.collectAsState()
     var showPhoneSyncConsent by rememberSaveable { mutableStateOf(false) }
     var pendingPhoneSyncConsent by rememberSaveable { mutableStateOf(false) }
@@ -558,7 +550,7 @@ private fun String.toPhoneReadStringResource(): Int = when (this) {
         }
         if(state.hasSyncedPhoneContacts)Text(stringResource(R.string.contacts_phone_sync_status,state.phoneContactsProcessedCount,state.phoneContactsInvalidCount,state.phoneContactMatches.size),style=MaterialTheme.typography.bodySmall)
         if(state.isSyncingPhoneContacts)Text(stringResource(R.string.contacts_phone_sync_progress,state.phoneContactsProcessedCount,state.phoneContactsTotalCount),style=MaterialTheme.typography.bodySmall)
-        state.phoneContactMatches.forEach {user ->ContactUserRow(user=user,state=state,actionLabel=stringResource(user.friendActionLabel(state)),actionEnabled=user.canSendFriendRequest(state) && !state.isFriendRequestLoading && !state.isSendingFriendRequest,onAction={viewModel.sendFriendRequest(user.id)},onBlock=viewModel::blockUser,onUnblock=viewModel::unblockUser)}
+        state.phoneContactMatches.forEach {user ->ContactUserRow(user=user,state=state,onProfileClick=onProfileClick,avatarBaseUrl=avatarBaseUrl,actionLabel=stringResource(user.friendActionLabel(state)),actionEnabled=user.canSendFriendRequest(state) && !state.isFriendRequestLoading && !state.isSendingFriendRequest,onAction={viewModel.sendFriendRequest(user.id)},onBlock=viewModel::blockUser,onUnblock=viewModel::unblockUser)}
     }
     if (showPhoneSyncConsent) {
         AlertDialog(

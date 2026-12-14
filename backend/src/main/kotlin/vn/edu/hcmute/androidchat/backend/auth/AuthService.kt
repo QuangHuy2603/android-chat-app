@@ -22,10 +22,74 @@ internal class AuthService(
     private val repository: AuthRepository,
     private val config: AppConfig,
     private val clock: Clock = Clock.systemUTC(),
-    private val secureRandom: SecureRandom = SecureRandom()
+    private val secureRandom: SecureRandom = SecureRandom(),
+    private val recoveryMailer: PasswordRecoveryMailer = ResendPasswordRecoveryMailer(config)
 ) {
     val privacy = UserPrivacyService(repository,config,clock)
     private val phoneLookupRequests = mutableMapOf<Long, ArrayDeque<Instant>>()
+    private val recoveryRequests = mutableMapOf<String, ArrayDeque<Instant>>()
+
+    fun changePassword(userId: Long, request: ChangePasswordRequest) {
+        validateNewPassword(request.newPassword)
+        val user = currentUser(userId)
+        if (!verifyPassword(userId, request.currentPassword)) throw WrongCurrentPasswordException()
+        if (!repository.replacePassword(userId, user.passwordHash,
+                BCrypt.hashpw(request.newPassword, BCrypt.gensalt(BCRYPT_COST)), clock.instant())) {
+            throw WrongCurrentPasswordException()
+        }
+    }
+
+    fun forgotPassword(request: ForgotPasswordRequest, clientKey: String): PasswordRecoveryResponse {
+        val email = request.email.trim().lowercase(Locale.ROOT)
+        if (!AuthValidation.isValidEmail(email)) throw AuthValidationException("Email address is invalid")
+        recoveryMailer.requireConfigured()
+        val now = clock.instant()
+        synchronized(recoveryRequests) {
+            recoveryRequests.entries.removeIf { (_, q) -> q.isEmpty() || q.last() <= now.minusSeconds(900) }
+            for ((key, limit) in listOf("email:$email" to 3, "client:$clientKey" to 20)) {
+                val q = recoveryRequests.getOrPut(key) { ArrayDeque() }
+                while(q.isNotEmpty() && q.first() <= now.minusSeconds(900)) q.removeFirst()
+                if(q.size >= limit) throw AuthRateLimitException()
+            }
+            recoveryRequests.getValue("email:$email").addLast(now)
+            recoveryRequests.getValue("client:$clientKey").addLast(now)
+        }
+        val id = UUID.randomUUID()
+        val user = repository.findUserByEmail(email)
+        if (user != null) {
+            val code = secureRandom.nextInt(1_000_000).toString().padStart(6, '0')
+            repository.savePasswordRecovery(id,user.id,recoveryHash(id,code),now.plusSeconds(600),now)
+            recoveryMailer.send(user.email, code)
+        }
+        // Same successful response for unknown addresses; codes never leave through the API.
+        return PasswordRecoveryResponse(id.toString())
+    }
+
+    fun resetPassword(request: ResetPasswordRequest, clientKey: String = "internal"): Long {
+        validateNewPassword(request.newPassword)
+        val id = runCatching { UUID.fromString(request.recoveryId) }.getOrNull() ?: throw InvalidRecoveryCodeException()
+        if (request.code.length != 6 || request.code.any { it !in '0'..'9' }) throw InvalidRecoveryCodeException()
+        val now = clock.instant()
+        synchronized(recoveryRequests) {
+            recoveryRequests.entries.removeIf { (_, q) -> q.isEmpty() || q.last() <= now.minusSeconds(900) }
+            val attempts = recoveryRequests.getOrPut("reset:$clientKey") { ArrayDeque() }
+            while (attempts.isNotEmpty() && attempts.first() <= now.minusSeconds(900)) attempts.removeFirst()
+            if (attempts.size >= 20) throw AuthRateLimitException()
+            attempts.addLast(now)
+        }
+        return repository.resetPassword(id, recoveryHash(id,request.code),
+                BCrypt.hashpw(request.newPassword, BCrypt.gensalt(BCRYPT_COST)),now) ?: throw InvalidRecoveryCodeException()
+    }
+
+    private fun recoveryHash(id: UUID, code: String): String {
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+        mac.init(javax.crypto.spec.SecretKeySpec(config.jwtSecret.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+        return mac.doFinal("password-recovery:$id:$code".toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    }
+
+    private fun validateNewPassword(password: String) {
+        if (!AuthValidation.isValidPassword(password)) throw AuthValidationException("Password must be 10–72 UTF-8 bytes")
+    }
 
     fun register(request: RegisterRequest): AuthTokenResponse {
         val email = request.email.trim().lowercase(Locale.ROOT)
@@ -196,6 +260,11 @@ internal class AuthService(
             throw exception
         } ?: throw UserNotFoundException()
         return PhoneDiscoverySettings(phoneVerified = updated.phoneVerifiedAt != null, discoverable = updated.phoneDiscoverable)
+    }
+
+    fun checkPhoneAvailable(userId: Long, phone: String) {
+        if (repository.isPhoneUsedByAnother(userId, normalizePhone(phone)))
+            throw AuthConflictException("This phone number is already in use")
     }
 
     private fun enforcePhoneLookupRateLimit(userId: Long) {

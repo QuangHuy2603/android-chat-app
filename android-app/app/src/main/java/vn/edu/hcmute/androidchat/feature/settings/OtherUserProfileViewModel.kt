@@ -26,25 +26,26 @@ class RemoteOtherProfileRepository(private val transport:AuthHttpTransport,priva
         return OtherProfile(user,fields)
     }
 }
-data class OtherProfileState(val peerId:Long?=null,val loading:Boolean=false,val profile:OtherProfile?=null,val failed:Boolean=false)
+data class OtherProfileState(val peerId:Long?=null,val loading:Boolean=false,val profile:OtherProfile?=null,val failed:Boolean=false,val discoveryToken:String?=null,val friendRequestAllowed:Boolean=true)
 class OtherUserProfileViewModel(private val repository:OtherProfileRepository,private val dispatcher:CoroutineDispatcher=Dispatchers.Main.immediate):ViewModel() {
     private val mutable=MutableStateFlow(OtherProfileState());val state=mutable.asStateFlow()
     private var job:Job?=null
     private var generation=0L
-    fun open(peerId:Long,ownerId:Long) {
+    fun open(peerId:Long,ownerId:Long,discoveryToken:String?=null,friendRequestAllowed:Boolean=true) {
         clear()
         if(peerId<=0 || peerId==ownerId) { mutable.value=OtherProfileState(failed=true);return }
         val version=generation
-        mutable.value=OtherProfileState(peerId=peerId,loading=true)
+        mutable.value=OtherProfileState(peerId=peerId,loading=true,discoveryToken=discoveryToken,friendRequestAllowed=friendRequestAllowed)
         job=viewModelScope.launch(dispatcher) {
             try {
                 val profile=repository.fetch(peerId)
                 ensureActive()
-                if(version==generation) mutable.value=OtherProfileState(peerId=peerId,profile=profile)
+                if(version==generation) mutable.value=OtherProfileState(peerId=peerId,profile=profile,discoveryToken=discoveryToken,friendRequestAllowed=friendRequestAllowed)
             } catch(cancel:CancellationException) { throw cancel }
-            catch(_:Exception) { if(version==generation) mutable.value=OtherProfileState(peerId=peerId,failed=true) }
+            catch(_:Exception) { if(version==generation) mutable.value=OtherProfileState(peerId=peerId,failed=true,discoveryToken=discoveryToken,friendRequestAllowed=friendRequestAllowed) }
         }
     }
+    fun onScreenDeparture(forCall: Boolean) { if (!forCall) clear() }
     fun clear() { generation++;job?.cancel();job=null;mutable.value=OtherProfileState() }
     override fun onCleared() { clear() }
 }

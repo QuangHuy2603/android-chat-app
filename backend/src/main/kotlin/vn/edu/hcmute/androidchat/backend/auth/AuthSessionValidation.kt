@@ -73,4 +73,4 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondStorageUna
 }
 
 private const val SESSION_ID_CLAIM = "sid"
-private val PUBLIC_AUTH_PATHS = setOf("/auth/register", "/auth/login", "/auth/refresh")
+private val PUBLIC_AUTH_PATHS = setOf("/auth/register", "/auth/login", "/auth/refresh", "/auth/forgot-password", "/auth/reset-password")
