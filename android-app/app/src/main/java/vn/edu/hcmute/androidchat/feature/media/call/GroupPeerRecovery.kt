@@ -12,7 +12,6 @@ internal class GroupPeerRecovery(
     private val handledRequests = linkedSetOf<Pair<Long, String>>()
 
     fun restart(peers: Set<Long>) {
-        expectedOffers.clear()
         peers.sorted().forEach { peer ->
             val epoch = UUID.randomUUID().toString()
             if (localId() < peer) rebuild(peer, epoch)

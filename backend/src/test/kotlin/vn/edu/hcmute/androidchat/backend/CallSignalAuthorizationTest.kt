@@ -31,7 +31,7 @@ class CallSignalAuthorizationTest {
                 .withClaim("sid",sid.toString()).withExpiresAt(Date.from(now.plusSeconds(3600))).sign(Algorithm.HMAC256(config.jwtSecret))
         }
         val chats = InMemoryChatRepository()
-        val calls = CallSessionRegistry(
+        val calls = CallSessionRegistry(areFriends = { _, _ -> true },
             isConversationMember = { conv, user -> user in chats.activeMemberIds(conv) },
             isBlockedBetween = { first, second -> auth.isBlockedBetween(first, second) }
         )

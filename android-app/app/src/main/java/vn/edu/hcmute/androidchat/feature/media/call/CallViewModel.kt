@@ -1,5 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.media.call
 
+import vn.edu.hcmute.androidchat.core.ui.UserErrors
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -49,6 +50,7 @@ class CallViewModel(
     private var remoteAnswerApplied = false
     private var lifecycleApi: CallSessionApi? = null
     private var localUserId: Long = 0
+    val currentUserId: Long get() = localUserId
     private var latestRevision: Long = -1
     private var applicationContext: Context? = null
     private var deadlineJob: Job? = null
@@ -239,7 +241,7 @@ class CallViewModel(
         if (client == null) {
             sendSignal(conversationId, callId, CallSignalTypes.END, calleeId, null)
             releaseMediaResources()
-            state.update { it.copy(phase = CallPhase.ERROR, error = "WebRTC initialization failed") }
+            state.update { it.copy(phase = CallPhase.ERROR, error = "error_call") }
         } else {
             client.createOffer(
                 onSdp = { sdp ->
@@ -315,7 +317,7 @@ class CallViewModel(
                             }
                         },
                         onError = { err ->
-                            state.update { it.copy(phase = CallPhase.ERROR, error = err) }
+                            state.update { it.copy(phase = CallPhase.ERROR, error = UserErrors.report("CallViewModel", "Call negotiation", IllegalStateException(err))) }
                         }
                     )
                 },
@@ -493,17 +495,18 @@ class CallViewModel(
 
     fun onSignalingFailure(message: String) {
         if (isAvailableForCall) return
+        UserErrors.report("CallViewModel", "Call signaling", IllegalStateException(message))
         val failedId = state.value.callId
         lifecycleApi?.let { api -> failedId?.let { id -> timerScope.launch { runCatching { api.end(id, "FAILED") } } } }
         stopTimer();releaseMediaResources()
         runCatching { android.util.Log.w("CallSignaling", "call failed id=$failedId") }
-        state.update { it.copy(phase=CallPhase.ERROR,error="Không liên lạc được") }
+        state.update { it.copy(phase=CallPhase.ERROR,error="error_unreachable") }
     }
 
     fun onTransportLost() {
         if (state.value.phase == CallPhase.CONNECTED) {
             stopTimer()
-            state.value = state.value.copy(phase = CallPhase.RECONNECTING, error = "Connection lost")
+            state.value = state.value.copy(phase = CallPhase.RECONNECTING, error = "error_reconnecting")
             armDeadline(15_000)
         }
     }
@@ -606,6 +609,9 @@ class CallViewModel(
                 onRemoteVideoTrack = { track ->
                     if (generation == mediaGeneration.get()) _remoteVideoTrack.value = track
                 },
+                onRemoteCameraEnabled = { enabled ->
+                    if (generation == mediaGeneration.get()) onRemoteCameraChanged(enabled)
+                },
                 onConnectionStateChanged = { peerState ->
                     if (generation != mediaGeneration.get()) return@WebRtcCallClient
                     when (peerState) {
@@ -623,6 +629,7 @@ class CallViewModel(
             return null
         }
         webRtcClient = created
+        created.setCameraEnabled(foreground && isVideo && state.value.cameraEnabled)
         _localVideoTrack.value = created.localVideoTrackFlow.value
         _remoteVideoTrack.value = created.remoteVideoTrackFlow.value
 
@@ -632,6 +639,13 @@ class CallViewModel(
             queued.forEach { created.addIceCandidateJson(it) }
         }
         return created
+    }
+
+    internal fun onRemoteCameraChanged(enabled: Boolean) {
+        if (state.value.media == CallMedia.VIDEO && state.value.phase in setOf(
+                CallPhase.CONNECTING, CallPhase.CONNECTED, CallPhase.RECONNECTING)) {
+            state.update { it.copy(remoteCameraEnabled = enabled) }
+        }
     }
 
     private fun requestAudioFocusSafely(context: Context) {

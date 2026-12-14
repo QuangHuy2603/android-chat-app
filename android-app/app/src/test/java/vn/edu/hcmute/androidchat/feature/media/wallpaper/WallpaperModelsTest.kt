@@ -12,7 +12,8 @@ class WallpaperModelsTest {
                 ChatWallpaper.DEFAULT,
                 ChatWallpaper.SOFT_BLUE,
                 ChatWallpaper.SOFT_GREEN,
-                ChatWallpaper.WARM
+                ChatWallpaper.WARM,
+                ChatWallpaper.PINK
             ),
             ChatWallpaper.entries
         )

@@ -18,6 +18,8 @@ import kotlinx.serialization.json.encodeToJsonElement
 import vn.edu.hcmute.androidchat.backend.chat.CallSignalPayload
 import vn.edu.hcmute.androidchat.backend.common.AppJson
 
+internal class CallNotFriendsException : RuntimeException("Direct calls require friendship")
+
 internal class CallBusyException : IllegalStateException("Account already has an active call")
 
 class CallSessionRegistry(
@@ -25,21 +27,22 @@ class CallSessionRegistry(
     private val isBlockedBetween: suspend (Long, Long) -> Boolean = { _, _ -> false },
     private val isConversationMember: (suspend (Long, Long) -> Boolean)? = null,
     private val onCallEvent: suspend (Set<Long>, String, kotlinx.serialization.json.JsonElement) -> Unit = { _, _, _ -> },
-    val history: CallHistoryRepository = JdbcCallHistoryRepository(dataSource),
     private val clock: Clock = Clock.systemUTC(),
     private val onTerminalCall: suspend (CallSessionResponse) -> Unit = {},
     private val onGroupParticipation: suspend (CallSessionResponse, Long, String) -> Unit = { _, _, _ -> },
-    private val callerName: suspend (Long) -> String? = { null }
+    private val callerName: suspend (Long) -> String? = { null },
+    private val areFriends: suspend (Long, Long) -> Boolean = { _, _ -> false }
 ) {
     private val sessions = ConcurrentHashMap<String, CallSessionResponse>()
     private val bindings = ConcurrentHashMap<String, MutableMap<Long, String>>()
     private val departed = ConcurrentHashMap<String, MutableSet<Long>>()
+    private val heartbeats = ConcurrentHashMap<Pair<String, Long>, Instant>()
     private val mutex = Mutex()
 
     suspend fun invite(callerId: Long, request: CallInviteRequest, sessionId: String? = null): CallSessionResponse {
         require(request.calleeId > 0 && request.calleeId != callerId)
         require(request.media in setOf("audio", "video"))
-        checkAllowed(callerId, request.calleeId)
+        checkDirectAllowed(callerId, request.calleeId)
         request.conversationId?.let { require(it > 0); requireMember(it, callerId); requireMember(it, request.calleeId) }
         val result = mutex.withLock {
             expireLocked()
@@ -66,7 +69,7 @@ class CallSessionRegistry(
             if (old.mode != "DIRECT" || old.calleeId != userId) throw CallForbiddenException("Only the callee may answer")
             requireLive(old)
             if (accepted) {
-                checkAllowed(old.callerId, userId)
+                checkDirectAllowed(old.callerId, userId)
                 old.conversationId?.let { requireMember(it, userId); requireMember(it, old.callerId) }
                 ensureNotBusy(userId, callId)
                 requireBinding(callId, userId, sessionId)
@@ -145,6 +148,7 @@ class CallSessionRegistry(
                     state = if ((existing.activeParticipantIds + callerId).distinct().size > 1) "ACTIVE" else existing.state,
                     participantIds = (existing.participantIds + callerId + invitees).distinct(),
                     activeParticipantIds = (existing.activeParticipantIds + callerId).distinct(),
+                    expiresAt = if ((existing.activeParticipantIds + callerId).distinct().size > 1) null else existing.expiresAt,
                     declinedParticipantIds = existing.declinedParticipantIds - callerId,
                     revision = existing.revision + 1
                 )
@@ -185,12 +189,23 @@ class CallSessionRegistry(
             old.copy(
                 state = "ACTIVE", participantIds = (old.participantIds + userId).distinct(),
                 activeParticipantIds = (old.activeParticipantIds + userId).distinct(),
-                declinedParticipantIds = old.declinedParticipantIds - userId, revision = old.revision + 1
+                declinedParticipantIds = old.declinedParticipantIds - userId, revision = old.revision + 1, expiresAt = null
             ).let { persist(it) }
         }
         if (joinedNow) onGroupParticipation(result, userId, "JOINED")
         emit(targets(result) - userId, "call.group.joined", result)
         return result
+    }
+
+    suspend fun heartbeat(userId: Long, callId: String, sessionId: String? = null): CallSessionResponse = mutex.withLock {
+        expireLocked()
+        val value = load(callId) ?: throw NoSuchElementException()
+        requireLive(value)
+        if (value.mode != "GROUP" || userId !in value.activeParticipantIds) throw CallForbiddenException("Not an active group participant")
+        requireBinding(callId, userId, sessionId)
+        value.conversationId?.let { requireMember(it, userId) }
+        heartbeats[callId to userId] = clock.instant()
+        value
     }
 
     suspend fun groupLeave(userId: Long, callId: String, sessionId: String? = null): CallSessionResponse =
@@ -210,17 +225,26 @@ class CallSessionRegistry(
             if (declined && userId in old.declinedParticipantIds) return@withLock old
             if (!declined && userId !in old.activeParticipantIds && !invitedOrJoined(old, userId)) return@withLock old
             leftNow = !declined && userId in old.activeParticipantIds
+            heartbeats.remove(callId to userId)
             val remaining = old.activeParticipantIds - userId
             departed.computeIfAbsent(callId) { ConcurrentHashMap.newKeySet() }.add(userId)
             old.copy(
                 state = if (remaining.isEmpty()) "ENDED" else old.state,
                 activeParticipantIds = remaining, revision = old.revision + 1,
-                expiresAt = if (remaining.isEmpty()) null else old.expiresAt,
+                expiresAt = when {
+                    remaining.isEmpty() -> null
+                    remaining.size == 1 && old.participantIds.all { it in remaining || it in old.declinedParticipantIds || it in departed[callId].orEmpty() } ->
+                        minOf(old.expiresAt?.let(Instant::parse) ?: Instant.MAX, clock.instant().plusSeconds(20)).toString()
+                    else -> old.expiresAt
+                },
                 declinedParticipantIds = if (declined) (old.declinedParticipantIds + userId).distinct() else old.declinedParticipantIds
             ).let { persist(it, publishTerminal = false) }
         }
         if (leftNow) onGroupParticipation(value, userId, "LEFT")
-        if (terminal(value)) publishCallCard(value)
+        if (terminal(value)) {
+            publishCallCard(value)
+            emit(targets(value), "call.ended", value)
+        }
         emit(targets(value) - userId, if (declined) "call.group.declined" else "call.group.left", value)
         return value
     }
@@ -237,7 +261,7 @@ class CallSessionRegistry(
         expireLocked()
         allSessions().filter { value ->
             !terminal(value) && (conversationId == null || value.conversationId == conversationId) &&
-                userId !in value.declinedParticipantIds &&
+                (conversationId != null || userId !in value.declinedParticipantIds) &&
                 (conversationId != null || value.mode != "GROUP" || invitedOrJoined(value, userId)) &&
                 (isParticipant(value, userId) || (value.mode == "GROUP" && value.conversationId?.let { isConversationMember?.invoke(it, userId) } == true)) &&
                 (value.conversationId == null || isConversationMember?.invoke(value.conversationId, userId) != false)
@@ -256,9 +280,10 @@ class CallSessionRegistry(
         if (signal.negotiationId?.let { runCatching { UUID.fromString(it) }.isFailure } == true) return@withLock false
         try {
             requireMember(signal.conversationId, actor); requireMember(signal.conversationId, target)
-            requireBinding(signal.callId, actor, sessionId); checkAllowed(actor, target)
+            requireBinding(signal.callId, actor, sessionId);
+            if(value.mode=="DIRECT") checkDirectAllowed(actor,target) else checkAllowed(actor,target)
             true
-        } catch (_: CallForbiddenException) { false } catch (_: CallBusyException) { false }
+        } catch (_: CallNotFriendsException) { false } catch (_: CallForbiddenException) { false } catch (_: CallBusyException) { false }
     }
 
     suspend fun expireInvitations() = mutex.withLock { expireLocked() }
@@ -281,9 +306,28 @@ class CallSessionRegistry(
 
     private suspend fun expireLocked() {
         val now = clock.instant()
-        for (old in allSessions()) {
-            if (!terminal(old) && old.state == "RINGING" && old.expiresAt?.let { !Instant.parse(it).isAfter(now) } == true) {
-                val next = old.copy(state = "EXPIRED", activeParticipantIds = emptyList(), expiresAt = null, revision = old.revision + 1)
+        for (original in allSessions()) {
+            var old = original
+            if (!terminal(old) && old.mode == "GROUP") {
+                val stale = old.activeParticipantIds.filter { user -> heartbeats[old.callId to user]?.plusSeconds(20)?.isAfter(now) == false }
+                if (stale.isNotEmpty()) {
+                    stale.forEach { heartbeats.remove(old.callId to it) }
+                    departed.computeIfAbsent(old.callId) { ConcurrentHashMap.newKeySet() }.addAll(stale)
+                    val remaining = old.activeParticipantIds - stale.toSet()
+                    old = persist(old.copy(activeParticipantIds = remaining, revision = old.revision + 1,
+                        state = if (remaining.isEmpty()) "ENDED" else old.state,
+                        expiresAt = if (remaining.isEmpty()) null else if (remaining.size == 1) old.expiresAt ?: now.plusSeconds(20).toString() else old.expiresAt), publishTerminal = false)
+                    stale.forEach { onGroupParticipation(old, it, "LEFT") }
+                    if (terminal(old)) publishCallCard(old)
+                    emit(targets(old), if (terminal(old)) "call.ended" else "call.group.left", old)
+                }
+            }
+            val expired = old.expiresAt?.let { !Instant.parse(it).isAfter(now) } == true
+            val emptyGroup = old.mode == "GROUP" && old.activeParticipantIds.isEmpty()
+            val loneGroup = old.mode == "GROUP" && old.activeParticipantIds.size <= 1 && expired
+            if (!terminal(old) && (emptyGroup || loneGroup || old.state == "RINGING" && expired)) {
+                val next = old.copy(state = if (emptyGroup || old.state != "RINGING") "ENDED" else "EXPIRED",
+                    activeParticipantIds = emptyList(), expiresAt = null, revision = old.revision + 1)
                 persist(next)
                 emit(targets(next), "call.ended", next)
             }
@@ -297,6 +341,11 @@ class CallSessionRegistry(
     private suspend fun requireMember(conversationId: Long, userId: Long, session: CallSessionResponse? = null) {
         val allowed = isConversationMember?.invoke(conversationId, userId) ?: (session == null || userId in session.participantIds)
         if (!allowed) throw CallForbiddenException("Not an active conversation member")
+    }
+
+    private suspend fun checkDirectAllowed(first: Long, second: Long) {
+        if(!areFriends(first, second)) throw CallNotFriendsException()
+        checkAllowed(first, second)
     }
 
     private suspend fun checkAllowed(first: Long, second: Long) {
@@ -384,6 +433,7 @@ class CallSessionRegistry(
             }
         }
         sessions[value.callId] = value
+        if (terminal(value)) heartbeats.keys.removeAll { it.first == value.callId }
         if (publishTerminal && terminal(value)) publishCallCard(value)
         return value
     }

@@ -1,5 +1,7 @@
 package vn.edu.hcmute.androidchat.feature.media.call
 
+import vn.edu.hcmute.androidchat.core.ui.UserErrors
+
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -43,11 +45,15 @@ class GroupCallViewModel(
     private val peers = java.util.concurrent.ConcurrentHashMap<Long, WebRtcCallClient>()
     private val negotiations = java.util.concurrent.ConcurrentHashMap<Long, String>()
     private val pendingIce = java.util.concurrent.ConcurrentHashMap<Long, java.util.concurrent.CopyOnWriteArrayList<Pair<String?, String>>>()
+    private val peerRecoveryJobs = mutableMapOf<Long, Job>()
+    private val peerRecoveryAttempts = mutableMapOf<Long, Int>()
     private val peerDeadlines = mutableMapOf<Long, Job>()
     private val peerEpochs = java.util.concurrent.ConcurrentHashMap<Long, Long>()
     private val receivedOffers = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<Long, String>>()
     private val receivedAnswers = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<Long, String>>()
     private var nextPeerEpoch = 0L
+    private var heartbeatJob: Job? = null
+    private var mediaOrphanJob: Job? = null
     private var invitationDeadline: Job? = null
     private var transportDeadline: Job? = null
     private var recoveryJob: Job? = null
@@ -104,13 +110,13 @@ class GroupCallViewModel(
         if (consented && localId !in snapshot.activeParticipantIds) {
             if (current.phase != GroupCallPhase.JOINING) {
                 finishLocal(GroupCallPhase.ERROR)
-                state.update { it.copy(error = "Call membership expired") }
+                state.update { it.copy(error = "error_call") }
             }
             return
         }
         if (context != null) this.context = context.applicationContext
         state.value = current.copy(callId = snapshot.callId, conversationId = snapshot.conversationId,
-            localUserId = localId, media = snapshot.media, participantIds = snapshot.activeParticipantIds,
+            localUserId = localId, callerId = snapshot.callerId, media = snapshot.media, participantIds = snapshot.activeParticipantIds,
             revision = snapshot.revision, expiresAt = snapshot.expiresAt,
             participantNames = (if (current.callId == snapshot.callId) current.participantNames else emptyMap()) + snapshot.callerName?.let { mapOf(snapshot.callerId to it) }.orEmpty(),
             speakerEnabled = if (current.callId == snapshot.callId) current.speakerEnabled else true,
@@ -128,7 +134,17 @@ class GroupCallViewModel(
             return
         }
         invitationDeadline?.cancel()
+        if (heartbeatJob?.isActive != true) heartbeatJob = scope.launch {
+            val callId = snapshot.callId
+            while (consented && state.value.callId == callId) {
+                try { api?.heartbeatGroup(callId) }
+                catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (failure: Exception) { UserErrors.report("GroupCallViewModel", "Call heartbeat", failure) }
+                delay(5_000)
+            }
+        }
         val allowed = snapshot.activeParticipantIds - localId
+        state.update { it.copy(peerFailures = it.peerFailures.filterKeys { peer -> peer in allowed }) }
         (peers.keys - allowed).toList().forEach { peerRecovery.forget(it); removePeer(it) }
         if (restartPeers) peerRecovery.restart(allowed)
         else allowed.forEach { peer -> ensurePeer(peer, initiateOffer = localId < peer) }
@@ -156,6 +172,7 @@ class GroupCallViewModel(
             var session: CallSessionSnapshot? = null
             runCatching {
                 session = pending?.callId?.let { lifecycle.get(it) }
+                    ?: callId.takeIf { runCatching { UUID.fromString(it) }.isSuccess }?.let { lifecycle.get(it) }
                     ?: lifecycle.active(conversationId).firstOrNull { !it.isTerminal() && it.mode == "GROUP" }
                     ?: lifecycle.inviteGroup(conversationId, lifecycle.members(conversationId).ifEmpty { initialParticipants } - localId, media)
                 val resolved = requireNotNull(session)
@@ -181,7 +198,7 @@ class GroupCallViewModel(
                 session?.let { runCatching { membership.leave(lifecycle, it.callId) } }
                 if (requestGeneration == generation) {
                     finishLocal(GroupCallPhase.ERROR)
-                    state.update { it.copy(error = failure.message ?: "Call unavailable") }
+                    state.update { it.copy(error = UserErrors.report("GroupCallViewModel", "Call unavailable", failure)) }
                 }
             }
         }
@@ -207,8 +224,9 @@ class GroupCallViewModel(
     }
 
     fun onParticipantLeft(participantId: Long) {
+        peerRecoveryAttempts.remove(participantId)
         peerRecovery.forget(participantId)
-        state.update { it.copy(participantIds = it.participantIds - participantId) }
+        state.update { it.copy(participantIds = it.participantIds - participantId, peerFailures = it.peerFailures - participantId) }
         removePeer(participantId)
     }
 
@@ -279,19 +297,22 @@ class GroupCallViewModel(
                 if (epoch != generation || peerEpochs[peerId] != peerEpoch) return@launch
                 when (connection) {
                     PeerConnection.PeerConnectionState.CONNECTED -> {
-                        peerDeadlines.remove(peerId)?.cancel()
-                        state.update { it.copy(connectedParticipantIds = it.connectedParticipantIds + peerId, connectedAtElapsedMs = it.connectedAtElapsedMs ?: android.os.SystemClock.elapsedRealtime(), error = null) }
+                        onPeerConnected(peerId)
                         val callId = state.value.callId
                         if (callId != null) api?.let { service -> runCatching { service.connected(callId) } }
                     }
-                    PeerConnection.PeerConnectionState.DISCONNECTED -> armPeerDeadline(peerId, 15_000)
+                    PeerConnection.PeerConnectionState.DISCONNECTED -> {
+                        state.update { it.copy(connectedParticipantIds = it.connectedParticipantIds - peerId) }
+                        schedulePeerRecovery(peerId, 5_000)
+                        checkMediaOrphan()
+                    }
                     PeerConnection.PeerConnectionState.FAILED -> failPeer(peerId, "Participant disconnected")
                     else -> Unit
                 }
             } }, sharedMedia = media)
         if (!client.start(state.value.media == CallMedia.VIDEO)) { client.close(); return null }
         peers[peerId] = client
-        armPeerDeadline(peerId, 20_000)
+        armPeerDeadline(peerId, 30_000)
         if (initiateOffer) {
             negotiations[peerId] = offerEpoch ?: UUID.randomUUID().toString()
             client.createOffer(onSdp = { if (epoch == generation && peerEpochs[peerId] == peerEpoch) send(peerId, CallSignalTypes.OFFER, it) },
@@ -312,24 +333,79 @@ class GroupCallViewModel(
             ?: signalSender?.invoke(conv, id, type, peerId, payload)
     }
 
+    internal fun onPeerConnected(peerId: Long, connectedAt: Long = android.os.SystemClock.elapsedRealtime()) {
+        if (!consented || peerId !in state.value.participantIds) return
+        mediaOrphanJob?.cancel(); mediaOrphanJob = null
+        peerRecoveryJobs.remove(peerId)?.cancel()
+        peerRecoveryAttempts.remove(peerId)
+        peerDeadlines.remove(peerId)?.cancel()
+        state.update {
+            val connected = it.connectedParticipantIds + peerId
+            val allConnected = connected.containsAll(it.participantIds - localId)
+            it.copy(connectedParticipantIds = connected, connectedAtElapsedMs = it.connectedAtElapsedMs ?: connectedAt,
+                peerFailures = if (allConnected) emptyMap() else it.peerFailures - peerId,
+                error = if (allConnected) null else it.error)
+        }
+    }
+
+    internal fun onPeerTimedOut(peerId: Long) {
+        if (!consented || peerId !in state.value.participantIds) return
+        state.update { it.copy(peerFailures = it.peerFailures + (peerId to GroupPeerFailure.TIMEOUT)) }
+        schedulePeerRecovery(peerId, 0)
+    }
+
     private fun armPeerDeadline(peerId: Long, millis: Long) {
         peerDeadlines.remove(peerId)?.cancel()
-        peerDeadlines[peerId] = scope.launch { delay(millis); failPeer(peerId, "Participant connection timed out") }
+        peerDeadlines[peerId] = scope.launch {
+            delay(millis)
+            // Keep the peer alive: delayed ICE may still connect after the grace period.
+            onPeerTimedOut(peerId)
+        }
     }
 
     private fun failPeer(peerId: Long, message: String) {
-        removePeer(peerId)
-        state.update { it.copy(error = message) }
+        UserErrors.report("GroupCallViewModel", "Call peer $peerId", IllegalStateException(message))
+        state.update { it.copy(connectedParticipantIds = it.connectedParticipantIds - peerId, peerFailures = it.peerFailures + (peerId to GroupPeerFailure.DISCONNECTED)) }
+        schedulePeerRecovery(peerId, 0)
+        checkMediaOrphan()
     }
 
     fun retryPeer(peerId: Long) {
         if (peerId !in state.value.participantIds || !consented) return
-        reconnectCall()
+        peerRecoveryAttempts.remove(peerId)
+        schedulePeerRecovery(peerId, 0)
+    }
+
+    private fun checkMediaOrphan() {
+        if (state.value.connectedAtElapsedMs == null || state.value.connectedParticipantIds.isNotEmpty() || mediaOrphanJob?.isActive == true) return
+        mediaOrphanJob = scope.launch {
+            delay(20_000)
+            if (consented && state.value.connectedParticipantIds.isEmpty()) leaveCall()
+        }
+    }
+
+    private fun schedulePeerRecovery(peerId: Long, waitMs: Long) {
+        if (!consented || peerId !in state.value.participantIds || peerRecoveryJobs[peerId]?.isActive == true) return
+        val epoch = generation
+        peerRecoveryJobs[peerId] = scope.launch {
+            delay(waitMs)
+            if (epoch != generation || !consented || peerId !in state.value.participantIds || peerId in state.value.connectedParticipantIds) return@launch
+            val attempts = peerRecoveryAttempts[peerId] ?: 0
+            if (attempts >= 3) return@launch
+            peerRecoveryAttempts[peerId] = attempts + 1
+            // A fresh peer creates new ICE credentials; only this pair renegotiates.
+            peerRecoveryJobs.remove(peerId)
+            peerRecovery.restart(setOf(peerId))
+        }
     }
 
     fun reconnectCall() {
         if (recoveryJob?.isActive == true || state.value.phase == GroupCallPhase.JOINING) return
         val current = state.value
+        if (current.phase == GroupCallPhase.JOINED && current.peerFailures.isNotEmpty()) {
+            current.peerFailures.keys.forEach(::retryPeer)
+            return
+        }
         val callId = current.callId ?: return
         val conversationId = current.conversationId ?: return
         val app = context
@@ -337,7 +413,7 @@ class GroupCallViewModel(
         val service = api ?: return
         val epoch = ++generation
         transportDeadline?.cancel()
-        state.update { it.copy(phase = GroupCallPhase.RECONNECTING, error = null) }
+        state.update { it.copy(phase = GroupCallPhase.RECONNECTING, error = null, peerFailures = emptyMap()) }
         peers.keys.toList().forEach(::removePeer)
         negotiations.clear(); pendingIce.clear(); receivedOffers.clear(); receivedAnswers.clear()
         recoveryJob = scope.launch {
@@ -357,7 +433,7 @@ class GroupCallViewModel(
                 throw cancelled
             } catch (failure: Exception) {
                 if (generation == epoch && state.value.callId == callId)
-                    state.update { it.copy(phase = GroupCallPhase.ERROR, error = failure.message ?: "Call unavailable") }
+                    state.update { it.copy(phase = GroupCallPhase.ERROR, error = UserErrors.report("GroupCallViewModel", "Call unavailable", failure)) }
             }
         }
     }
@@ -399,6 +475,7 @@ class GroupCallViewModel(
     }
 
     private fun removePeer(peerId: Long) {
+        peerRecoveryJobs.remove(peerId)?.cancel()
         peerEpochs.remove(peerId)
         receivedOffers.removeAll { it.first == peerId }
         receivedAnswers.removeAll { it.first == peerId }
@@ -415,18 +492,21 @@ class GroupCallViewModel(
         generation++
         recoveryJob?.cancel(); recoveryJob = null
         consented = false
+        heartbeatJob?.cancel(); heartbeatJob = null
+        mediaOrphanJob?.cancel(); mediaOrphanJob = null
         namesJob?.cancel(); invitationDeadline?.cancel(); transportDeadline?.cancel()
         peers.keys.toList().forEach(::removePeer)
         negotiations.clear()
         receivedOffers.clear()
         receivedAnswers.clear()
         pendingIce.clear()
+        peerRecoveryJobs.values.forEach { it.cancel() }; peerRecoveryJobs.clear(); peerRecoveryAttempts.clear()
         peerRecovery.clear()
         media?.close(); media = null
         localTrack.value = null
         focus?.abandon(); focus = null
         CallSessionRuntime.release(state.value.callId)
-        state.update { it.copy(phase = phase, participantIds = emptySet(), connectedParticipantIds = emptySet()) }
+        state.update { it.copy(phase = phase, participantIds = emptySet(), connectedParticipantIds = emptySet(), peerFailures = emptyMap()) }
     }
 
     override fun onCleared() {

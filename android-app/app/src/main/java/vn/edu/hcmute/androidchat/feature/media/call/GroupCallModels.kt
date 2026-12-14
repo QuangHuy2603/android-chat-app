@@ -1,6 +1,7 @@
 package vn.edu.hcmute.androidchat.feature.media.call
 
 enum class GroupCallPhase { IDLE, RINGING, JOINING, JOINED, RECONNECTING, LEFT, ERROR }
+enum class GroupPeerFailure { TIMEOUT, DISCONNECTED }
 
 data class GroupCallUiState(
     val callId: String? = null,
@@ -17,7 +18,9 @@ data class GroupCallUiState(
     val expiresAt: String? = null,
     val participantNames: Map<Long, String> = emptyMap(),
     val speakerEnabled: Boolean = true,
-    val connectedAtElapsedMs: Long? = null
+    val connectedAtElapsedMs: Long? = null,
+    val peerFailures: Map<Long, GroupPeerFailure> = emptyMap(),
+    val callerId: Long? = null
 )
 
 class GroupCallController {

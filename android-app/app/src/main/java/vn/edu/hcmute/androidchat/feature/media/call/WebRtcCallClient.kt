@@ -36,7 +36,8 @@ open class WebRtcCallClient(
     private val onRemoteVideoTrack: (VideoTrack?) -> Unit = {},
     private val onConnectionStateChanged: (PeerConnection.PeerConnectionState) -> Unit = {},
     private val onLocalVideoTrack: (VideoTrack?) -> Unit = {},
-    private val sharedMedia: LocalCallMedia? = null
+    private val sharedMedia: LocalCallMedia? = null,
+    private val onRemoteCameraEnabled: (Boolean) -> Unit = {}
 ) {
     private fun onNativeThread() = NativeWebRtcRuntime.isNativeThread
     private fun deliver(block: () -> Unit) = NativeWebRtcRuntime.deliver { if (!isClosed) block() }
@@ -53,6 +54,8 @@ open class WebRtcCallClient(
     private var videoCapturer: VideoCapturer? = null
     private var surfaceTextureHelper: SurfaceTextureHelper? = null
     private var localVideoTrack: VideoTrack? = null
+    private var cameraStateChannel: DataChannel? = null
+    private var localCameraEnabled = true
 
     private var remoteDescriptionSet = false
     private val pendingIceCandidates = CopyOnWriteArrayList<IceCandidate>()
@@ -89,6 +92,27 @@ open class WebRtcCallClient(
             val pc = factory.createPeerConnection(rtcConfig, createObserver())
                 ?: return@runCatching false
             peerConnection = pc
+            if (isVideo && sharedMedia == null) {
+                cameraStateChannel = pc.createDataChannel("camera-state", DataChannel.Init().apply {
+                    negotiated = true
+                    id = 0
+                    ordered = true
+                })?.also { channel ->
+                    channel.registerObserver(object : DataChannel.Observer {
+                        override fun onBufferedAmountChange(previousAmount: Long) {}
+                        override fun onStateChange() {
+                            NativeWebRtcRuntime.execute { if (!isClosed) sendCameraState() }
+                        }
+                        override fun onMessage(buffer: DataChannel.Buffer) {
+                            if (isClosed || buffer.binary || buffer.data.remaining() > 32) return
+                            val bytes = ByteArray(buffer.data.remaining())
+                            buffer.data.get(bytes)
+                            val enabled = CameraStateMessage.decode(bytes.toString(Charsets.UTF_8)) ?: return
+                            deliver { onRemoteCameraEnabled(enabled) }
+                        }
+                    })
+                }
+            }
 
             if (sharedMedia != null) {
                 pc.addTrack(sharedMedia.audioTrack, listOf(STREAM_ID))
@@ -236,6 +260,14 @@ open class WebRtcCallClient(
         }
     }
 
+    private fun nativeError(operation: String, detail: String?): String {
+        val diagnostic = detail.orEmpty().substringBefore('\n')
+            .replace(Regex("(?i)(v=0|a=ice-|a=fingerprint|candidate:).*"), "[SDP omitted]")
+            .take(200)
+        android.util.Log.w("CallWebRtc", "$operation: $diagnostic")
+        return "error_call"
+    }
+
     open fun createOffer(onSdp: (String) -> Unit, onError: (String) -> Unit = {}) {
         if (!onNativeThread()) { NativeWebRtcRuntime.execute { createOffer(onSdp, onError) }; return }
         if (isClosed) return
@@ -257,15 +289,15 @@ open class WebRtcCallClient(
                     }
                     pc.setLocalDescription(object : SimpleSdpObserver() {
                         override fun onSetSuccess() { deliver { onSdp(sdp.description) } }
-                        override fun onSetFailure(error: String?) = deliver { onError(error ?: "Failed to set local offer") }
+                        override fun onSetFailure(error: String?) = deliver { onError(nativeError("Failed to set local offer", error)) }
                     }, sdp)
                 }
 
                 override fun onSetSuccess() {}
-                override fun onCreateFailure(error: String?) = deliver { onError(error ?: "Failed to create offer") }
-                override fun onSetFailure(error: String?) = deliver { onError(error ?: "Failed to set local offer") }
+                override fun onCreateFailure(error: String?) = deliver { onError(nativeError("Failed to create offer", error)) }
+                override fun onSetFailure(error: String?) = deliver { onError(nativeError("Failed to set local offer", error)) }
             }, constraints)
-        }.onFailure { failure -> deliver { onError(failure.message ?: "createOffer failed") } }
+        }.onFailure { failure -> deliver { onError(nativeError("createOffer failed", "${failure.javaClass.simpleName}: ${failure.message}")) } }
     }
 
     open fun createAnswer(onSdp: (String) -> Unit, onError: (String) -> Unit = {}) {
@@ -289,15 +321,15 @@ open class WebRtcCallClient(
                     }
                     pc.setLocalDescription(object : SimpleSdpObserver() {
                         override fun onSetSuccess() { deliver { onSdp(sdp.description) } }
-                        override fun onSetFailure(error: String?) = deliver { onError(error ?: "Failed to set local answer") }
+                        override fun onSetFailure(error: String?) = deliver { onError(nativeError("Failed to set local answer", error)) }
                     }, sdp)
                 }
 
                 override fun onSetSuccess() {}
-                override fun onCreateFailure(error: String?) = deliver { onError(error ?: "Failed to create answer") }
-                override fun onSetFailure(error: String?) = deliver { onError(error ?: "Failed to set local answer") }
+                override fun onCreateFailure(error: String?) = deliver { onError(nativeError("Failed to create answer", error)) }
+                override fun onSetFailure(error: String?) = deliver { onError(nativeError("Failed to set local answer", error)) }
             }, constraints)
-        }.onFailure { failure -> deliver { onError(failure.message ?: "createAnswer failed") } }
+        }.onFailure { failure -> deliver { onError(nativeError("createAnswer failed", "${failure.javaClass.simpleName}: ${failure.message}")) } }
     }
 
     open fun setRemoteDescription(
@@ -323,10 +355,10 @@ open class WebRtcCallClient(
                 }
 
                 override fun onSetFailure(error: String?) {
-                    deliver { onError(error ?: "Failed to set remote description") }
+                    deliver { onError(nativeError("Failed to set remote description", error)) }
                 }
             }, sessionDescription)
-        }.onFailure { failure -> deliver { onError(failure.message ?: "setRemoteDescription failed") } }
+        }.onFailure { failure -> deliver { onError(nativeError("setRemoteDescription failed", "${failure.javaClass.simpleName}: ${failure.message}")) } }
     }
 
     open fun addIceCandidate(sdpMid: String, sdpMLineIndex: Int, candidate: String) {
@@ -367,6 +399,7 @@ open class WebRtcCallClient(
     open fun setCameraEnabled(enabled: Boolean) {
         if (!onNativeThread()) { NativeWebRtcRuntime.execute { setCameraEnabled(enabled) }; return }
         if (isClosed) return
+        announceCameraEnabled(enabled)
         if (sharedMedia != null) { sharedMedia.setCameraEnabled(enabled); return }
         runCatching {
             localVideoTrack?.setEnabled(enabled)
@@ -379,6 +412,20 @@ open class WebRtcCallClient(
                 cameraCaptureRunning = false
             }
         }
+    }
+
+    open fun announceCameraEnabled(enabled: Boolean) {
+        if (!onNativeThread()) { NativeWebRtcRuntime.execute { announceCameraEnabled(enabled) }; return }
+        if (isClosed) return
+        localCameraEnabled = enabled
+        sendCameraState()
+    }
+
+    private fun sendCameraState() {
+        val channel = cameraStateChannel ?: return
+        if (channel.state() != DataChannel.State.OPEN) return
+        val bytes = CameraStateMessage.encode(localCameraEnabled).toByteArray(Charsets.UTF_8)
+        channel.send(DataChannel.Buffer(java.nio.ByteBuffer.wrap(bytes), false))
     }
 
     open fun switchCamera() {
@@ -402,6 +449,12 @@ open class WebRtcCallClient(
         receivedVideoTracks.forEach(CallVideoSinks::retire)
         receivedVideoTracks.clear()
         if (sharedMedia == null) CallVideoSinks.retire(localVideoTrack)
+        cameraStateChannel?.let { channel ->
+            runCatching { channel.unregisterObserver() }
+            runCatching { channel.close() }
+            runCatching { channel.dispose() }
+        }
+        cameraStateChannel = null
         runCatching { peerConnection?.close() }
         runCatching { peerConnection?.dispose() }
         peerConnection = null
@@ -465,7 +518,11 @@ open class WebRtcCallClient(
         fun defaultIceServers(): List<PeerConnection.IceServer> = listOf(
             PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
             PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer()
-        )
+        ) + vn.edu.hcmute.androidchat.BuildConfig.WEBRTC_TURN_URLS.split(',')
+            .map { it.trim() }.filter { it.startsWith("turn:") || it.startsWith("turns:") }
+            .map { url -> PeerConnection.IceServer.builder(url)
+                .setUsername(vn.edu.hcmute.androidchat.BuildConfig.WEBRTC_TURN_USERNAME)
+                .setPassword(vn.edu.hcmute.androidchat.BuildConfig.WEBRTC_TURN_CREDENTIAL).createIceServer() }
 
         fun iceCandidateToJson(candidate: IceCandidate): String =
             JSONObject()

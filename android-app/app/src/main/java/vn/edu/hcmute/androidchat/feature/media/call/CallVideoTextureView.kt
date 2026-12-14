@@ -12,7 +12,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Texture composition supports overlapping video and rounded PiP without SurfaceView z-order. */
-internal class CallVideoTextureView(context: Context, private val sharedContext: EglBase.Context, private val label: String) :
+internal class CallVideoTextureView(context: Context, private val sharedContext: EglBase.Context, private val label: String,
+    private val onFirstFrame: () -> Unit = {}) :
     TextureView(context), TextureView.SurfaceTextureListener, VideoSink {
     private val renderer = EglRenderer("CallTexture-${System.identityHashCode(this)}")
     private val released = AtomicBoolean(false)
@@ -29,7 +30,10 @@ internal class CallVideoTextureView(context: Context, private val sharedContext:
     fun setMirror(mirror: Boolean) { if (acquired && !released.get()) renderer.setMirror(mirror) }
     override fun onFrame(frame: VideoFrame) {
         if (!acquired || released.get()) return
-        if (firstFrame.compareAndSet(false, true)) android.util.Log.d("CallWebRtc", "first frame renderer=$label")
+        if (firstFrame.compareAndSet(false, true)) {
+            android.util.Log.d("CallWebRtc", "first frame renderer=$label")
+            post { if (!released.get()) onFirstFrame() }
+        }
         renderer.onFrame(frame)
     }
 

@@ -11,6 +11,25 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CallViewModelTest {
+    @Test fun remoteCameraStateResetsBetweenCallsAndDoesNotAffectAudioCalls() {
+        val vm = CallViewModel(timerDispatcher = StandardTestDispatcher())
+        vm.startOutgoing(8, CallMedia.VIDEO, "video-one")
+        vm.markConnected()
+        vm.onRemoteCameraChanged(false)
+        assertEquals(false, vm.uiState.value.remoteCameraEnabled)
+        assertEquals(CallPhase.CONNECTED, vm.uiState.value.phase)
+        vm.onRemoteCameraChanged(true)
+        assertTrue(vm.uiState.value.remoteCameraEnabled)
+        vm.onRemoteCameraChanged(false)
+        vm.end()
+        vm.showIncoming("video-two", 9, CallMedia.VIDEO)
+        assertTrue(vm.uiState.value.remoteCameraEnabled)
+        vm.end()
+        vm.startOutgoing(8, CallMedia.AUDIO, "audio")
+        vm.markConnected(); vm.onRemoteCameraChanged(false)
+        assertTrue(vm.uiState.value.remoteCameraEnabled)
+        vm.end()
+    }
     @Test fun permissionsRequireAudioAndCameraForVideoAndDuplicateInviteCannotReplaceActiveCall() {
         assertTrue(callPermissionsSatisfied(CallMedia.AUDIO,true,false))
         org.junit.Assert.assertFalse(callPermissionsSatisfied(CallMedia.VIDEO,true,false))

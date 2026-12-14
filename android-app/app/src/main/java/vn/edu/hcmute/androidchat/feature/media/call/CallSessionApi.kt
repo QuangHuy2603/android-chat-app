@@ -59,6 +59,7 @@ interface CallSessionApi {
     suspend fun end(callId: String): CallSessionSnapshot
     suspend fun end(callId: String, reason: String): CallSessionSnapshot = end(callId)
     suspend fun connected(callId: String) {}
+    suspend fun heartbeatGroup(callId: String) {}
     suspend fun joinGroup(callId: String): CallSessionSnapshot
     suspend fun leaveGroup(callId: String): CallSessionSnapshot
     suspend fun declineGroup(callId: String): CallSessionSnapshot
@@ -80,6 +81,7 @@ class HttpCallSessionApi(baseUrl: String, private val tokens: AuthTokenProvider)
     override suspend fun end(callId: String) = snapshot("/calls/end", JSONObject().put("callId", callId))
     override suspend fun end(callId: String, reason: String) = snapshot("/calls/end", JSONObject().put("callId", callId).put("reason", reason))
     override suspend fun connected(callId: String) { snapshot("/calls/connected", JSONObject().put("callId", callId)) }
+    override suspend fun heartbeatGroup(callId: String) { snapshot("/calls/group/${safeId(callId)}/heartbeat", JSONObject()) }
     override suspend fun joinGroup(callId: String) = snapshot("/calls/group/${safeId(callId)}/join", JSONObject())
     override suspend fun leaveGroup(callId: String) = snapshot("/calls/group/${safeId(callId)}/leave", JSONObject())
     override suspend fun declineGroup(callId: String) = snapshot("/calls/group/${safeId(callId)}/decline", JSONObject())
