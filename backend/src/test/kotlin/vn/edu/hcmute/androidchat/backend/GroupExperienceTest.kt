@@ -39,7 +39,7 @@ class GroupExperienceTest {
         assertEquals("New group", repository.listConversations(30, 100).single().name)
     }
 
-    @Test fun renameValidatesRoleAndNameAndTransferKeepsOneOwner() = runBlocking {
+    @Test fun renameValidatesRoleAndNameAndTransferKeepsOneOwner() = runBlocking<Unit> {
         val repository = repository()
         assertIs<GroupOpResult.Ok<*>>(repository.renameGroup(20, 65, " Nhóm mới ", now))
         assertEquals("Nhóm mới", repository.listConversations(30, 100).single().name)

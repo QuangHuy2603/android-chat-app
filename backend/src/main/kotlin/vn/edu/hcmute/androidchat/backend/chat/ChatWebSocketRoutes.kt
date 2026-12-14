@@ -35,6 +35,11 @@ class ChatSessionRegistry(
     private val decoratePayload: suspend (type: String, payload: JsonElement) -> JsonElement = { _, payload -> payload }
 ) {
     private val sessionsByUser = ConcurrentHashMap<Long, MutableSet<DefaultWebSocketServerSession>>()
+    suspend fun disconnectUser(userId: Long) {
+        for (session in sessionsByUser[userId].orEmpty().toList()) {
+            runCatching { session.close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Session revoked")) }
+        }
+    }
 
     fun register(userId: Long, session: DefaultWebSocketServerSession): Boolean {
         val set = sessionsByUser.computeIfAbsent(userId) { ConcurrentHashMap.newKeySet() }

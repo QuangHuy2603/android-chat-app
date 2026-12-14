@@ -1,5 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.chat.viewmodel
 
+import vn.edu.hcmute.androidchat.core.ui.UserErrors
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +42,7 @@ class ChatListViewModel(
     private var activeCurrentUserId: Long = 0L
     private var activeConversationId: Long? = null
     private var lastBaseUrl: String? = null
+    private val profileUpdates = mutableMapOf<Long, ChatServerEvent.ProfileUpdated>()
     private val peerPresenceByUserId = mutableMapOf<Long, Pair<Boolean, String?>>()
     private val _peerPresence = MutableStateFlow<Map<Long, Pair<Boolean, String?>>>(emptyMap())
     val peerPresence = _peerPresence.asStateFlow()
@@ -114,11 +116,12 @@ class ChatListViewModel(
         conversationLoadJob = viewModelScope.launch {
             val cached = runCatching { localCache?.getConversations().orEmpty() }.getOrDefault(emptyList())
             currentCoroutineContext().ensureActive()
-            if (revision == conversationLoadRevision) _uiState.update { it.copy(conversations = cached) }
+            if (revision == conversationLoadRevision) _uiState.update { it.copy(conversations = applyCachedPresence(cached)) }
         }
     }
 
     fun loadConversations(baseUrl: String, accessToken: String) {
+        profileUpdates.clear()
         lastBaseUrl = baseUrl
         conversationLoadJob?.cancel()
         val revision = ++conversationLoadRevision
@@ -150,7 +153,7 @@ class ChatListViewModel(
                 setConversations(page.items)
                 runCatching { localCache?.saveConversations(_uiState.value.conversations) }
             }.onFailure { err ->
-                setError(err.message ?: "Failed to load conversations")
+                setError(UserErrors.report("ChatListViewModel", "Failed to load conversations", err))
             }
         }
     }
@@ -226,7 +229,7 @@ class ChatListViewModel(
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                if (revision == messageSearchRevision) setError(failure.message ?: "Failed to search messages")
+                if (revision == messageSearchRevision) setError(UserErrors.report("ChatListViewModel", "Failed to search messages", failure))
             }
         }
     }
@@ -284,14 +287,15 @@ class ChatListViewModel(
                     // Revert optimistic pin if server rejects
                     togglePinLocal(conversationId)
                     runCatching { localCache?.saveConversations(_uiState.value.conversations) }
-                    setError(err.message ?: "Failed to update pin")
+                    setError(UserErrors.report("ChatListViewModel", "Failed to update pin", err))
                 }
         }
     }
 
     private fun applyCachedPresence(conversations: List<ConversationUiModel>): List<ConversationUiModel> {
-        if (peerPresenceByUserId.isEmpty()) return conversations
-        return conversations.map { conv ->
+        return conversations.map { original ->
+            val profile = profileUpdates[original.peerUserId].takeIf { original.type == ConversationType.DIRECT }
+            val conv = if (profile != null) original.copy(title = profile.displayName, avatarUrl = profile.avatarUrl) else original
             val peerId = conv.peerUserId
             val cached = if (conv.type == ConversationType.DIRECT && peerId != null) {
                 peerPresenceByUserId[peerId]
@@ -309,9 +313,27 @@ class ChatListViewModel(
         }
     }
 
+    private val clearedThrough = mutableMapOf<Long,Long>()
+    fun onHistoryCleared(conversationId: Long, beforeId: Long) {
+        if ((clearedThrough[conversationId] ?: -1) >= beforeId) return
+        clearedThrough[conversationId] = maxOf(clearedThrough[conversationId] ?: 0, beforeId)
+        conversationLoadRevision++; conversationLoadJob?.cancel()
+        messageSearchRevision++; messageSearchJob?.cancel()
+        _uiState.update { it.copy(conversations=it.conversations.filter { c->c.id!=conversationId },
+            searchMessageResults=it.searchMessageResults.filter { m->m.conversationId!=conversationId }, isLoading=false) }
+        viewModelScope.launch { localCache?.clearConversation(conversationId,beforeId) }
+    }
+
     private fun handleServerEvent(event: ChatServerEvent) {
         when (event) {
+            is ChatServerEvent.ProfileUpdated -> {
+                profileUpdates[event.userId] = event
+                _uiState.update { it.copy(conversations = applyCachedPresence(it.conversations)) }
+                viewModelScope.launch { runCatching { localCache?.saveConversations(_uiState.value.conversations) } }
+            }
+            is ChatServerEvent.HistoryCleared -> onHistoryCleared(event.conversationId,event.clearedBeforeMessageId)
             is ChatServerEvent.MessageCreated -> {
+                if (event.id <= (clearedThrough[event.conversationId] ?: -1)) return
                 if (_uiState.value.conversations.none { it.id == event.conversationId }) reloadConversations()
                 val isIncoming = activeCurrentUserId == 0L || event.senderId != activeCurrentUserId
                 val isInActiveRoom = event.conversationId == activeConversationId
@@ -323,6 +345,7 @@ class ChatListViewModel(
                                 item.copy(
                                     lastMessagePreview = ChatMessageFormatter.preview(event.type, event.content, event.metadataJson, event.senderName),
                                     lastMessageTime = event.createdAt,
+                                    lastMessageId = event.id,
                                     unreadCount = if (shouldIncrementUnread) item.unreadCount + 1 else item.unreadCount
                                 )
                             } else {
@@ -384,8 +407,9 @@ class ChatListViewModel(
             is ChatServerEvent.GroupMembersChanged -> reloadConversations()
 
             is ChatServerEvent.Error -> {
-                if (event.code != "WS_CONNECTION_FAILED") {
-                    setError(event.message)
+                // Request errors belong to their sender, not the conversation list.
+                if (event.requestId.isNullOrBlank() && event.code != "WS_CONNECTION_FAILED") {
+                    setError(UserErrors.event("ChatListViewModel", event.code))
                 }
             }
             else -> Unit

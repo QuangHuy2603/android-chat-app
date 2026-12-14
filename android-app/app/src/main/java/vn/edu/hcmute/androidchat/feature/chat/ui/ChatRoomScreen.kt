@@ -1,5 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.chat.ui
 
+import vn.edu.hcmute.androidchat.core.ui.UserErrors
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import android.content.Intent
@@ -145,6 +146,7 @@ fun ChatRoomScreen(
     onSendClick: () -> Unit,
     modifier: Modifier = Modifier,
     onNoticeShown: (Long) -> Unit = {},
+    avatarBaseUrl: String = "",
     onAttachMediaClick: (() -> Unit)? = null,
     voiceState: VoiceUiState? = null,
     hasMicrophonePermission: Boolean = false,
@@ -185,6 +187,8 @@ fun ChatRoomScreen(
     onAttachBatchMediaClick: (() -> Unit)? = null,
     onAttachLocationClick: (() -> Unit)? = null,
     onOpenStickerClick: () -> Unit = {},
+    onJoinGroupCall: () -> Unit = {},
+    canDirectCall: Boolean = false,
     onVoiceCallClick: () -> Unit = {},
     onVideoCallClick: () -> Unit = {},
     onGroupMembersClick: () -> Unit = {},
@@ -227,14 +231,25 @@ fun ChatRoomScreen(
     LaunchedEffect(uiState.errorMessage) {
         val err = uiState.errorMessage
         if (!err.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(err)
+            snackbarHostState.showSnackbar(UserErrors.text(context, err))
         }
     }
 
     var lastAutoScrolledTarget by rememberSaveable(uiState.conversationId) { mutableStateOf<Long?>(null) }
+    var initialScrollDone by rememberSaveable(uiState.conversationId) { mutableStateOf(false) }
+    LaunchedEffect(uiState.conversationId, uiState.messages.size, uiState.initialHistoryLoaded, uiState.navigationTargetMessageId) {
+        if (!initialScrollDone && uiState.initialHistoryLoaded && uiState.messages.isNotEmpty() &&
+            uiState.navigationTargetMessageId == null
+        ) {
+            val lastItemIndex = uiState.messages.lastIndex + if (uiState.hasMoreHistory) 1 else 0
+            listState.scrollToItem(lastItemIndex)
+            initialScrollDone = true
+        }
+    }
     LaunchedEffect(uiState.navigationTargetMessageId, uiState.messages.size) {
         val target = uiState.navigationTargetMessageId
         if (target != null && target != lastAutoScrolledTarget) {
+            initialScrollDone = true
             val index = uiState.messages.indexOfFirst { it.serverId == target }
             if (index >= 0) {
                 listState.animateScrollToItem(index + if (uiState.hasMoreHistory) 1 else 0)
@@ -270,8 +285,23 @@ fun ChatRoomScreen(
                     onVoice=onVoiceCallClick,
                     onVideo=onVideoCallClick,
                     onInfo=infoAction,
+                    callsEnabled=canDirectCall,
+                    avatarUrl=uiState.avatarUrl, avatarBaseUrl=avatarBaseUrl,
                     subtitle=roomSubtitleInfo(uiState).first
                 )
+
+                uiState.activeGroupCall?.takeIf { !it.isTerminal() && it.activeParticipantIds.isNotEmpty() }?.let { call ->
+                    Surface(color = MaterialTheme.colorScheme.primaryContainer) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.group_call_ongoing), style = MaterialTheme.typography.titleSmall)
+                                Text(stringResource(R.string.group_call_participant_count, call.activeParticipantIds.size), style = MaterialTheme.typography.bodySmall)
+                            }
+                            Button(onClick = onJoinGroupCall) { Text(stringResource(R.string.stable_call_join)) }
+                        }
+                    }
+                }
 
                 if (showSearchBar) {
                     InRoomSearchBar(

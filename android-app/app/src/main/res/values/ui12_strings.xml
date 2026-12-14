@@ -2,20 +2,10 @@
 <resources>
     <string name="ui12_info">Conversation info</string>
     <string name="ui12_edit">Edit</string>
-    <string name="ui12_unavailable">Preview — not available yet</string>
-    <string name="ui12_preview_notice">UI preview · These options are not available yet</string>
+    <string name="ui12_unavailable">Not available</string>
     <string name="ui12_search">Find messages</string>
-    <string name="ui12_profile">View profile</string>
-    <string name="ui12_mute">Mute notifications</string>
     <string name="ui12_media">Photos, files, links</string>
     <string name="ui12_media_empty">No attachments in the loaded messages</string>
     <string name="ui12_loaded_media">Attachments from loaded messages</string>
-    <string name="ui12_common_groups">Groups in common</string>
-    <string name="ui12_add_to_group">Add %1$s to a group</string>
     <string name="ui12_notifications">Notifications</string>
-    <string name="ui12_classify">Sort and categorize</string>
-    <string name="ui12_translate">Translate conversation</string>
-    <string name="ui12_hide">Hide conversation</string>
-    <string name="ui12_protect">Protect conversation</string>
-    <string name="ui12_report">Report</string>
 </resources>

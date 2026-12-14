@@ -1,5 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.chat.ui
 
+import vn.edu.hcmute.androidchat.core.ui.UserErrors
 import vn.edu.hcmute.androidchat.feature.contacts.viewmodel.ContactsUiState
 import vn.edu.hcmute.androidchat.feature.auth.model.User
 import androidx.compose.material3.TextButton
@@ -98,6 +99,7 @@ fun ChatListScreen(
     onConversationClick: (ConversationUiModel) -> Unit,
     modifier: Modifier = Modifier,
     onTogglePinClick: (ConversationUiModel) -> Unit = {},
+    avatarBaseUrl: String = "",
 ) {
     var selectedFilter by rememberSaveable { mutableStateOf(ChatFilterTab.ALL) }
 
@@ -161,7 +163,7 @@ fun ChatListScreen(
                         .padding(horizontal = 16.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = uiState.errorMessage,
+                        text = UserErrors.text(uiState.errorMessage),
                         color = ChatStitchTokens.AlertRed,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -187,7 +189,7 @@ fun ChatListScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = uiState.errorMessage,
+                            text = UserErrors.text(uiState.errorMessage),
                             color = ChatStitchTokens.AlertRed
                         )
                     }
@@ -211,6 +213,7 @@ fun ChatListScreen(
                     LazyColumn(modifier = Modifier.fillMaxSize().testTag("chat_conversation_list")) {
                         items(displayedConversations, key = { it.id }) { conversation ->
                             ConversationRow(
+                                avatarBaseUrl = avatarBaseUrl,
                                 conversation = conversation,
                                 onClick = { onConversationClick(conversation) },
                                 onTogglePinClick = { onTogglePinClick(conversation) }
@@ -253,7 +256,8 @@ private fun ChatFilterChip(
 private fun ConversationRow(
     conversation: ConversationUiModel,
     onClick: () -> Unit,
-    onTogglePinClick: () -> Unit = {}
+    onTogglePinClick: () -> Unit = {},
+    avatarBaseUrl: String = ""
 ) {
     var menuExpanded by rememberSaveable(conversation.id) { mutableStateOf(false) }
 
@@ -273,20 +277,8 @@ private fun ConversationRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(contentAlignment = Alignment.BottomEnd) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(ChatStitchTokens.SoftBlueContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = conversation.title.firstOrNull()?.uppercase() ?: "?",
-                        color = ChatStitchTokens.BrandBlue,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
-                    )
-                }
+                UserAvatar(conversation.avatarUrl, conversation.title, avatarBaseUrl, 48.dp,
+                    containerColor = ChatStitchTokens.SoftBlueContainer, contentColor = ChatStitchTokens.BrandBlue)
                 if (conversation.isOnline) {
                     Box(
                         modifier = Modifier

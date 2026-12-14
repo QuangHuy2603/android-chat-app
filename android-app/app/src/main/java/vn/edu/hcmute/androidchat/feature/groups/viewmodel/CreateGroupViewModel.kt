@@ -1,5 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.groups.viewmodel
 
+import vn.edu.hcmute.androidchat.core.ui.UserErrors
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,7 +65,7 @@ class CreateGroupViewModel(
         val current = _uiState.value
         if (current.isSubmitting) return
         if (!current.canCreateGroup) {
-            _uiState.update { it.copy(errorMessage = "Group name and at least 2 peers are required") }
+            _uiState.update { it.copy(errorMessage = "error_group_validation") }
             return
         }
         val signature = current.groupName.trim() to current.selectedMemberIds.toSet()
@@ -96,7 +97,7 @@ class CreateGroupViewModel(
                 if (!uncertain) uncertainSubmissions.remove(signature)
                 _uiState.update {
                     it.copy(isSubmitting = false, outcomeUncertain = uncertain,
-                        errorMessage = if (uncertain) "group_outcome_uncertain" else err.message ?: "Failed to create group")
+                        errorMessage = if (uncertain) "group_outcome_uncertain" else UserErrors.report("CreateGroupViewModel", "Failed to create group", err))
                 }
             }
         }

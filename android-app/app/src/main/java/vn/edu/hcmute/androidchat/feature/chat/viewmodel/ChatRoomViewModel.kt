@@ -1,5 +1,6 @@
 package vn.edu.hcmute.androidchat.feature.chat.viewmodel
 
+import vn.edu.hcmute.androidchat.core.ui.UserErrors
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -17,6 +18,7 @@ import vn.edu.hcmute.androidchat.feature.chat.data.ChatApiService
 import vn.edu.hcmute.androidchat.feature.chat.data.ChatLocalCache
 import vn.edu.hcmute.androidchat.feature.chat.data.ChatRealtimeTransport
 import vn.edu.hcmute.androidchat.feature.chat.data.ChatServerEvent
+import vn.edu.hcmute.androidchat.feature.chat.data.MessageSendRequestId
 import vn.edu.hcmute.androidchat.feature.chat.model.ChatMessageFormatter
 import vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance
 import vn.edu.hcmute.androidchat.feature.chat.model.ChatRoomNotice
@@ -37,7 +39,8 @@ class ChatRoomViewModel(
     private val transport: ChatRealtimeTransport? = null,
     private val apiService: ChatApiService? = null,
     private val localCache: ChatLocalCache? = null,
-    private val tokens: vn.edu.hcmute.androidchat.feature.auth.session.AuthTokenProvider? = null
+    private val tokens: vn.edu.hcmute.androidchat.feature.auth.session.AuthTokenProvider? = null,
+    private val calls: vn.edu.hcmute.androidchat.feature.media.call.CallSessionApi? = null
 ) : ViewModel() {
     private suspend fun currentAccessToken(): String = try {
         tokens?.accessToken().orEmpty()
@@ -52,6 +55,9 @@ class ChatRoomViewModel(
     val uiState: StateFlow<ChatRoomUiState> = _uiState.asStateFlow()
 
     private var refreshingMessageIds: MutableSet<Long>? = null
+    private val callSnapshots = mutableMapOf<String, vn.edu.hcmute.androidchat.feature.media.call.CallSessionSnapshot>()
+    private var activeCallLoadJob: Job? = null
+    private var callEventRevision = 0L
     private var roomGeneration = 0L
     private var roomVisible = false
     private var appearanceLoadJob: Job? = null
@@ -79,6 +85,7 @@ class ChatRoomViewModel(
                     val previous = _uiState.value.connectionState
                     onConnectionStateChanged(state)
                     if (state == WsConnectionState.CONNECTED && previous != WsConnectionState.CONNECTED) {
+                        refreshActiveGroupCall()
                         retryPendingMessages()
                         refreshActiveHistory()
                         sendReadReceiptsForUnread(_uiState.value.messages)
@@ -118,6 +125,7 @@ class ChatRoomViewModel(
             if (state.conversationId == conversationId) {
                 state.copy(
                     conversationTitle = title,
+                    initialHistoryLoaded = if (isReenteringOrSwitching) false else state.initialHistoryLoaded,
                     isGroup = isGroup,
                     peerUserId = peerUserId ?: state.peerUserId,
                     isPeerOnline = when {
@@ -143,7 +151,41 @@ class ChatRoomViewModel(
                 )
             }
         }
+        refreshActiveGroupCall()
         sendReadReceiptsForUnread(_uiState.value.messages)
+    }
+
+    private fun refreshActiveGroupCall() {
+        val service = calls ?: return
+        val current = _uiState.value
+        activeCallLoadJob?.cancel()
+        if (!current.isGroup || currentOpenConversationId == null) return
+        val epoch = roomGeneration
+        val events = callEventRevision
+        activeCallLoadJob = viewModelScope.launch {
+            try {
+                val snapshot = service.active(current.conversationId).firstOrNull { it.mode == "GROUP" && !it.isTerminal() && it.activeParticipantIds.isNotEmpty() }
+                if (roomGeneration == epoch && callEventRevision == events && currentOpenConversationId == current.conversationId) {
+                    snapshot?.let { callSnapshots[it.callId] = it }
+                    _uiState.update { it.copy(activeGroupCall = snapshot) }
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { UserErrors.report("ChatRoomViewModel", "Load active group call", failure) }
+        }
+    }
+
+    private fun applyCallSnapshot(snapshot: vn.edu.hcmute.androidchat.feature.media.call.CallSessionSnapshot) {
+        if (snapshot.mode != "GROUP") return
+        val previous = callSnapshots[snapshot.callId]
+        if (previous != null && (previous.revision > snapshot.revision || previous.isTerminal())) return
+        callSnapshots[snapshot.callId] = snapshot
+        callEventRevision++
+        _uiState.update { room ->
+            if (room.conversationId != snapshot.conversationId || !room.isGroup) room
+            else if (snapshot.isTerminal() || snapshot.activeParticipantIds.isEmpty()) {
+                if (room.activeGroupCall?.callId == snapshot.callId) room.copy(activeGroupCall = null) else room
+            } else room.copy(activeGroupCall = snapshot)
+        }
     }
 
     fun clearActiveConversation() {
@@ -167,6 +209,7 @@ class ChatRoomViewModel(
     }
 
     private fun invalidateRoomRequests() {
+        activeCallLoadJob?.cancel()
         roomGeneration++
         refreshingMessageIds = null
         historyJob?.cancel()
@@ -216,7 +259,11 @@ class ChatRoomViewModel(
             if (cached.isNotEmpty() && _uiState.value.messages.isEmpty()) {
                 _uiState.update { it.copy(messages = cached.filter { m -> m.conversationId == conversationId }) }
             }
-            val service = apiService ?: return@launch
+            val service = apiService
+            if (service == null) {
+                _uiState.update { it.copy(initialHistoryLoaded = true) }
+                return@launch
+            }
             if (_uiState.value.isGroup) loadGroupMemberNames(baseUrl, accessToken, conversationId, service)
             else if (_uiState.value.peerUserId == null) resolvePeerUserIdIfNeeded(baseUrl, accessToken, conversationId, currentUserId, service)
             loadPinnedMessages(baseUrl, accessToken)
@@ -253,8 +300,11 @@ class ChatRoomViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                if (isCurrentRoom(conversationId, generation)) _uiState.update { it.copy(isLoading = false, errorMessage = failure.message ?: "Failed to load history") }
+                if (isCurrentRoom(conversationId, generation)) _uiState.update { it.copy(isLoading = false, errorMessage = UserErrors.report("ChatRoomViewModel", "Failed to load history", failure)) }
             } finally {
+                if (isCurrentRoom(conversationId, generation)) {
+                    _uiState.update { it.copy(initialHistoryLoaded = true) }
+                }
                 if (refreshingMessageIds === changedDuringRefresh) refreshingMessageIds = null
             }
         }
@@ -279,7 +329,7 @@ class ChatRoomViewModel(
                     hasMoreHistory = page.hasMore, nextHistoryCursor = page.nextCursor) }
                 sendReadReceiptsForUnread(_uiState.value.messages)
                 localCache?.saveMessages(conversationId, _uiState.value.messages)
-            }.onFailure { failure -> _uiState.update { it.copy(isLoadingOlder = false, errorMessage = failure.message ?: "Failed to load older messages") } }
+            }.onFailure { failure -> _uiState.update { it.copy(isLoadingOlder = false, errorMessage = UserErrors.report("ChatRoomViewModel", "Failed to load older messages", failure)) } }
         }
     }
 
@@ -303,7 +353,7 @@ class ChatRoomViewModel(
             }
             if (isCurrentRoom(conversationId, generation)) {
                 _uiState.update { state -> state.copy(navigationTargetMessageId = messageId.takeIf { id -> state.messages.any { it.serverId == id } },
-                    errorMessage = if (state.messages.any { it.serverId == messageId }) state.errorMessage else "Message is unavailable") }
+                    errorMessage = if (state.messages.any { it.serverId == messageId }) state.errorMessage else "error_message_unavailable") }
             }
         }
     }
@@ -624,11 +674,12 @@ class ChatRoomViewModel(
             _uiState.update { state ->
                 state.copy(
                     messages = state.messages.map { msg ->
-                        if (msg.localId == localId) msg.copy(deliveryStatus = MessageDeliveryStatus.SENDING) else msg
+                        if (msg.localId == localId) msg.copy(deliveryStatus = MessageDeliveryStatus.SENDING, sendFailureCode = null) else msg
                     }
                 )
             }
         }
+        persistCurrentMessages()
         return sent
     }
 
@@ -641,6 +692,7 @@ class ChatRoomViewModel(
         val pending = _uiState.value.messages.filter {
             it.conversationId == currentConversationId &&
                 it.isFromCurrentUser &&
+                it.sendFailureCode == null &&
                 (it.deliveryStatus == MessageDeliveryStatus.FAILED || it.deliveryStatus == MessageDeliveryStatus.SENDING)
         }
         if (pending.isEmpty()) return
@@ -683,7 +735,8 @@ class ChatRoomViewModel(
                         msg.copy(
                             serverId = serverMessageId,
                             createdAt = serverCreatedAt,
-                            deliveryStatus = MessageDeliveryStatus.ACCEPTED
+                            deliveryStatus = nextMonotonicStatus(msg.deliveryStatus, MessageDeliveryStatus.ACCEPTED),
+                            sendFailureCode = null
                         )
                     } else {
                         msg
@@ -758,7 +811,7 @@ class ChatRoomViewModel(
                 .onFailure { err ->
                     if (!isCurrentRoom(conversationId, generation)) return@onFailure
 
-                    _uiState.update { it.copy(errorMessage = err.message ?: "Failed to edit message") }
+                    _uiState.update { it.copy(errorMessage = UserErrors.report("ChatRoomViewModel", "Failed to edit message", err)) }
                 }
         }
     }
@@ -790,7 +843,7 @@ class ChatRoomViewModel(
                 .onFailure { err ->
                     if (!isCurrentRoom(conversationId, generation)) return@onFailure
 
-                    _uiState.update { it.copy(errorMessage = err.message ?: "Failed to delete message") }
+                    _uiState.update { it.copy(errorMessage = UserErrors.report("ChatRoomViewModel", "Failed to delete message", err)) }
                 }
         }
     }
@@ -826,7 +879,7 @@ class ChatRoomViewModel(
                 .onFailure { err ->
                     if (!isCurrentRoom(conversationId, generation)) return@onFailure
 
-                    _uiState.update { it.copy(errorMessage = err.message ?: "Failed to recall message") }
+                    _uiState.update { it.copy(errorMessage = UserErrors.report("ChatRoomViewModel", "Failed to recall message", err)) }
                 }
         }
     }
@@ -857,7 +910,7 @@ class ChatRoomViewModel(
             }.onFailure { err ->
                     if (!isCurrentRoom(conversationId, generation)) return@onFailure
 
-                _uiState.update { it.copy(errorMessage = err.message ?: "Failed to forward message") }
+                _uiState.update { it.copy(errorMessage = UserErrors.report("ChatRoomViewModel", "Failed to forward message", err)) }
             }
         }
     }
@@ -880,7 +933,7 @@ class ChatRoomViewModel(
                         }) }
                         persistCurrentMessages()
                     }.onFailure { failure ->
-                        if (isCurrentRoom(conversationId, generation)) _uiState.update { it.copy(errorMessage = failure.message ?: "Failed to react") }
+                        if (isCurrentRoom(conversationId, generation)) _uiState.update { it.copy(errorMessage = UserErrors.report("ChatRoomViewModel", "Failed to react", failure)) }
                     }
             } finally {
                 if (generation == roomGeneration) reactionsInFlight.remove(key)
@@ -917,7 +970,7 @@ class ChatRoomViewModel(
                 _uiState.update { state -> state.copy(isSearching = false,
                     searchResults = ((if (cursor == null) emptyList() else state.searchResults) + page.items.filter { it.conversationId == conversationId }).distinctBy { it.serverId },
                     searchNextCursor = page.nextCursor, hasMoreSearch = page.hasMore) }
-            }.onFailure { failure -> _uiState.update { it.copy(isSearching = false, errorMessage = failure.message ?: "Search failed") } }
+            }.onFailure { failure -> _uiState.update { it.copy(isSearching = false, errorMessage = UserErrors.report("ChatRoomViewModel", "Search failed", failure)) } }
         }
     }
 
@@ -957,7 +1010,7 @@ class ChatRoomViewModel(
                 }
                 .onFailure { err ->
                     if (!isCurrentRoom(conversationId, generation)) return@onFailure
-                    _uiState.update { it.copy(errorMessage = err.message ?: "Failed to pin message") }
+                    _uiState.update { it.copy(errorMessage = UserErrors.report("ChatRoomViewModel", "Failed to pin message", err)) }
                 }
         }
     }
@@ -977,7 +1030,7 @@ class ChatRoomViewModel(
                     showNotice(ChatRoomNotice.UNPINNED)
                 }
                 .onFailure { err ->
-                    if (isCurrentRoom(conversationId, generation)) _uiState.update { it.copy(errorMessage = err.message ?: "Failed to unpin message") }
+                    if (isCurrentRoom(conversationId, generation)) _uiState.update { it.copy(errorMessage = UserErrors.report("ChatRoomViewModel", "Failed to unpin message", err)) }
                 }
         }
     }
@@ -1031,7 +1084,39 @@ class ChatRoomViewModel(
         }
     }
 
+    private val clearedThrough = mutableMapOf<Long,Long>()
+    fun onHistoryCleared(conversationId: Long, beforeId: Long) {
+        if ((clearedThrough[conversationId] ?: -1) >= beforeId) return
+        clearedThrough[conversationId] = maxOf(clearedThrough[conversationId] ?: 0, beforeId)
+        if (_uiState.value.conversationId == conversationId) {
+            invalidateRoomRequests()
+            _uiState.update { it.copy(messages=it.messages.filter { m->(m.serverId ?: 0)>beforeId },
+                pinnedMessageIds=emptyList(), searchResults=emptyList(), replyingToMessage=null, editingMessage=null,
+                isLoading=false, isLoadingOlder=false, hasMoreHistory=false, nextHistoryCursor=null) }
+        }
+        viewModelScope.launch { localCache?.clearConversation(conversationId,beforeId) }
+    }
+
     private fun handleServerEvent(event: ChatServerEvent) {
+        if (event is ChatServerEvent.ProfileUpdated) {
+            if (event.userId in groupMemberNamesByUserId) groupMemberNamesByUserId[event.userId] = event.displayName
+            _uiState.update { room ->
+                room.copy(
+                    conversationTitle = if (!room.isGroup && room.peerUserId == event.userId) event.displayName else room.conversationTitle,
+                    avatarUrl = if (!room.isGroup && room.peerUserId == event.userId) event.avatarUrl else room.avatarUrl,
+                    memberNamesByUserId = if (event.userId in room.memberNamesByUserId) room.memberNamesByUserId + (event.userId to event.displayName) else room.memberNamesByUserId
+                )
+            }
+            return
+        }
+        if (event is ChatServerEvent.CallSessionChanged) {
+            runCatching { vn.edu.hcmute.androidchat.feature.media.call.CallSessionSnapshot.parse(event.snapshotJson) }.getOrNull()?.let(::applyCallSnapshot)
+            return
+        }
+        if (event is ChatServerEvent.HistoryCleared) {
+            onHistoryCleared(event.conversationId,event.clearedBeforeMessageId); return
+        }
+        if (event is ChatServerEvent.MessageCreated && event.id <= (clearedThrough[event.conversationId] ?: -1)) return
         if (event is ChatServerEvent.AppearanceChanged) {
             if (currentOpenConversationId == event.appearance.conversationId) applyAppearance(event.appearance)
             return
@@ -1239,8 +1324,29 @@ class ChatRoomViewModel(
             }
 
             is ChatServerEvent.Error -> {
-                if (event.code != "WS_CONNECTION_FAILED") {
-                    _uiState.update { it.copy(errorMessage = event.message) }
+                val rejected = MessageSendRequestId.decode(event.requestId)
+                if (rejected != null) {
+                    val (conversationId, clientMessageId) = rejected
+                    if (conversationId == currentConversationId) {
+                        var changed = false
+                        _uiState.update { room -> room.copy(messages = room.messages.map { msg ->
+                            if (msg.clientMessageId == clientMessageId && msg.isFromCurrentUser && msg.serverId == null &&
+                                msg.deliveryStatus in setOf(MessageDeliveryStatus.SENDING, MessageDeliveryStatus.FAILED)) {
+                                changed = true
+                                msg.copy(deliveryStatus = MessageDeliveryStatus.FAILED, sendFailureCode = event.code)
+                            } else msg
+                        }) }
+                        if (changed) {
+                            if (roomVisible) _uiState.update { it.copy(errorMessage = "error_message_send_denied") }
+                            persistCurrentMessages()
+                        }
+                    } else {
+                        viewModelScope.launch { localCache?.markSendFailed(conversationId, clientMessageId, event.code) }
+                    }
+                    return
+                }
+                if (event.requestId.isNullOrBlank() && event.code != "WS_CONNECTION_FAILED") {
+                    _uiState.update { it.copy(errorMessage = UserErrors.event("ChatRoomViewModel", event.code)) }
                 }
             }
 

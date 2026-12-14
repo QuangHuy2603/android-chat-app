@@ -30,7 +30,7 @@
     <string name="ui19_block_calls">Chặn cuộc gọi</string>
     <string name="ui19_delete">Xóa trò chuyện</string>
     <string name="ui19_delete_question">Xóa trò chuyện với %1$s?</string>
-    <string name="ui19_delete_detail">Chỉ xóa khỏi danh sách trên thiết bị này. Lịch sử vẫn còn; mở lại từ Danh bạ để khôi phục.</string>
+    <string name="ui19_delete_detail">Xóa toàn bộ tin nhắn hiện có phía bạn và bỏ cuộc trò chuyện khỏi danh sách. Lịch sử của đối phương vẫn được giữ nguyên. Không thể hoàn tác.</string>
     <string name="ui19_password">Mật khẩu tài khoản hiện tại</string>
     <string name="ui19_wrong">Mật khẩu chưa đúng. Vui lòng thử lại.</string>
     <string name="ui19_error">Không thể hoàn tất. Kiểm tra kết nối/quyền truy cập rồi thử lại.</string>

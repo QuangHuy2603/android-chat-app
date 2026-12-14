@@ -39,6 +39,71 @@ import vn.edu.hcmute.androidchat.feature.chat.viewmodel.ChatRoomViewModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelsTest {
+    @Test fun profileEventUpdatesDirectTitleAvatarAndCacheWithoutRenamingGroup() = runTest {
+        val transport=FakeChatRealtimeTransport()
+        val cache=FakeChatLocalCache()
+        val list=ChatListViewModel(transport,localCache=cache)
+        val room=ChatRoomViewModel(transport)
+        list.setConversations(listOf(
+            ConversationUiModel(1,ConversationType.DIRECT,"Old",null,null,peerUserId=20),
+            ConversationUiModel(2,ConversationType.GROUP,"Group",null,null)))
+        room.openConversation(1,"Old",peerUserId=20)
+        transport.eventsFlow.emit(ChatServerEvent.ProfileUpdated(20,"New","/avatar/new.png"))
+        assertEquals("New",list.uiState.value.conversations[0].title)
+        assertEquals("Group",list.uiState.value.conversations[1].title)
+        assertEquals("New",room.uiState.value.conversationTitle)
+        assertEquals("/avatar/new.png",room.uiState.value.avatarUrl)
+        assertEquals("/avatar/new.png",cache.getConversations()[0].avatarUrl)
+        transport.eventsFlow.emit(ChatServerEvent.ProfileUpdated(20,"Newest",null))
+        assertNull(list.uiState.value.conversations[0].avatarUrl)
+    }
+
+    @Test fun groupCallBannerTracksLiveRosterAndIgnoresLateNonterminalSnapshot() = runTest {
+        val transport=FakeChatRealtimeTransport()
+        val room=ChatRoomViewModel(transport)
+        room.openConversation(50,"Group",isGroup=true)
+        suspend fun snapshot(revision:Int,state:String,participants:String) {
+            transport.eventsFlow.emit(ChatServerEvent.CallSessionChanged("call.group.left",
+                """{"callId":"call-1","conversationId":50,"callerId":10,"mode":"GROUP","media":"video","state":"$state","revision":$revision,"activeParticipantIds":[$participants]}"""))
+        }
+        snapshot(2,"ACTIVE","10,20")
+        assertEquals(2,room.uiState.value.activeGroupCall!!.activeParticipantIds.size)
+        snapshot(3,"ACTIVE","10")
+        assertEquals("call-1",room.uiState.value.activeGroupCall!!.callId)
+        snapshot(4,"ENDED","")
+        assertNull(room.uiState.value.activeGroupCall)
+        snapshot(3,"ACTIVE","10")
+        assertNull(room.uiState.value.activeGroupCall)
+    }
+
+    @Test fun historyClearInvalidatesRoomAndIgnoresOldRealtimeMessages() = runTest {
+        val transport=FakeChatRealtimeTransport()
+        val vm=ChatRoomViewModel(transport)
+        vm.openConversation(202,"Peer",currentUserId=42)
+        fun message(id:Long)=ChatServerEvent.MessageCreated(id,"message-$id",202,20,MessageType.TEXT,"body-$id","2026-12-10T00:00:00Z")
+        transport.eventsFlow.emit(message(5))
+        assertEquals(1,vm.uiState.value.messages.size)
+        transport.eventsFlow.emit(ChatServerEvent.HistoryCleared(202,5))
+        assertTrue(vm.uiState.value.messages.isEmpty())
+        transport.eventsFlow.emit(message(5))
+        assertTrue(vm.uiState.value.messages.isEmpty())
+        transport.eventsFlow.emit(message(6))
+        assertEquals(listOf(6L),vm.uiState.value.messages.map { it.serverId })
+    }
+
+    @Test fun realtimeAuthErrorsAreMappedInBothListAndRoom() = runTest {
+        val transport=FakeChatRealtimeTransport()
+        val list=ChatListViewModel(transport)
+        val room=ChatRoomViewModel(transport)
+        room.openConversation(202,"Peer",currentUserId=42)
+        transport.eventsFlow.emit(ChatServerEvent.Error(null,"WS_AUTH_RETRYING","Token refresh unavailable"))
+        assertEquals("error_session_retrying",list.uiState.value.errorMessage)
+        assertEquals("error_session_retrying",room.uiState.value.errorMessage)
+        transport.connectionStateFlow.value=WsConnectionState.CONNECTED
+        assertNull(list.uiState.value.errorMessage)
+        assertNull(room.uiState.value.errorMessage)
+    }
+
     private val testDispatcher = UnconfinedTestDispatcher()
 
     @Before
@@ -465,8 +530,8 @@ class ChatViewModelsTest {
 
         // Any explicit non-transient error clears as soon as WebSocket reconnects
         transport.eventsFlow.emit(ChatServerEvent.Error(null, "SERVER_ERR", "Tmp"))
-        assertEquals("Tmp", listVm.uiState.value.errorMessage)
-        assertEquals("Tmp", roomVm.uiState.value.errorMessage)
+        assertEquals("error_action", listVm.uiState.value.errorMessage)
+        assertEquals("error_action", roomVm.uiState.value.errorMessage)
 
         transport.connectionStateFlow.value = WsConnectionState.CONNECTED
         assertNull(listVm.uiState.value.errorMessage)
@@ -886,6 +951,38 @@ class ChatViewModelsTest {
             )
         )
         assertEquals("Tin nhắn thoại (2s)", listVm.uiState.value.conversations.single().lastMessagePreview)
+    }
+
+    @Test
+    fun initialHistoryWaitsForServerAfterCacheAndCompletesOffline() = runTest {
+        val response = CompletableDeferred<CursorPageResult<MessageUiModel>>()
+        val cache = FakeChatLocalCache()
+        cache.saveMessages(101, listOf(stableMessage(1, 101)))
+        val api = object : ChatApiService by FakeChatApiService() {
+            override suspend fun listMessages(baseUrl: String, accessToken: String, conversationId: Long, currentUserId: Long, cursor: String?, limit: Int) =
+                Result.success(response.await())
+        }
+        val vm = ChatRoomViewModel(apiService = api, localCache = cache)
+        vm.openConversation(101, "Peer", currentUserId = 42)
+        vm.loadInitialHistory("http://localhost", "token", 42)
+        assertEquals(listOf(1L), vm.uiState.value.messages.map { it.serverId })
+        assertFalse(vm.uiState.value.initialHistoryLoaded)
+        response.complete(CursorPageResult(listOf(stableMessage(1, 101), stableMessage(2, 101)), null, false))
+        assertTrue(vm.uiState.value.initialHistoryLoaded)
+        assertEquals(2L, vm.uiState.value.messages.last().serverId)
+        vm.clearActiveConversation()
+        vm.openConversation(101, "Peer", currentUserId = 42)
+        assertFalse(vm.uiState.value.initialHistoryLoaded)
+
+        val offlineApi = object : ChatApiService by FakeChatApiService() {
+            override suspend fun listMessages(baseUrl: String, accessToken: String, conversationId: Long, currentUserId: Long, cursor: String?, limit: Int): Result<CursorPageResult<MessageUiModel>> =
+                Result.failure(java.io.IOException("offline"))
+        }
+        val offline = ChatRoomViewModel(apiService = offlineApi, localCache = cache)
+        offline.openConversation(101, "Peer", currentUserId = 42)
+        offline.loadInitialHistory("http://localhost", "token", 42)
+        assertTrue(offline.uiState.value.initialHistoryLoaded)
+        assertEquals(2L, offline.uiState.value.messages.last().serverId)
     }
 
     @Test

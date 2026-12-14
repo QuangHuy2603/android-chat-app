@@ -20,7 +20,7 @@ object ChatRealtimeParser {
         content: String,
         type: MessageType = MessageType.TEXT,
         replyToId: Long? = null,
-        requestId: String = UUID.randomUUID().toString(),
+        requestId: String = MessageSendRequestId.encode(conversationId, clientMessageId),
         timestamp: String = Instant.now().toString(),
         mediaRef: Long? = null,
         metadataJson: String? = null
@@ -101,6 +101,9 @@ object ChatRealtimeParser {
             val payload = root.optJSONObject("payload") ?: return@runCatching null
 
             when (type) {
+                "user.profile_updated" -> ChatServerEvent.ProfileUpdated(payload.getLong("userId"), payload.getString("displayName"),
+                    payload.optString("avatarUrl").takeIf { it.isNotBlank() && it != "null" })
+                "conversation.history_cleared" -> ChatServerEvent.HistoryCleared(payload.getLong("conversationId"), payload.getLong("clearedBeforeMessageId"))
                 "conversation.appearance_changed" -> ChatServerEvent.AppearanceChanged(
                     vn.edu.hcmute.androidchat.feature.chat.model.ConversationAppearance(
                         payload.getLong("conversationId"), payload.getString("wallpaper"), payload.getLong("revision")))
