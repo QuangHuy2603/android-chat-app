@@ -12,6 +12,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import vn.edu.hcmute.androidchat.MainActivity
 import vn.edu.hcmute.androidchat.R
 import java.time.Instant
 
@@ -224,8 +225,7 @@ class ChatNotificationManager(private val context: Context) {
         callId: String?,
         friendRequestsUserId: Long? = null
     ): PendingIntent {
-        val intent = (context.packageManager.getLaunchIntentForPackage(context.packageName)
-            ?: Intent(Intent.ACTION_MAIN).setPackage(context.packageName)).apply {
+        val intent = Intent(context, MainActivity::class.java).apply {
             if (friendRequestsUserId != null) putExtra(EXTRA_FRIEND_REQUESTS_USER_ID, friendRequestsUserId)
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             if (conversationId != null && conversationId > 0L) {
