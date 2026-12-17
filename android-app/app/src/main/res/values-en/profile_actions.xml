@@ -2,6 +2,7 @@
 <resources>
     <string name="notify_resume">Turn notifications back on</string>
     <string name="calls_friends_only">Add each other as friends to make calls</string>
+    <string name="messages_friends_only">Add each other as friends to send messages</string>
     <string name="profile_relationship_unknown">Waiting to confirm friendship status</string>
     <string name="profile_request_unavailable">Cannot send a request from this link. Check privacy settings or scan the QR code again.</string>
 </resources>

@@ -9,7 +9,7 @@ import vn.edu.hcmute.androidchat.feature.auth.data.*
 import vn.edu.hcmute.androidchat.feature.auth.model.User
 import vn.edu.hcmute.androidchat.feature.auth.session.AuthTokenProvider
 
-data class OtherProfile(val user:User,val fields:Map<String,PersonalField>)
+data class OtherProfile(val user:User,val fields:Map<String,PersonalField>,val canMessage:Boolean=true)
 fun interface OtherProfileRepository { suspend fun fetch(peerUserId:Long):OtherProfile }
 class RemoteOtherProfileRepository(private val transport:AuthHttpTransport,private val tokens:AuthTokenProvider):OtherProfileRepository {
     override suspend fun fetch(peerUserId:Long):OtherProfile {
@@ -23,7 +23,8 @@ class RemoteOtherProfileRepository(private val transport:AuthHttpTransport,priva
         val info=json.getJSONObject("personalInformation")
         val fields=personalFieldKeys.associateWith { key -> val field=info.optJSONObject(key)
             PersonalField(field?.optString("value")?.takeUnless { it=="null" }.orEmpty()) }
-        return OtherProfile(user,fields)
+        val canMessage=json.optBoolean("canMessage",true)
+        return OtherProfile(user,fields,canMessage=canMessage)
     }
 }
 data class OtherProfileState(val peerId:Long?=null,val loading:Boolean=false,val profile:OtherProfile?=null,val failed:Boolean=false,val discoveryToken:String?=null,val friendRequestAllowed:Boolean=true)
