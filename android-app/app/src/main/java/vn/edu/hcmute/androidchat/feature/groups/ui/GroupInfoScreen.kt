@@ -77,8 +77,11 @@ import vn.edu.hcmute.androidchat.feature.chat.viewmodel.DirectInfoViewModel
             item {ConversationInfoMediaSection(messages,"group_info_media",showHeaderIcon=true)}
             item {HorizontalDivider()}
             item {GroupInfoRow(Icons.Default.People,stringResource(R.string.ui18_members,state.members.size),"group_info_members",onMembers)}
-            item {HorizontalDivider(Modifier.padding(vertical=8.dp))}
-            if (visibilityViewModel != null && visibilityState?.conversationId == state.conversationId) item { ConversationVisibilityControl(visibilityViewModel, "group_info", onHidden) }
+            item {HorizontalDivider()}
+            if (visibilityViewModel != null && visibilityState?.conversationId == state.conversationId) {
+                item { ConversationVisibilityControl(visibilityViewModel, "group_info", onHidden) }
+                item { HorizontalDivider() }
+            }
             item {GroupInfoRow(Icons.Default.Notifications,stringResource(R.string.ui12_notifications),"group_info_notifications",if(onNotificationChange!=null)({notificationsOpen=true})else null)}
         }
     }
@@ -109,5 +112,4 @@ import vn.edu.hcmute.androidchat.feature.chat.viewmodel.DirectInfoViewModel
         supportingContent=if(support==null)null else ({Text(support)}),
         trailingContent={if(onClick!=null)Icon(Icons.Default.ChevronRight,null)},
         modifier=Modifier.heightIn(min=64.dp).testTag(tag).then(if(onClick==null)Modifier.semantics(mergeDescendants=true){disabled();stateDescription=unavailable}else Modifier.clickable(role=Role.Button,onClick=onClick)))
-    HorizontalDivider(Modifier.padding(start=60.dp,end=20.dp))
 }
