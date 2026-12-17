@@ -176,7 +176,8 @@ internal class AuthService(
 
     fun otherUserProfile(ownerId: Long, viewerId: Long): OtherUserProfile {
         val fields = personalInformation(ownerId,viewerId)
-        return OtherUserProfile(currentUser(ownerId).toPublicUser(), fields)
+        val allowMessage = ownerId == viewerId || privacy.canMessage(viewerId, ownerId)
+        return OtherUserProfile(currentUser(ownerId).toPublicUser(), fields, canMessage = allowMessage)
     }
     fun personalInformation(ownerId: Long, viewerId: Long): PersonalInformation {
         currentUser(ownerId)

@@ -38,6 +38,7 @@ fun OtherUserProfileScreen(
     val blocked = relationship == ContactRelationship.BLOCKED
     val user = state.profile?.user ?: connections.blockedUsers.firstOrNull { it.id == state.peerId }
     var confirmBlock by remember(state.peerId) { mutableStateOf(false) }
+    val canMessage = state.profile?.canMessage ?: true
     val busy = connections.isFriendRequestLoading || connections.isSendingFriendRequest ||
         connections.blockedUserInProgressId != null || connections.isLoadingConnections || openingChat
     Scaffold(modifier=Modifier.testTag("other_user_profile"),topBar={SettingsRouteTopBar(stringResource(R.string.ui15_profile),onBack,"other_profile_title")}) { insets ->
@@ -57,7 +58,10 @@ fun OtherUserProfileScreen(
                             TextButton(onClick=onReloadConnections,enabled=!busy) { Text(stringResource(R.string.contacts_retry_connections)) }
                         }
                         if(!blocked) {
-                            Button(onClick={onMessage(user)},enabled=!busy,modifier=Modifier.fillMaxWidth().testTag("profile_message")) { Text(stringResource(R.string.unified_open_chat)) }
+                            Button(onClick={onMessage(user)},enabled=!busy && canMessage,modifier=Modifier.fillMaxWidth().testTag("profile_message")) { Text(stringResource(R.string.unified_open_chat)) }
+                            if(!canMessage && relationship!=ContactRelationship.FRIEND) {
+                                Text(stringResource(R.string.messages_friends_only),style=MaterialTheme.typography.bodySmall)
+                            }
                             when(relationship) {
                                 ContactRelationship.INCOMING -> Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(onClick=onAccept,enabled=!busy,modifier=Modifier.weight(1f).testTag("profile_accept")) { Text(stringResource(R.string.contacts_accept_request)) }

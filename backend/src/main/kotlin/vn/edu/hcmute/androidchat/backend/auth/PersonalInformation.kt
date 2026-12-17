@@ -45,4 +45,4 @@ import java.time.LocalDate
 }
 internal val personalJson = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
-@Serializable data class OtherUserProfile(val user: PublicUser, val personalInformation: PersonalInformation)
+@Serializable data class OtherUserProfile(val user: PublicUser, val personalInformation: PersonalInformation, val canMessage: Boolean = true)
