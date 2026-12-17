@@ -1,6 +1,9 @@
 package vn.edu.hcmute.androidchat.feature.auth.session
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -15,15 +18,19 @@ class AuthSessionManager internal constructor(
     private val currentTimeMillis: () -> Long = System::currentTimeMillis
 ) : AuthTokenProvider {
     private val refreshMutex = Mutex()
+    private val _sessionInvalidated = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val sessionInvalidated: SharedFlow<Unit> = _sessionInvalidated.asSharedFlow()
 
     override suspend fun accessToken(): String? = refreshMutex.withLock {
         val credentials = readStore() ?: return@withLock null
         if (credentials.session.isRevoked) {
             clearStore()
+            _sessionInvalidated.tryEmit(Unit)
             return@withLock null
         }
         if (credentials.session.refreshTokenExpiresAtEpochMillis <= currentTimeMillis()) {
             clearStore()
+            _sessionInvalidated.tryEmit(Unit)
             return@withLock null
         }
         if (credentials.session.accessTokenExpiresAtEpochMillis > currentTimeMillis() + TOKEN_REFRESH_SKEW_MS) {
@@ -39,6 +46,7 @@ class AuthSessionManager internal constructor(
             credentials.session.refreshTokenExpiresAtEpochMillis <= currentTimeMillis()
         ) {
             clearStore()
+            _sessionInvalidated.tryEmit(Unit)
             return@withLock null
         }
         refreshLocked(credentials)
@@ -110,6 +118,7 @@ class AuthSessionManager internal constructor(
     } catch (exception: AuthHttpException) {
         if (exception.statusCode == 401) {
             clearStore()
+            _sessionInvalidated.tryEmit(Unit)
             null
         } else {
             throw exception

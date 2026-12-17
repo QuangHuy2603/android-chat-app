@@ -463,7 +463,7 @@ internal fun String.toContactsStringResource(): Int = when (this) {
     "invalid_search_query" -> R.string.contacts_error_invalid_query
     "invalid_phone" -> R.string.contacts_error_invalid_phone
     "user_not_found" -> R.string.contacts_user_not_found
-    "session_expired" -> R.string.auth_error_invalid_credentials
+    "session_expired" -> R.string.account_expired
     "network_unavailable" -> R.string.auth_error_network
     "service_unavailable" -> R.string.auth_error_service_unavailable
     "phone_verification_unavailable" -> R.string.contacts_phone_verification_unavailable

@@ -1,12 +1,15 @@
 package vn.edu.hcmute.androidchat.feature.auth.data
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import vn.edu.hcmute.androidchat.feature.auth.model.AuthResult
 import vn.edu.hcmute.androidchat.feature.auth.model.User
 import vn.edu.hcmute.androidchat.feature.auth.session.AuthSessionManager
 import vn.edu.hcmute.androidchat.feature.auth.session.AuthTokenProvider
 
 interface AuthRepository {
+    val sessionInvalidated: Flow<Unit> get() = emptyFlow()
     suspend fun savedAccounts(): List<User> = emptyList()
     suspend fun selectAccount(userId: Long): AuthResult? = null
     suspend fun suspendAccount() { }
@@ -29,6 +32,7 @@ class RemoteAuthRepository(
     private val api: AuthHttpApi,
     private val sessionManager: AuthSessionManager
 ) : AuthRepository {
+    override val sessionInvalidated: Flow<Unit> get() = sessionManager.sessionInvalidated
     override suspend fun savedAccounts() = sessionManager.savedAccounts()
     override suspend fun suspendAccount() = sessionManager.suspendAccount()
     override suspend fun selectAccount(userId: Long): AuthResult? {

@@ -189,6 +189,31 @@ class AuthViewModel(
 
     init {
         restoreSession()
+        observeSessionInvalidation()
+    }
+
+    private fun observeSessionInvalidation() {
+        viewModelScope.launch {
+            repository.sessionInvalidated.collect {
+                if (_uiState.value.authenticatedUser == null) return@collect
+                sessionSyncJob?.cancel()
+                discardProfileDraft()
+                runCatching { beforeAccountChange() }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        authenticatedUser = null,
+                        profileDisplayName = "",
+                        profileBio = "",
+                        pendingAvatar = null,
+                        previousAvatarUrl = null,
+                        profileSaved = false,
+                        errorMessage = "saved_account_expired"
+                    )
+                }
+                refreshAccounts()
+            }
+        }
     }
 
     fun onEmailChanged(value: String) = _uiState.update {
