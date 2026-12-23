@@ -1,6 +1,6 @@
 # Android Chat Application (`android-chat-app`)
 
-Đồ án cuối kỳ môn **Lập trình di động Android** — Trường Đại học Sư phạm Kỹ thuật TP.HCM (HCMUTE).
+Đồ án cuối kỳ môn **Lập trình di động Android** — Trường Đại học Công nghệ Kỹ thuật TP.HCM (HCMUTE).
 
 ## 1. Công nghệ sử dụng
 
