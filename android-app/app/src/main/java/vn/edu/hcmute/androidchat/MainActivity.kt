@@ -448,6 +448,7 @@ class MainActivity : ComponentActivity() {
                 var avatarEditorVisit by rememberSaveable {mutableStateOf(0)}
                 var otherProfileReturnRoute by rememberSaveable {mutableStateOf(SkeletonRoute.CHAT_ROOM)}
                 var qrReturnRoute by rememberSaveable {mutableStateOf(SkeletonRoute.SETTINGS)}
+                var accountManagerReturnRoute by rememberSaveable {mutableStateOf(SkeletonRoute.SETTINGS)}
                 var qrScanReturnRoute by rememberSaveable {mutableStateOf(SkeletonRoute.MY_QR)}
                 val routeState = rememberSaveable { mutableStateOf(SkeletonRoute.CHAT_LIST) }
                 // Every departure discards only that form, synchronously, even for rapid
@@ -1072,7 +1073,8 @@ class MainActivity : ComponentActivity() {
                                 authViewModel.discardPasswordDraft()
                                 currentRoute = SkeletonRoute.SETTINGS
                             }
-                            SkeletonRoute.PROFILE_EDIT, SkeletonRoute.ACCOUNT_MANAGER,
+                            SkeletonRoute.ACCOUNT_MANAGER -> currentRoute = accountManagerReturnRoute
+                            SkeletonRoute.PROFILE_EDIT,
                             SkeletonRoute.BIO_EDIT, SkeletonRoute.AVATAR_EDIT,
                             SkeletonRoute.APPEARANCE_LANGUAGE -> if (searchImeOpen) searchKeyboard?.hide() else currentRoute = SkeletonRoute.SETTINGS
                             SkeletonRoute.CONTACTS,
@@ -1094,7 +1096,11 @@ class MainActivity : ComponentActivity() {
                         onScanQr = { qrReturnRoute=currentRoute;qrScanReturnRoute=currentRoute;currentRoute=SkeletonRoute.QR_SCAN }, profileTopBar = {
                         vn.edu.hcmute.androidchat.feature.settings.ui.ProfileTopBar(
                             authState.authenticatedUser?.user?.username.orEmpty(),
-                            onSettings = { currentRoute = SkeletonRoute.SETTINGS })
+                            onSettings = { currentRoute = SkeletonRoute.SETTINGS },
+                            onSwitchAccount = {
+                                accountManagerReturnRoute = SkeletonRoute.PROFILE_SETTINGS
+                                currentRoute = SkeletonRoute.ACCOUNT_MANAGER
+                            })
                     }, onSelect = { tab ->
                         searchKeyboard?.hide()
                         currentRoute = when(tab) {
@@ -1750,7 +1756,10 @@ class MainActivity : ComponentActivity() {
                             onNameClick = { authViewModel.discardProfileDraft(); currentRoute=SkeletonRoute.PROFILE_EDIT },
                             onAppearanceLanguageClick = { currentRoute = SkeletonRoute.APPEARANCE_LANGUAGE },
                             onPasswordClick = { authViewModel.discardPasswordDraft(); currentRoute = SkeletonRoute.PASSWORD_CHANGE },
-                            onAccountsClick = { currentRoute = SkeletonRoute.ACCOUNT_MANAGER },
+                            onAccountsClick = {
+                                accountManagerReturnRoute = SkeletonRoute.SETTINGS
+                                currentRoute = SkeletonRoute.ACCOUNT_MANAGER
+                            },
                             onLogout = {
                                 settingsScope.launch(Dispatchers.IO) {
                                     runCatching { devicePushRegistrar.unregister() }
@@ -1761,7 +1770,7 @@ class MainActivity : ComponentActivity() {
                         SkeletonRoute.PASSWORD_CHANGE -> vn.edu.hcmute.androidchat.feature.auth.ui.PasswordScreen(
                             authViewModel,false,{ authViewModel.discardPasswordDraft(); currentRoute=SkeletonRoute.SETTINGS })
                         SkeletonRoute.ACCOUNT_MANAGER -> vn.edu.hcmute.androidchat.feature.auth.ui.AccountManagerScreen(
-                            authViewModel,{ currentRoute=SkeletonRoute.SETTINGS },
+                            authViewModel,{ currentRoute = accountManagerReturnRoute },
                             onSelect={ id -> authViewModel.selectAccount(id) },
                             onAdd=authViewModel::addAccount)
                         SkeletonRoute.PROFILE_EDIT, SkeletonRoute.BIO_EDIT -> vn.edu.hcmute.androidchat.feature.settings.ui.TextProfileEditor(

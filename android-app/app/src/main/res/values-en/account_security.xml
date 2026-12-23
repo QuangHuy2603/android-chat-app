@@ -11,7 +11,7 @@
     <string name="password_current">Current password</string>
     <string name="password_new">New password</string>
     <string name="password_confirm">Confirm new password</string>
-    <string name="password_rule">Use 10–72 UTF-8 bytes. Changing your password signs out existing sessions; sign in again afterwards.</string>
+    <string name="password_rule">Changing your password signs out existing sessions; sign in again afterwards.</string>
     <string name="password_code">6-digit recovery code</string>
     <string name="password_send_code">Send code by email</string>
     <string name="password_resend_code">Resend code</string>

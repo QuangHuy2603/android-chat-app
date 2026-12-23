@@ -1,13 +1,16 @@
 package vn.edu.hcmute.androidchat.feature.settings.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -104,13 +107,17 @@ private fun ProfileInformationRow(icon:ImageVector,label:Int,value:String?) {
 
 /** Center is the entire screen, with equal reserved margins on both sides of the identity. */
 @Composable
-fun ProfileTopBar(username:String,onSettings:()->Unit) {
+fun ProfileTopBar(username:String,onSettings:()->Unit,onSwitchAccount:()->Unit={}) {
     val dark=MaterialTheme.colorScheme.background.luminance()<.5f
     val ink=if(dark) MaterialTheme.colorScheme.onPrimaryContainer else Color.White
     Surface(color=if(dark) MaterialTheme.colorScheme.primaryContainer else LightSearchBarBlue,
         contentColor=ink,modifier=Modifier.testTag("profile_topbar")) {
         Box(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min=56.dp)) {
-            Row(Modifier.align(Alignment.Center).padding(horizontal=64.dp).testTag("profile_username_cluster"),
+            Row(Modifier.align(Alignment.Center).padding(horizontal=64.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .clickable(onClick=onSwitchAccount)
+                .padding(horizontal=12.dp,vertical=8.dp)
+                .testTag("profile_username_cluster"),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                 Text(username,style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis,
                     modifier=Modifier.weight(1f,fill=false).testTag("profile_username"))

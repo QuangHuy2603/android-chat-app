@@ -11,7 +11,7 @@
     <string name="password_current">Mật khẩu hiện tại</string>
     <string name="password_new">Mật khẩu mới</string>
     <string name="password_confirm">Nhập lại mật khẩu mới</string>
-    <string name="password_rule">Mật khẩu dài 10–72 byte UTF-8. Sau khi đổi, các phiên cũ sẽ đăng xuất và bạn cần đăng nhập lại.</string>
+    <string name="password_rule">Sau khi đổi mật khẩu, các phiên cũ sẽ đăng xuất và bạn cần đăng nhập lại.</string>
     <string name="password_code">Mã khôi phục 6 chữ số</string>
     <string name="password_send_code">Gửi mã qua email</string>
     <string name="password_resend_code">Gửi lại mã</string>
