@@ -237,13 +237,21 @@ private fun GroupCallContent(
             }
         }
 
+        val isLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         Column(
-            Modifier.weight(1f).fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = if (isLandscape) 4.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isLandscape) 6.dp else 10.dp)
         ) {
-            val rows = orderedParticipants.chunked(if (orderedParticipants.size <= 2) 1 else 2)
+            val rows = when {
+                isLandscape && orderedParticipants.size <= 3 -> listOf(orderedParticipants)
+                isLandscape && orderedParticipants.size == 4 -> orderedParticipants.chunked(2)
+                isLandscape -> orderedParticipants.chunked(3)
+                orderedParticipants.size <= 2 -> orderedParticipants.chunked(1)
+                orderedParticipants.size == 3 -> listOf(listOf(orderedParticipants[0]), orderedParticipants.drop(1))
+                else -> orderedParticipants.chunked(2)
+            }
             rows.forEach { row ->
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 6.dp else 10.dp)) {
                     row.forEach { participantId ->
                         androidx.compose.runtime.key(participantId) {
                             val isLocal = participantId == state.localUserId
@@ -251,7 +259,7 @@ private fun GroupCallContent(
                                 label = if (isLocal) stringResource(R.string.group_you) else state.participantNames[participantId] ?: stringResource(R.string.group_member),
                                 videoTrack = if (isLocal) localVideoTrack.takeIf { state.cameraEnabled } else remoteVideoTracks[participantId],
                                 eglContext = eglContext,
-                                isLocal = isLocal,
+                                mirror = isLocal && state.isFrontCamera,
                                 modifier = Modifier.weight(1f).fillMaxSize()
                             )
                         }
@@ -269,9 +277,9 @@ private fun GroupCallContent(
             FlowRow(
                 modifier = Modifier
                     .fillMaxWidth().navigationBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 16.dp),
+                    .padding(horizontal = 12.dp, vertical = if (isLandscape) 6.dp else 16.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(if (isLandscape) 6.dp else 12.dp)
             ) {
                 if (state.phase == GroupCallPhase.RINGING) {
                     Button(onClick = onAccept) { Text(stringResource(R.string.stable_call_join)) }
@@ -315,7 +323,7 @@ private fun ParticipantTile(
     label: String,
     videoTrack: VideoTrack?,
     eglContext: EglBase.Context?,
-    isLocal: Boolean,
+    mirror: Boolean,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -328,7 +336,7 @@ private fun ParticipantTile(
                 WebRtcVideoSurface(
                     videoTrack = videoTrack,
                     eglContext = eglContext,
-                    mirror = isLocal,
+                    mirror = mirror,
                     zOrderMediaOverlay = false,
                     modifier = Modifier.fillMaxSize()
                 )

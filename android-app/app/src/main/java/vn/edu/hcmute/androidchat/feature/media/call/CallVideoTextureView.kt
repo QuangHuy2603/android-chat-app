@@ -28,6 +28,7 @@ internal class CallVideoTextureView(context: Context, private val sharedContext:
     }
 
     fun setMirror(mirror: Boolean) { if (acquired && !released.get()) renderer.setMirror(mirror) }
+    fun resetFirstFrame() { firstFrame.set(false) }
     override fun onFrame(frame: VideoFrame) {
         if (!acquired || released.get()) return
         if (firstFrame.compareAndSet(false, true)) {

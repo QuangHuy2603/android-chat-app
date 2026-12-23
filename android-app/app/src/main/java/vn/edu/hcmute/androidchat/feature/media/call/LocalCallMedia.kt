@@ -82,9 +82,13 @@ class LocalCallMedia(context: Context, private val video: Boolean) {
         }
     }
 
-    @Synchronized fun switchCamera() {
+    @Synchronized fun switchCamera(onDone: ((Boolean) -> Unit)? = null) {
         if (closed) return
-        (capturer as? CameraVideoCapturer)?.switchCamera(null)
+        val handler = if (onDone == null) null else object : CameraVideoCapturer.CameraSwitchHandler {
+            override fun onCameraSwitchDone(isFrontCamera: Boolean) { onDone(isFrontCamera) }
+            override fun onCameraSwitchError(errorDescription: String?) = Unit
+        }
+        (capturer as? CameraVideoCapturer)?.switchCamera(handler)
     }
 
     @Synchronized fun close() {

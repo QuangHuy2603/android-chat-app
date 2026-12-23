@@ -428,12 +428,16 @@ open class WebRtcCallClient(
         channel.send(DataChannel.Buffer(java.nio.ByteBuffer.wrap(bytes), false))
     }
 
-    open fun switchCamera() {
-        if (!onNativeThread()) { NativeWebRtcRuntime.execute { switchCamera() }; return }
+    open fun switchCamera(onDone: ((Boolean) -> Unit)? = null) {
+        if (!onNativeThread()) { NativeWebRtcRuntime.execute { switchCamera(onDone) }; return }
         if (isClosed) return
-        if (sharedMedia != null) { sharedMedia.switchCamera(); return }
+        if (sharedMedia != null) { sharedMedia.switchCamera(onDone); return }
         runCatching {
-            (videoCapturer as? CameraVideoCapturer)?.switchCamera(null)
+            val handler = if (onDone == null) null else object : CameraVideoCapturer.CameraSwitchHandler {
+                override fun onCameraSwitchDone(isFrontCamera: Boolean) { deliver { onDone(isFrontCamera) } }
+                override fun onCameraSwitchError(errorDescription: String?) = Unit
+            }
+            (videoCapturer as? CameraVideoCapturer)?.switchCamera(handler)
         }
     }
 

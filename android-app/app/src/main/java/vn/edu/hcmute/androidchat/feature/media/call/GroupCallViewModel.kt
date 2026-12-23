@@ -91,7 +91,11 @@ class GroupCallViewModel(
         }
     }
 
-    fun switchCamera() { if (state.value.media == CallMedia.VIDEO && state.value.cameraEnabled) media?.switchCamera() }
+    fun switchCamera() {
+        if (state.value.media == CallMedia.VIDEO && state.value.cameraEnabled) {
+            media?.switchCamera { isFront -> state.update { it.copy(isFrontCamera = isFront) } }
+        }
+    }
     fun toggleSpeaker() {
         state.update { it.copy(speakerEnabled = !it.speakerEnabled) }
         focus?.setSpeakerphoneOn(state.value.speakerEnabled)

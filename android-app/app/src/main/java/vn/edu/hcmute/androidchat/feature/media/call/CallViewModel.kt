@@ -556,7 +556,9 @@ class CallViewModel(
     }
 
     fun switchCamera() {
-        webRtcClient?.switchCamera()
+        webRtcClient?.switchCamera { isFront ->
+            state.value = state.value.copy(isFrontCamera = isFront)
+        }
     }
 
     fun end() {

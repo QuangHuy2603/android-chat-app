@@ -172,7 +172,7 @@ fun CallScreen(
                 WebRtcVideoSurface(
                     videoTrack = localTrack,
                     eglContext = eglContext,
-                    mirror = true,
+                    mirror = state.isFrontCamera,
                     zOrderMediaOverlay = true,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -280,7 +280,7 @@ internal fun WebRtcVideoSurface(
 ) {
     val context = LocalContext.current
     val firstFrameCallback by androidx.compose.runtime.rememberUpdatedState(onFirstFrame)
-    val renderer = remember(eglContext, videoTrack, zOrderMediaOverlay) {
+    val renderer = remember(eglContext, zOrderMediaOverlay) {
         CallVideoTextureView(context, eglContext, if (zOrderMediaOverlay) "local-preview" else "remote-video",
             onFirstFrame = { firstFrameCallback() }).apply {
             setMirror(mirror)
@@ -289,6 +289,7 @@ internal fun WebRtcVideoSurface(
 
     DisposableEffect(renderer, videoTrack) {
         if (videoTrack != null) {
+            renderer.resetFirstFrame()
             runCatching { CallVideoSinks.attach(videoTrack, renderer) }
         }
         onDispose {
@@ -304,11 +305,13 @@ internal fun WebRtcVideoSurface(
         }
     }
 
-    AndroidView(
-        factory = { renderer },
-        update = { it.setMirror(mirror) },
-        modifier = modifier
-    )
+    androidx.compose.runtime.key(renderer) {
+        AndroidView(
+            factory = { renderer },
+            update = { it.setMirror(mirror) },
+            modifier = modifier
+        )
+    }
 }
 
 @Composable

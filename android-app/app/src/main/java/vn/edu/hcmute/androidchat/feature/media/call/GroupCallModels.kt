@@ -20,7 +20,8 @@ data class GroupCallUiState(
     val speakerEnabled: Boolean = true,
     val connectedAtElapsedMs: Long? = null,
     val peerFailures: Map<Long, GroupPeerFailure> = emptyMap(),
-    val callerId: Long? = null
+    val callerId: Long? = null,
+    val isFrontCamera: Boolean = true
 )
 
 class GroupCallController {
